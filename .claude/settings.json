@@ -2,23 +2,35 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Bash|Grep",
         "hooks": [
           {
-            "command": "/Users/efitz/.local/bin/graphify hook-guard search",
-            "type": "command"
+            "type": "command",
+            "command": "/Users/efitz/.local/bin/graphify hook-guard search"
           }
-        ],
-        "matcher": "Bash|Grep"
+        ]
       },
       {
+        "matcher": "Read|Glob",
         "hooks": [
           {
-            "command": "/Users/efitz/.local/bin/graphify hook-guard read",
-            "type": "command"
+            "type": "command",
+            "command": "/Users/efitz/.local/bin/graphify hook-guard read"
           }
-        ],
-        "matcher": "Read|Glob"
+        ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "localization@estack": true,
+    "test-ui@estack": true
+  },
+  "extraKnownMarketplaces": {
+    "estack": {
+      "source": {
+        "source": "github",
+        "repo": "ericfitz/skills"
+      }
+    }
   }
 }
