@@ -594,6 +594,71 @@ describe('Cell Property Filter Utility', () => {
   // ===========================================================================
 
   describe('sanitizeCellForApi()', () => {
+    describe('edge label filtering', () => {
+      const labelText = {
+        text: 'Flow',
+        fontSize: 12,
+        fill: '#333',
+        fontFamily: 'Arial',
+        textAnchor: 'middle',
+        dominantBaseline: 'middle',
+        textVerticalAnchor: 'middle',
+      };
+
+      it('should keep only EdgeLabel schema keys in labels', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: [{ position: 0.5, attrs: { text: labelText, rect: { fill: '#fff' } }, extra: 1 }],
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.labels).toEqual([
+          {
+            position: 0.5,
+            attrs: { text: { text: 'Flow', fontSize: 12, fill: '#333', fontFamily: 'Arial' } },
+          },
+        ]);
+      });
+
+      it('should filter defaultLabel the same way and preserve object positions', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          defaultLabel: {
+            position: { distance: 0.4, offset: 5, bogus: true },
+            attrs: { text: labelText },
+          },
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.defaultLabel).toEqual({
+          position: { distance: 0.4, offset: 5 },
+          attrs: { text: { text: 'Flow', fontSize: 12, fill: '#333', fontFamily: 'Arial' } },
+        });
+      });
+
+      it('should drop labels that are not objects', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: ['bad', null, { position: 0.5 }],
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.labels).toEqual([{ position: 0.5 }]);
+      });
+    });
+
     describe('node filtering', () => {
       it('should keep allowed node properties', () => {
         const node: Cell = {

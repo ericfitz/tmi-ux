@@ -767,6 +767,47 @@ describe('AppDfdOrchestrator', () => {
       await service.initialize(initParams).toPromise();
     });
 
+    it('should not add a type key to the nodes and edges sent for persistence', () => {
+      const fakeNode = {
+        id: 'n1',
+        shape: 'process',
+        isNode: () => true,
+        isEdge: () => false,
+        getAttrs: () => ({ body: { fill: '#fff' }, text: { text: 'P' } }),
+        position: () => ({ x: 1, y: 2 }),
+        size: () => ({ width: 10, height: 20 }),
+        getZIndex: () => 1,
+        getProp: () => undefined,
+        getData: () => ({}),
+        getParent: () => null,
+      };
+      const fakeEdge = {
+        id: 'e1',
+        shape: 'flow',
+        isNode: () => false,
+        isEdge: () => true,
+        getSource: () => ({ cell: 'n1' }),
+        getTarget: () => ({ cell: 'n1' }),
+        getAttrs: () => ({ line: { stroke: '#000' } }),
+        getVertices: () => [],
+        getZIndex: () => 2,
+        getData: () => ({}),
+        getLabels: () => [],
+      };
+      mockDfdFacade.getGraph().getCells.mockReturnValue([fakeNode, fakeEdge]);
+
+      // Deliberate access to the private method that builds the save payload.
+      const privateService = service as unknown as {
+        _getGraphData(): { nodes: unknown[]; edges: unknown[] } | null;
+      };
+      const data = JSON.parse(JSON.stringify(privateService._getGraphData()));
+
+      expect(data.nodes).toHaveLength(1);
+      expect(data.edges).toHaveLength(1);
+      expect(Object.keys(data.nodes[0])).not.toContain('type');
+      expect(Object.keys(data.edges[0])).not.toContain('type');
+    });
+
     it('should save manually', () => {
       // mockPersistenceCoordinator.save is already set up to return success in beforeEach
 

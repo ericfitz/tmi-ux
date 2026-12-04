@@ -724,6 +724,81 @@ function filterEdgeAttrs(
 }
 
 /**
+ * Allowed keys within an EdgeLabel's attrs.text per OpenAPI schema.
+ * The editor also writes textAnchor, dominantBaseline and textVerticalAnchor for X6
+ * rendering; those are not part of the schema and are removed for the API (X6's default
+ * edge label supplies centered anchors when a diagram is reloaded).
+ */
+const EDGE_LABEL_TEXT_ALLOWED = ['text', 'fontSize', 'fill', 'fontFamily'] as const;
+
+/**
+ * Allowed keys within an EdgeLabel position object (LabelPositionObject) per OpenAPI schema.
+ */
+const EDGE_LABEL_POSITION_ALLOWED = ['distance', 'offset', 'angle', 'options'] as const;
+const EDGE_LABEL_OFFSET_ALLOWED = ['x', 'y'] as const;
+const EDGE_LABEL_POSITION_OPTIONS_ALLOWED = [
+  'absoluteDistance',
+  'reverseDistance',
+  'absoluteOffset',
+  'keepGradient',
+  'ensureLegibility',
+] as const;
+
+// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: copy only the listed keys of an object (pure)
+function pickKeys(
+  source: Record<string, unknown>,
+  allowed: readonly string[],
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const key of allowed) {
+    if (source[key] !== undefined) {
+      result[key] = source[key];
+    }
+  }
+  return result;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Filter an edge label position to the EdgeLabel schema (number or LabelPositionObject).
+ */
+function filterEdgeLabelPosition(position: unknown): unknown {
+  if (!isPlainObject(position)) {
+    return position;
+  }
+  const filtered = pickKeys(position, EDGE_LABEL_POSITION_ALLOWED);
+  if (isPlainObject(filtered['offset'])) {
+    filtered['offset'] = pickKeys(filtered['offset'], EDGE_LABEL_OFFSET_ALLOWED);
+  }
+  if (isPlainObject(filtered['options'])) {
+    filtered['options'] = pickKeys(filtered['options'], EDGE_LABEL_POSITION_OPTIONS_ALLOWED);
+  }
+  return filtered;
+}
+
+/**
+ * Filter a single edge label to the EdgeLabel schema (additionalProperties: false at every level).
+ */
+function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown> {
+  const filtered: Record<string, unknown> = {};
+  if (label['position'] !== undefined) {
+    filtered['position'] = filterEdgeLabelPosition(label['position']);
+  }
+  const attrs = label['attrs'];
+  if (isPlainObject(attrs)) {
+    const filteredAttrs: Record<string, unknown> = {};
+    if (isPlainObject(attrs['text'])) {
+      filteredAttrs['text'] = pickKeys(attrs['text'], EDGE_LABEL_TEXT_ALLOWED);
+    }
+    filtered['attrs'] = filteredAttrs;
+  }
+  return filtered;
+}
+
+/**
  * Sanitize a single cell for API submission.
  *
  * This function:
@@ -756,6 +831,10 @@ export function sanitizeCellForApi(cell: Cell, logger?: ApiSanitizationLogger): 
         if (Object.keys(filteredAttrs).length > 0) {
           sanitized[key] = filteredAttrs;
         }
+      } else if (isEdge && key === 'labels' && Array.isArray(value)) {
+        sanitized[key] = value.filter(isPlainObject).map(filterEdgeLabel);
+      } else if (isEdge && key === 'defaultLabel' && isPlainObject(value)) {
+        sanitized[key] = filterEdgeLabel(value);
       } else {
         sanitized[key] = value;
       }
