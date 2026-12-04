@@ -153,8 +153,8 @@ export class SurveyResponseService {
   public updateDraft(
     responseId: string,
     answers: Record<string, unknown>,
-    uiState?: SurveyUIState,
-    surveyId?: string,
+    uiState: SurveyUIState,
+    surveyId: string,
   ): Observable<SurveyResponse> {
     const request: UpdateSurveyResponseRequest = {
       answers,

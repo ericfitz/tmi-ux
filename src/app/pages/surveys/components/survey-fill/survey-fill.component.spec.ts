@@ -160,6 +160,56 @@ describe('SurveyFillComponent', () => {
     });
   });
 
+  describe('draft saves need the response survey_id', () => {
+    type Internals = {
+      surveyModel: unknown;
+      response: unknown;
+      responseId: string;
+      queueAutoSave: () => void;
+      handleComplete: () => void;
+    };
+    let draft: { queueSave: ReturnType<typeof vi.fn>; saveNow: ReturnType<typeof vi.fn> };
+    let internals: Internals;
+
+    beforeEach(() => {
+      draft = injector.get(SurveyDraftService) as unknown as typeof draft;
+      component = build({ surveyId: 'sv1', responseId: 'r1' });
+      internals = component as unknown as Internals;
+      internals.responseId = 'r1';
+      internals.surveyModel = { data: { q: 'a' }, currentPageNo: 0 };
+      internals.response = null;
+    });
+
+    it('does not queue an auto-save before the response is loaded', () => {
+      internals.queueAutoSave();
+      expect(draft.queueSave).not.toHaveBeenCalled();
+      expect(mockLogger.warn).toHaveBeenCalled();
+    });
+
+    it('queues an auto-save with the survey_id once the response is loaded', () => {
+      internals.response = { id: 'r1', survey_id: 'sv1' };
+      internals.queueAutoSave();
+      expect(draft.queueSave).toHaveBeenCalledWith(
+        'r1',
+        { q: 'a' },
+        { currentPageNo: 0, isCompleted: false },
+        'sv1',
+      );
+    });
+
+    it('does not save on complete before the response is loaded', () => {
+      internals.handleComplete();
+      expect(draft.saveNow).not.toHaveBeenCalled();
+      expect(component.submitting).toBe(false);
+    });
+
+    it('saveAndExit navigates without saving when the response is not loaded', () => {
+      component.saveAndExit();
+      expect(draft.saveNow).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake']);
+    });
+  });
+
   describe('onProjectChange', () => {
     it('does nothing when there is no loaded response', () => {
       component = build({ surveyId: 'sv1', responseId: 'r1' });

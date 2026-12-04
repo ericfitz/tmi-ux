@@ -356,17 +356,17 @@ describe('SurveyResponseService', () => {
     it('should call API with correct endpoint and payload', () => {
       mockApiService.put.mockReturnValue(of(mockResponse));
 
-      service.updateDraft('response-123', answers, uiState).subscribe(response => {
+      service.updateDraft('response-123', answers, uiState, 'template-456').subscribe(response => {
         expect(mockApiService.put).toHaveBeenCalledWith('intake/survey_responses/response-123', {
           answers,
           ui_state: uiState,
-          survey_id: undefined,
+          survey_id: 'template-456',
         });
         expect(response).toEqual(mockResponse);
       });
     });
 
-    it('should include survey_id when provided', () => {
+    it('should include survey_id', () => {
       mockApiService.put.mockReturnValue(of(mockResponse));
 
       service.updateDraft('response-123', answers, uiState, 'template-456').subscribe(() => {
@@ -378,23 +378,11 @@ describe('SurveyResponseService', () => {
       });
     });
 
-    it('should handle undefined uiState', () => {
-      mockApiService.put.mockReturnValue(of(mockResponse));
-
-      service.updateDraft('response-123', answers).subscribe(() => {
-        expect(mockApiService.put).toHaveBeenCalledWith('intake/survey_responses/response-123', {
-          answers,
-          ui_state: undefined,
-          survey_id: undefined,
-        });
-      });
-    });
-
     it('should handle API errors and log them', () => {
       const error = new Error('Update failed');
       mockApiService.put.mockReturnValue(throwError(() => error));
 
-      service.updateDraft('response-123', answers, uiState).subscribe({
+      service.updateDraft('response-123', answers, uiState, 'template-456').subscribe({
         error: err => {
           expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to update draft', error);
           expect(err).toBe(error);

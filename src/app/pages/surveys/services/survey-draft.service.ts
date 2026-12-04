@@ -12,7 +12,7 @@ interface SavePayload {
   responseId: string;
   answers: Record<string, unknown>;
   uiState: SurveyUIState;
-  surveyId?: string;
+  surveyId: string;
 }
 
 /**
@@ -72,7 +72,7 @@ export class SurveyDraftService implements OnDestroy {
     responseId: string,
     answers: Record<string, unknown>,
     uiState: SurveyUIState,
-    surveyId?: string,
+    surveyId: string,
   ): void {
     this.hasUnsavedChangesSubject$.next(true);
     this.saveSubject$.next({ responseId, answers, uiState, surveyId });
@@ -87,7 +87,7 @@ export class SurveyDraftService implements OnDestroy {
     responseId: string,
     answers: Record<string, unknown>,
     uiState: SurveyUIState,
-    surveyId?: string,
+    surveyId: string,
   ): Observable<SurveyResponse> {
     this.isSavingSubject$.next(true);
     this.saveErrorSubject$.next(null);

@@ -42,18 +42,43 @@ describe('TmNoteCrudService', () => {
 
   describe('createNote / updateNote / deleteNote', () => {
     it('createNote forwards the form value', () => {
-      const form = { name: 'N', content: 'C' } as never;
+      const form = { name: 'N', content: 'C' };
       let created: Note | undefined;
       service.createNote('tm1', form).subscribe(n => (created = n));
       expect(threatModelService.createNote).toHaveBeenCalledWith('tm1', form);
       expect(created).toEqual({ id: 'n9' });
     });
     it('updateNote forwards id and form value', () => {
-      const form = { name: 'New', content: 'C' } as never;
+      const form = { name: 'New', content: 'C' };
       let updated: Note | undefined;
       service.updateNote('tm1', 'n1', form).subscribe(n => (updated = n));
       expect(threatModelService.updateNote).toHaveBeenCalledWith('tm1', 'n1', form);
       expect(updated).toEqual({ id: 'n1', name: 'New' });
+    });
+    it('createNote sends only NoteInput keys, dropping sharable', () => {
+      const form = {
+        name: 'N',
+        content: 'C',
+        description: 'D',
+        include_in_report: true,
+        timmy_enabled: false,
+        sharable: true,
+      };
+      service.createNote('tm1', form).subscribe();
+      const body = threatModelService.createNote.mock.calls[0][1];
+      expect(JSON.parse(JSON.stringify(body))).toEqual({
+        name: 'N',
+        content: 'C',
+        description: 'D',
+        include_in_report: true,
+        timmy_enabled: false,
+      });
+    });
+    it('updateNote sends only NoteInput keys, dropping sharable', () => {
+      const form = { name: 'N', content: 'C', sharable: false };
+      service.updateNote('tm1', 'n1', form).subscribe();
+      const body = threatModelService.updateNote.mock.calls[0][2];
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ name: 'N', content: 'C' });
     });
     it('deleteNote emits the success boolean', () => {
       let ok: boolean | undefined;
