@@ -9,7 +9,6 @@ import type { Cell } from '../../../../core/types/websocket-message.types';
 import type { components } from '@app/generated/api-types';
 import {
   filterAuthorizationList,
-  filterCellNestedObjects,
   filterColorPalette,
   filterCvssList,
   filterDiagramImage,
@@ -339,7 +338,7 @@ export class ReadonlyFieldFilterService {
    */
   // SEM@18b5b056436f5b56f58815b0bb5bfe9b18b41346: filter a diagram cell to API schema-compliant fields for submission (pure)
   filterCell(cell: Record<string, unknown>): Record<string, unknown> {
-    return filterCellNestedObjects(sanitizeCellForApi(cell as Cell, this._logger));
+    return sanitizeCellForApi(cell as Cell, this._logger);
   }
 
   /**
@@ -360,7 +359,7 @@ export class ReadonlyFieldFilterService {
       (cell): cell is Cell => typeof cell === 'object' && cell !== null,
     );
 
-    return sanitizeCellsForApi(validCells, this._logger).map(cell => filterCellNestedObjects(cell));
+    return sanitizeCellsForApi(validCells, this._logger);
   }
 
   /**

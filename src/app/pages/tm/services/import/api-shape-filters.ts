@@ -5,13 +5,8 @@ type ApiMetadata = Schemas['Metadata'];
 type ApiCvssScore = Schemas['CVSSScore'];
 type ApiColorPaletteEntry = Schemas['ColorPaletteEntry'];
 type ApiAuthorization = Schemas['Authorization'];
-type ApiPoint = Schemas['Point'];
-type ApiEdgeTerminal = Schemas['EdgeTerminal'];
-type ApiPortConfiguration = Schemas['PortConfiguration'];
 type ApiRepositoryParameters = NonNullable<Schemas['RepositoryInput']['parameters']>;
 type ApiDiagramImage = NonNullable<Schemas['DfdDiagramInput']['image']>;
-type ApiNodePosition = NonNullable<Schemas['Node']['position']>;
-type ApiNodeSize = NonNullable<Schemas['Node']['size']>;
 
 /**
  * Key sets of the nested objects the API schema closes (additionalProperties: false).
@@ -41,24 +36,6 @@ const DIAGRAM_IMAGE_KEYS = { svg: true, update_vector: true } as const satisfies
   keyof ApiDiagramImage,
   true
 >;
-const POINT_KEYS = { x: true, y: true } as const satisfies Record<keyof ApiPoint, true>;
-const EDGE_TERMINAL_KEYS = { cell: true, port: true } as const satisfies Record<
-  keyof ApiEdgeTerminal,
-  true
->;
-const NODE_POSITION_KEYS = { x: true, y: true } as const satisfies Record<
-  keyof ApiNodePosition,
-  true
->;
-const NODE_SIZE_KEYS = { width: true, height: true } as const satisfies Record<
-  keyof ApiNodeSize,
-  true
->;
-const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies Record<
-  keyof ApiPortConfiguration,
-  true
->;
-const ROUTER_OR_CONNECTOR_KEYS = { name: true, args: true } as const;
 
 // SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: test whether a value is a non-null, non-array object (pure)
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -123,67 +100,4 @@ export function filterRepositoryParameters(value: unknown): ApiRepositoryParamet
 // SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter an imported diagram image to the schema (pure)
 export function filterDiagramImage(value: unknown): ApiDiagramImage | undefined {
   return pickObject(value, DIAGRAM_IMAGE_KEYS);
-}
-
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter a router or connector, a name string or {name, args} (pure)
-function filterRouterOrConnector(value: unknown): unknown {
-  if (typeof value === 'string') {
-    return value;
-  }
-  const filtered = pickObject(value, ROUTER_OR_CONNECTOR_KEYS);
-  if (filtered && 'args' in filtered && !isPlainObject(filtered['args'])) {
-    delete filtered['args'];
-  }
-  return filtered;
-}
-
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter port configuration to {groups, items} with the right container types (pure)
-function filterPorts(value: unknown): Record<string, unknown> | undefined {
-  const filtered = pickObject(value, PORT_CONFIGURATION_KEYS);
-  if (!filtered) {
-    return undefined;
-  }
-  if ('groups' in filtered && !isPlainObject(filtered['groups'])) {
-    delete filtered['groups'];
-  }
-  if ('items' in filtered) {
-    filtered['items'] = Array.isArray(filtered['items'])
-      ? filtered['items'].filter(isPlainObject)
-      : undefined;
-    if (filtered['items'] === undefined) {
-      delete filtered['items'];
-    }
-  }
-  return filtered;
-}
-
-/**
- * Filter the closed nested objects of a cell that has already been through
- * sanitizeCellForApi (which handles the top-level keys, attrs, labels and defaultLabel):
- * position, size, source, target, vertices, ports, router and connector. A value of the
- * wrong container type is dropped. data stays as is (CellData is open).
- */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: deep-filter a sanitized cell's closed nested objects to the Node/Edge schemas (pure)
-export function filterCellNestedObjects(cell: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...cell };
-  const replace = (key: string, filtered: unknown): void => {
-    if (!(key in result)) {
-      return;
-    }
-    if (filtered === undefined) {
-      delete result[key];
-    } else {
-      result[key] = filtered;
-    }
-  };
-
-  replace('position', pickObject(result['position'], NODE_POSITION_KEYS));
-  replace('size', pickObject(result['size'], NODE_SIZE_KEYS));
-  replace('source', pickObject(result['source'], EDGE_TERMINAL_KEYS));
-  replace('target', pickObject(result['target'], EDGE_TERMINAL_KEYS));
-  replace('vertices', pickObjectList(result['vertices'], POINT_KEYS));
-  replace('ports', filterPorts(result['ports']));
-  replace('router', filterRouterOrConnector(result['router']));
-  replace('connector', filterRouterOrConnector(result['connector']));
-  return result;
 }

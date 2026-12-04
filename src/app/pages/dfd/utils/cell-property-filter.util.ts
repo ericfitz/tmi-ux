@@ -11,6 +11,7 @@
  */
 
 import { Cell } from '../../../core/types/websocket-message.types';
+import type { components } from '@app/generated/api-types';
 
 /**
  * Properties that should NOT trigger history recording or persistence
@@ -798,6 +799,90 @@ function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown
   return filtered;
 }
 
+type ApiPoint = components['schemas']['Point'];
+type ApiEdgeTerminal = components['schemas']['EdgeTerminal'];
+type ApiPortConfiguration = components['schemas']['PortConfiguration'];
+type ApiNodePosition = NonNullable<components['schemas']['Node']['position']>;
+type ApiNodeSize = NonNullable<components['schemas']['Node']['size']>;
+
+/**
+ * Key sets of the closed (additionalProperties: false) nested cell objects. Each is checked
+ * against the generated type, so a schema change fails compilation until it is updated.
+ */
+const NODE_POSITION_KEYS = { x: true, y: true } as const satisfies Record<
+  keyof ApiNodePosition,
+  true
+>;
+const NODE_SIZE_KEYS = { width: true, height: true } as const satisfies Record<
+  keyof ApiNodeSize,
+  true
+>;
+const EDGE_TERMINAL_KEYS = { cell: true, port: true } as const satisfies Record<
+  keyof ApiEdgeTerminal,
+  true
+>;
+const POINT_KEYS = { x: true, y: true } as const satisfies Record<keyof ApiPoint, true>;
+const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies Record<
+  keyof ApiPortConfiguration,
+  true
+>;
+/** EdgeRouter and EdgeConnector objects are {name, args}; args is open (additionalProperties: true). */
+const NAME_ARGS_KEYS = { name: true, args: true } as const;
+
+/**
+ * Filter a closed nested cell object (position, size, source, target, ports, router,
+ * connector) or list of them (vertices) to the spec shape. Returns undefined when the
+ * value has the wrong container type, so the caller drops it.
+ */
+// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter a nested cell value to its closed schema shape, undefined when invalid (pure)
+function filterNestedCellValue(key: string, value: unknown): unknown {
+  switch (key) {
+    case 'position':
+      return isPlainObject(value) ? pickKeys(value, Object.keys(NODE_POSITION_KEYS)) : undefined;
+    case 'size':
+      return isPlainObject(value) ? pickKeys(value, Object.keys(NODE_SIZE_KEYS)) : undefined;
+    case 'source':
+    case 'target':
+      return isPlainObject(value) ? pickKeys(value, Object.keys(EDGE_TERMINAL_KEYS)) : undefined;
+    case 'vertices':
+      return Array.isArray(value)
+        ? value.filter(isPlainObject).map(v => pickKeys(v, Object.keys(POINT_KEYS)))
+        : undefined;
+    case 'ports': {
+      if (!isPlainObject(value)) return undefined;
+      const ports = pickKeys(value, Object.keys(PORT_CONFIGURATION_KEYS));
+      if (!isPlainObject(ports['groups'])) delete ports['groups'];
+      if (Array.isArray(ports['items'])) {
+        ports['items'] = ports['items'].filter(isPlainObject);
+      } else {
+        delete ports['items'];
+      }
+      return ports;
+    }
+    case 'router':
+    case 'connector': {
+      if (typeof value === 'string') return value;
+      if (!isPlainObject(value)) return undefined;
+      const filtered = pickKeys(value, Object.keys(NAME_ARGS_KEYS));
+      if (!isPlainObject(filtered['args'])) delete filtered['args'];
+      return filtered;
+    }
+    default:
+      return value;
+  }
+}
+
+const NESTED_CELL_KEYS = [
+  'position',
+  'size',
+  'source',
+  'target',
+  'vertices',
+  'ports',
+  'router',
+  'connector',
+] as const;
+
 /**
  * Sanitize a single cell for API submission.
  *
@@ -823,13 +908,30 @@ export function sanitizeCellForApi(cell: Cell, logger?: ApiSanitizationLogger): 
     // Check if this is an allowed field
     if ((allowedFields as readonly string[]).includes(key)) {
       // Special handling for attrs - deep filter
-      if (key === 'attrs' && typeof value === 'object' && value !== null) {
-        const filteredAttrs = isEdge
-          ? filterEdgeAttrs(value as Record<string, unknown>, logger, cellId)
-          : filterNodeAttrs(value as Record<string, unknown>, logger, cellId);
+      if (key === 'attrs') {
+        if (isPlainObject(value)) {
+          const filteredAttrs = isEdge
+            ? filterEdgeAttrs(value, logger, cellId)
+            : filterNodeAttrs(value, logger, cellId);
 
-        if (Object.keys(filteredAttrs).length > 0) {
-          sanitized[key] = filteredAttrs;
+          if (Object.keys(filteredAttrs).length > 0) {
+            sanitized[key] = filteredAttrs;
+          }
+        } else if (logger) {
+          logger.warn(`Invalid 'attrs' removed from ${isEdge ? 'edge' : 'node'}`, {
+            cellId,
+            property: key,
+          });
+        }
+      } else if ((NESTED_CELL_KEYS as readonly string[]).includes(key)) {
+        const filtered = filterNestedCellValue(key, value);
+        if (filtered !== undefined) {
+          sanitized[key] = filtered;
+        } else if (logger) {
+          logger.warn(`Invalid '${key}' removed from ${isEdge ? 'edge' : 'node'}`, {
+            cellId,
+            property: key,
+          });
         }
       } else if (isEdge && key === 'labels') {
         if (Array.isArray(value)) {
