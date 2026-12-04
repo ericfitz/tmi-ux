@@ -831,10 +831,18 @@ export function sanitizeCellForApi(cell: Cell, logger?: ApiSanitizationLogger): 
         if (Object.keys(filteredAttrs).length > 0) {
           sanitized[key] = filteredAttrs;
         }
-      } else if (isEdge && key === 'labels' && Array.isArray(value)) {
-        sanitized[key] = value.filter(isPlainObject).map(filterEdgeLabel);
-      } else if (isEdge && key === 'defaultLabel' && isPlainObject(value)) {
-        sanitized[key] = filterEdgeLabel(value);
+      } else if (isEdge && key === 'labels') {
+        if (Array.isArray(value)) {
+          sanitized[key] = value.filter(isPlainObject).map(filterEdgeLabel);
+        } else if (logger) {
+          logger.warn(`Invalid 'labels' removed from edge`, { cellId, property: key });
+        }
+      } else if (isEdge && key === 'defaultLabel') {
+        if (isPlainObject(value)) {
+          sanitized[key] = filterEdgeLabel(value);
+        } else if (logger) {
+          logger.warn(`Invalid 'defaultLabel' removed from edge`, { cellId, property: key });
+        }
       } else {
         sanitized[key] = value;
       }

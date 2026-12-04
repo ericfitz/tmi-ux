@@ -804,8 +804,12 @@ describe('AppDfdOrchestrator', () => {
 
       expect(data.nodes).toHaveLength(1);
       expect(data.edges).toHaveLength(1);
-      expect(Object.keys(data.nodes[0])).not.toContain('type');
-      expect(Object.keys(data.edges[0])).not.toContain('type');
+      expect(Object.keys(data.nodes[0]).sort()).toEqual(
+        ['attrs', 'data', 'id', 'position', 'shape', 'size'].sort(),
+      );
+      expect(Object.keys(data.edges[0]).sort()).toEqual(
+        ['attrs', 'data', 'id', 'shape', 'source', 'target', 'vertices'].sort(),
+      );
     });
 
     it('should save manually', () => {

@@ -644,6 +644,48 @@ describe('Cell Property Filter Utility', () => {
         });
       });
 
+      it('should filter position offset objects, numeric offsets and options', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: [
+            { position: { distance: 0.5, offset: { x: 1, y: 2, extra: 3 }, angle: 10 } },
+            { position: { distance: 0.5, offset: 7 } },
+            {
+              position: {
+                distance: 0.5,
+                options: { keepGradient: true, ensureLegibility: false, bogus: 1 },
+              },
+            },
+          ],
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.labels).toEqual([
+          { position: { distance: 0.5, offset: { x: 1, y: 2 }, angle: 10 } },
+          { position: { distance: 0.5, offset: 7 } },
+          { position: { distance: 0.5, options: { keepGradient: true, ensureLegibility: false } } },
+        ]);
+      });
+
+      it('should drop a non-array labels and a non-object defaultLabel', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: 'oops',
+          defaultLabel: 'oops',
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(Object.keys(sanitized).sort()).toEqual(['id', 'shape', 'source', 'target']);
+      });
+
       it('should drop labels that are not objects', () => {
         const edge: Cell = {
           id: 'e1',
