@@ -205,7 +205,7 @@ describe('ReadonlyFieldFilterService', () => {
         id: 'diagram-123',
         name: 'My Diagram',
         type: 'dfd',
-        color_palette: [{ name: 'red', value: '#ff0000' }],
+        color_palette: [{ position: 1, color: '#ff0000' }],
         deleted_at: '2024-06-01',
         some_future_field: 'unexpected',
       };
@@ -216,14 +216,14 @@ describe('ReadonlyFieldFilterService', () => {
         name: 'My Diagram',
         type: 'dfd',
       });
-      expect(colorPalette).toEqual([{ name: 'red', value: '#ff0000' }]);
+      expect(colorPalette).toEqual([{ position: 1, color: '#ff0000' }]);
     });
 
     it('should extract color_palette and timmy_enabled for PUT', () => {
       const data = {
         name: 'My Diagram',
         type: 'dfd',
-        color_palette: [{ name: 'blue', value: '#0000ff' }],
+        color_palette: [{ position: 2, color: '#0000ff' }],
         timmy_enabled: false,
       };
 
@@ -233,7 +233,7 @@ describe('ReadonlyFieldFilterService', () => {
         name: 'My Diagram',
         type: 'dfd',
       });
-      expect(colorPalette).toEqual([{ name: 'blue', value: '#0000ff' }]);
+      expect(colorPalette).toEqual([{ position: 2, color: '#0000ff' }]);
       expect(timmyEnabled).toBe(false);
     });
 
@@ -824,6 +824,242 @@ describe('ReadonlyFieldFilterService', () => {
       service.filterThreatModel(data);
 
       expect(data).toEqual(original);
+    });
+  });
+  describe('nested object filtering (spec-shaped)', () => {
+    /** Serialize like the HTTP layer so undefined-valued keys do not count. */
+    function wire<T>(value: T): unknown {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    const metadataWithExtras = [
+      { key: 'a', value: '1', extra: 'x' },
+      'not-an-object',
+      null,
+      ['array'],
+      { key: 'b', value: '2' },
+    ];
+    const metadataFiltered = [
+      { key: 'a', value: '1' },
+      { key: 'b', value: '2' },
+    ];
+
+    describe('metadata', () => {
+      const cases: [string, (m: unknown) => { metadata: unknown }][] = [
+        ['threat model', m => service.filterThreatModel({ name: 'n', metadata: m })],
+        ['threat', m => service.filterThreat({ name: 'n', metadata: m })],
+        ['diagram', m => service.filterDiagram({ name: 'n', metadata: m })],
+        ['note', m => service.filterNote({ name: 'n', metadata: m })],
+        ['asset', m => service.filterAsset({ name: 'n', metadata: m })],
+        ['document', m => service.filterDocument({ name: 'n', metadata: m })],
+        ['repository', m => service.filterRepository({ uri: 'u', metadata: m })],
+      ];
+
+      it.each(cases)('%s: drops extra keys and non-object items', (_name, run) => {
+        expect(wire(run(metadataWithExtras).metadata)).toEqual(metadataFiltered);
+      });
+
+      it.each(cases)('%s: drops a non-array value', (_name, run) => {
+        expect(run({ key: 'a', value: '1' }).metadata).toBeUndefined();
+        expect(run('text').metadata).toBeUndefined();
+      });
+    });
+
+    describe('threat cvss', () => {
+      it('keeps only vector and score, and drops non-object items', () => {
+        const { filtered } = service.filterThreat({
+          name: 'n',
+          cvss: [{ vector: 'CVSS:3.1/AV:N', score: 9.8, severity: 'CRITICAL' }, 42, null],
+        });
+        expect(wire(filtered.cvss)).toEqual([{ vector: 'CVSS:3.1/AV:N', score: 9.8 }]);
+      });
+
+      it('drops a non-array cvss', () => {
+        const { filtered } = service.filterThreat({
+          name: 'n',
+          cvss: { vector: 'CVSS:3.1/AV:N', score: 9.8 },
+        });
+        expect(wire(filtered)).not.toHaveProperty('cvss');
+      });
+    });
+
+    describe('threat model authorization', () => {
+      it('keeps only writable Authorization keys and drops non-object items', () => {
+        const { filtered } = service.filterThreatModel({
+          name: 'n',
+          authorization: [
+            {
+              principal_type: 'user',
+              provider: 'tmi',
+              provider_id: 'a@example.com',
+              display_name: 'A',
+              email: 'a@example.com',
+              role: 'owner',
+              added_at: '2024-01-01',
+            },
+            'x',
+          ],
+        });
+        expect(wire(filtered.authorization)).toEqual([
+          {
+            principal_type: 'user',
+            provider: 'tmi',
+            provider_id: 'a@example.com',
+            email: 'a@example.com',
+            role: 'owner',
+          },
+        ]);
+      });
+
+      it('drops a non-array authorization', () => {
+        const { filtered } = service.filterThreatModel({
+          name: 'n',
+          authorization: { role: 'owner' },
+        });
+        expect(wire(filtered)).not.toHaveProperty('authorization');
+      });
+    });
+
+    describe('repository parameters', () => {
+      it('keeps only refType, refValue and subPath', () => {
+        const { filtered } = service.filterRepository({
+          uri: 'u',
+          parameters: { refType: 'branch', refValue: 'main', subPath: 'src', depth: 1 },
+        });
+        expect(wire(filtered.parameters)).toEqual({
+          refType: 'branch',
+          refValue: 'main',
+          subPath: 'src',
+        });
+      });
+
+      it.each([['text'], [['a']], [42]])('drops non-object parameters %j', value => {
+        const { filtered } = service.filterRepository({ uri: 'u', parameters: value });
+        expect(wire(filtered)).not.toHaveProperty('parameters');
+      });
+    });
+
+    describe('diagram image', () => {
+      it('keeps only svg and update_vector', () => {
+        const { image } = service.filterDiagram({
+          name: 'n',
+          image: { svg: 'PHN2Zz4=', update_vector: 3, width: 10 },
+        });
+        expect(wire(image)).toEqual({ svg: 'PHN2Zz4=', update_vector: 3 });
+      });
+
+      it.each([['data:image/png;base64,abc'], [['a']], [7]])('drops non-object image %j', value => {
+        expect(service.filterDiagram({ name: 'n', image: value }).image).toBeUndefined();
+      });
+    });
+
+    describe('diagram color_palette', () => {
+      it('keeps only position and color, and drops non-object items', () => {
+        const { colorPalette } = service.filterDiagram({
+          name: 'n',
+          color_palette: [{ position: 1, color: '#fff', name: 'white' }, 'x', null],
+        });
+        expect(wire(colorPalette)).toEqual([{ position: 1, color: '#fff' }]);
+      });
+
+      it('drops a non-array color_palette', () => {
+        const { colorPalette } = service.filterDiagram({
+          name: 'n',
+          color_palette: { position: 1, color: '#fff' },
+        });
+        expect(colorPalette).toBeUndefined();
+      });
+    });
+
+    describe('cell nested objects', () => {
+      const nodeId = '11111111-1111-4111-8111-111111111111';
+      const edgeId = '22222222-2222-4222-8222-222222222222';
+
+      it('filters node position, size and ports to the spec shape', () => {
+        const [cell] = service.filterCells([
+          {
+            id: nodeId,
+            shape: 'process',
+            position: { x: 1, y: 2, z: 3 },
+            size: { width: 50, height: 40, depth: 9 },
+            ports: {
+              groups: { in: { position: 'left' } },
+              items: [{ id: 'p1', group: 'in' }, 'bad', null],
+              extra: true,
+            },
+          },
+        ]);
+        expect(wire(cell)).toEqual({
+          id: nodeId,
+          shape: 'process',
+          position: { x: 1, y: 2 },
+          size: { width: 50, height: 40 },
+          ports: { groups: { in: { position: 'left' } }, items: [{ id: 'p1', group: 'in' }] },
+        });
+      });
+
+      it('filters edge source, target, vertices, router and connector', () => {
+        const [cell] = service.filterCells([
+          {
+            id: edgeId,
+            shape: 'flow',
+            source: { cell: nodeId, port: 'p1', x: 0 },
+            target: { cell: nodeId, extra: 1 },
+            vertices: [{ x: 1, y: 2, z: 3 }, 'bad', null],
+            router: { name: 'manhattan', args: { padding: 4 }, extra: 1 },
+            connector: { name: 'rounded', extra: 1 },
+          },
+        ]);
+        expect(wire(cell)).toEqual({
+          id: edgeId,
+          shape: 'flow',
+          source: { cell: nodeId, port: 'p1' },
+          target: { cell: nodeId },
+          vertices: [{ x: 1, y: 2 }],
+          router: { name: 'manhattan', args: { padding: 4 } },
+          connector: { name: 'rounded' },
+        });
+      });
+
+      it('keeps string routers and connectors', () => {
+        const [cell] = service.filterCells([
+          { id: edgeId, shape: 'flow', router: 'orth', connector: 'smooth' },
+        ]);
+        expect(wire(cell)).toEqual({
+          id: edgeId,
+          shape: 'flow',
+          router: 'orth',
+          connector: 'smooth',
+        });
+      });
+
+      it('drops values of the wrong container type', () => {
+        const [node, edge] = service.filterCells([
+          { id: nodeId, shape: 'process', position: [1, 2], size: 'big', ports: ['p'] },
+          {
+            id: edgeId,
+            shape: 'flow',
+            source: 'a',
+            target: ['b'],
+            vertices: { x: 1, y: 2 },
+            router: ['orth'],
+            connector: 7,
+          },
+        ]);
+        expect(wire(node)).toEqual({ id: nodeId, shape: 'process' });
+        expect(wire(edge)).toEqual({ id: edgeId, shape: 'flow' });
+      });
+
+      it('leaves cell data open', () => {
+        const [cell] = service.filterCells([
+          { id: nodeId, shape: 'process', data: { anything: { nested: [1] } } },
+        ]);
+        expect(wire(cell)).toEqual({
+          id: nodeId,
+          shape: 'process',
+          data: { anything: { nested: [1] } },
+        });
+      });
     });
   });
 });

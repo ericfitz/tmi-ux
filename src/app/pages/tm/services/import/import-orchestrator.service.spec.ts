@@ -8,7 +8,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 import { ImportOrchestratorService, type ImportDependencies } from './import-orchestrator.service';
 import type { IdTranslationService } from './id-translation.service';
-import type { ReadonlyFieldFilterService } from './readonly-field-filter.service';
+import { ReadonlyFieldFilterService } from './readonly-field-filter.service';
 import type { ReferenceRewriterService } from './reference-rewriter.service';
 import type { LoggerService } from '../../../../core/services/logger.service';
 
@@ -705,6 +705,114 @@ describe('ImportOrchestratorService', () => {
       // The outer catchError should catch the unexpected error
       expect(result.success).toBe(false);
       expect(result.errors.length).toBeGreaterThan(0);
+    });
+  });
+  describe('orchestrateImport - spec-shaped nested bodies', () => {
+    const nodeId = '11111111-1111-4111-8111-111111111111';
+    const edgeId = '22222222-2222-4222-8222-222222222222';
+    const extraMetadata = [{ key: 'k', value: 'v', extra: 'x' }, 'bad'];
+    const wireMetadata = [{ key: 'k', value: 'v' }];
+
+    it('sends exact spec-shaped bodies when nested objects carry extra keys', async () => {
+      const realFilter = new ReadonlyFieldFilterService(mockLogger as unknown as LoggerService);
+      const realService = new ImportOrchestratorService(
+        mockIdTranslation as unknown as IdTranslationService,
+        realFilter,
+        mockReferenceRewriter as unknown as ReferenceRewriterService,
+        mockLogger as unknown as LoggerService,
+      );
+      const deps = createMockDeps();
+
+      await lastValueFrom(
+        realService.orchestrateImport(
+          {
+            name: 'TM',
+            metadata: extraMetadata,
+            authorization: [
+              { principal_type: 'user', provider: 'tmi', provider_id: 'a', role: 'owner', x: 1 },
+            ],
+            threats: [
+              {
+                name: 'T',
+                metadata: extraMetadata,
+                cvss: [{ vector: 'v', score: 1, extra: 1 }],
+              },
+            ],
+            repositories: [
+              {
+                uri: 'u',
+                metadata: extraMetadata,
+                parameters: { refType: 'branch', refValue: 'main', extra: 1 },
+              },
+            ],
+            diagrams: [
+              {
+                name: 'D',
+                metadata: extraMetadata,
+                image: { svg: 'PHN2Zz4=', update_vector: 2, extra: 1 },
+                color_palette: [{ position: 1, color: '#fff', name: 'white' }],
+                cells: [
+                  { id: nodeId, shape: 'process', position: { x: 1, y: 2, z: 3 } },
+                  {
+                    id: edgeId,
+                    shape: 'flow',
+                    source: { cell: nodeId, extra: 1 },
+                    target: { cell: nodeId, port: 'p', extra: 1 },
+                    vertices: [{ x: 1, y: 2, extra: 1 }],
+                  },
+                ],
+              },
+            ],
+          },
+          deps,
+        ),
+      );
+
+      const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+      expect(wire(vi.mocked(deps.createThreatModel).mock.calls[0][0])).toEqual({
+        name: 'TM',
+        is_confidential: false,
+        authorization: [
+          { principal_type: 'user', provider: 'tmi', provider_id: 'a', role: 'owner' },
+        ],
+      });
+      expect(wire(vi.mocked(deps.updateThreatModelMetadata).mock.calls[0][1])).toEqual(
+        wireMetadata,
+      );
+      expect(wire(vi.mocked(deps.createThreat).mock.calls[0][1])).toEqual({
+        name: 'T',
+        threat_type: [],
+        include_in_report: true,
+        timmy_enabled: true,
+        cvss: [{ vector: 'v', score: 1 }],
+      });
+      expect(wire(vi.mocked(deps.updateThreatMetadata).mock.calls[0][2])).toEqual(wireMetadata);
+      expect(wire(vi.mocked(deps.createRepository).mock.calls[0][1])).toEqual({
+        uri: 'u',
+        include_in_report: true,
+        timmy_enabled: true,
+        parameters: { refType: 'branch', refValue: 'main' },
+      });
+      expect(wire(vi.mocked(deps.updateRepositoryMetadata).mock.calls[0][2])).toEqual(wireMetadata);
+      expect(wire(vi.mocked(deps.updateDiagram).mock.calls[0][2])).toEqual({
+        name: 'Diagram',
+        type: 'DFD-1.0.0',
+        include_in_report: true,
+        timmy_enabled: true,
+        image: { svg: 'PHN2Zz4=', update_vector: 2 },
+        color_palette: [{ position: 1, color: '#fff' }],
+        cells: [
+          { id: nodeId, shape: 'process', position: { x: 1, y: 2 } },
+          {
+            id: edgeId,
+            shape: 'flow',
+            source: { cell: nodeId },
+            target: { cell: nodeId, port: 'p' },
+            vertices: [{ x: 1, y: 2 }],
+          },
+        ],
+      });
+      expect(wire(vi.mocked(deps.updateDiagramMetadata).mock.calls[0][2])).toEqual(wireMetadata);
     });
   });
 });
