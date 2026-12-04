@@ -15,27 +15,13 @@ import {
   CellOption,
 } from '../threat-editor-dialog/threat-editor-dialog.component';
 import { ThreatModelService } from '../../services/threat-model.service';
+import { buildThreatPutBody } from '../../services/tm-threat-crud.service';
 import { FrameworkService } from '../../../../shared/services/framework.service';
 import { FrameworkModel } from '../../../../shared/models/framework.model';
 import { getFieldLabel } from '../../../../shared/utils/field-value-helpers';
 
 // SEM@ba9b79db6a4de74a7d4fb361c47c368342bdc317: alias the generated API ThreatInput schema type for local use (pure)
 type ApiThreatInput = components['schemas']['ThreatInput'];
-
-interface ThreatUpdateResult {
-  name: string;
-  description: string;
-  severity: string | null;
-  threat_type: string[];
-  diagram_id?: string;
-  cell_id?: string;
-  score?: number;
-  priority?: string | null;
-  mitigated?: boolean;
-  status?: string | null;
-  issue_uri?: string;
-  metadata?: Array<{ key: string; value: string }>;
-}
 
 export interface ThreatsDialogData {
   threats: Threat[];
@@ -222,24 +208,12 @@ export class ThreatsDialogComponent implements OnInit {
       data: dialogData,
     });
 
-    dialogRef.afterClosed().subscribe((result: ThreatUpdateResult | null) => {
+    dialogRef.afterClosed().subscribe((result: Partial<Threat> | null) => {
       if (result) {
         this.logger.info('Threat editor closed with changes, updating threat');
 
-        // Update the threat with new data — pass through empty values
-        // so the server can clear fields the user emptied
         const updatedThreatData: Partial<ApiThreatInput> = {
-          name: result.name,
-          description: result.description,
-          severity: result.severity ?? null,
-          threat_type: result.threat_type,
-          diagram_id: result.diagram_id,
-          cell_id: result.cell_id,
-          score: result.score,
-          priority: result.priority ?? null,
-          mitigated: result.mitigated,
-          status: result.status ?? null,
-          issue_uri: result.issue_uri,
+          ...buildThreatPutBody(threat, result),
           metadata: result.metadata || threat.metadata || [],
         };
 

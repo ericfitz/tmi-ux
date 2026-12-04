@@ -703,8 +703,8 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
     this.isSaving = true;
 
     const threatData = this.buildThreatData();
-    // The server's threat PUT replaces stored metadata, clearing it when the
-    // field is omitted, so send what was loaded from the metadata sub-resource.
+    // Metadata in a threat PUT replaces the stored set, so send what was loaded
+    // from the metadata sub-resource.
     threatData.metadata = this.threat?.metadata ?? [];
 
     this.threatModelService

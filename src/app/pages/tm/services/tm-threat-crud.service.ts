@@ -12,6 +12,57 @@ import { ThreatFilters } from '../models/threat-filter.model';
 // SEM@ba9b79db6a4de74a7d4fb361c47c368342bdc317: type alias for the API threat input schema (pure)
 type ApiThreatInput = components['schemas']['ThreatInput'];
 
+/**
+ * Writable ThreatInput fields a threat PUT replaces. `metadata` is left out:
+ * the server keeps the stored set when a PUT omits it.
+ */
+const THREAT_PUT_FIELD_SET = {
+  name: true,
+  description: true,
+  severity: true,
+  threat_type: true,
+  asset_id: true,
+  diagram_id: true,
+  cell_id: true,
+  score: true,
+  priority: true,
+  mitigated: true,
+  status: true,
+  mitigation: true,
+  issue_uri: true,
+  include_in_report: true,
+  timmy_enabled: true,
+  cwe_id: true,
+  cvss: true,
+  ssvc: true,
+  // Exhaustive: a writable field added to ThreatInput fails compilation here
+  // until it is listed, so the PUT can never silently clear it.
+} as const satisfies Record<Exclude<keyof ApiThreatInput, 'metadata'>, true>;
+
+const THREAT_PUT_FIELDS = Object.keys(THREAT_PUT_FIELD_SET) as (keyof typeof THREAT_PUT_FIELD_SET &
+  keyof Threat)[];
+
+/**
+ * Build a threat PUT body. The PUT replaces every column, so each writable
+ * field comes from the editor result when it carries one (including an
+ * explicit null) and from the existing threat otherwise; an omitted field
+ * would be cleared. Server-managed fields are never copied.
+ */
+export function buildThreatPutBody(
+  existing: Threat,
+  result: Partial<Threat>,
+): Partial<ApiThreatInput> {
+  const body: Record<string, unknown> = {};
+  for (const field of THREAT_PUT_FIELDS) {
+    const value = result[field] !== undefined ? result[field] : existing[field];
+    if (value !== undefined) {
+      body[field] = value;
+    }
+  }
+  body['threat_type'] ??= [];
+  return body;
+}
+
 /** Threats loaded for one page of the threats sub-table. */
 export interface ThreatsPage {
   threats: Threat[];
@@ -115,25 +166,7 @@ export class TmThreatCrudService {
   /** Build update-threat payload from the dialog result, falling back to the existing threat. */
   // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: build API update payload for a threat, merging dialog result with existing data (pure)
   buildUpdateThreatData(existing: Threat, result: Partial<Threat>): Partial<ApiThreatInput> {
-    const data: Partial<ApiThreatInput> = {
-      name: result.name,
-      description: result.description,
-      // null clears severity (unassessed); only an absent field keeps the existing value
-      severity: result.severity === undefined ? existing.severity : result.severity,
-      threat_type: result.threat_type ?? existing.threat_type ?? [],
-    };
-    this.copyDefinedFields(result, data, [
-      'asset_id',
-      'diagram_id',
-      'cell_id',
-      'score',
-      'priority',
-      'mitigated',
-      'status',
-      'issue_uri',
-      'include_in_report',
-    ]);
-    return data;
+    return buildThreatPutBody(existing, result);
   }
 
   /** Create a threat from a dialog result. */

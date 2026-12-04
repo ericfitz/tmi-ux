@@ -145,7 +145,6 @@ describe('TmThreatCrudService', () => {
         .subscribe(t => (updated = t));
       expect(threatModelService.updateThreat).toHaveBeenCalledWith('tm1', 't1', {
         name: 'New',
-        description: undefined,
         severity: 'low',
         threat_type: ['Spoofing'],
       });
@@ -164,6 +163,110 @@ describe('TmThreatCrudService', () => {
         't1',
         expect.objectContaining({ severity: null }),
       );
+    });
+  });
+
+  describe('updateThreat full-replacement body (#1082)', () => {
+    const existing = {
+      id: 't1',
+      threat_model_id: 'tm1',
+      created_at: '2026-01-01T00:00:00Z',
+      modified_at: '2026-01-02T00:00:00Z',
+      alias: 3,
+      auto_generated: false,
+      name: 'Old',
+      description: 'old desc',
+      severity: 'high',
+      threat_type: ['Spoofing'],
+      asset_id: 'a1',
+      diagram_id: 'd1',
+      cell_id: 'c1',
+      score: 7.5,
+      priority: 'p1',
+      mitigated: false,
+      status: 'open',
+      mitigation: 'old mitigation',
+      issue_uri: 'https://example.test/1',
+      include_in_report: true,
+      timmy_enabled: true,
+      cwe_id: ['CWE-79'],
+      cvss: [{ vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', score: 9.8 }],
+      ssvc: {
+        vector: 'SSVCv2/E:A/A:Y/T:T/P:S/B:A/M:H/D:A/',
+        decision: 'Act',
+        methodology: 'Supplier',
+      },
+      metadata: [{ key: 'k', value: 'v' }],
+    } as unknown as Threat;
+
+    const sentBody = (): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(threatModelService.updateThreat.mock.calls[0][2])) as Record<
+        string,
+        unknown
+      >;
+
+    it('keeps every writable field the dialog result does not carry', () => {
+      service.updateThreat('tm1', existing, { name: 'New' }).subscribe();
+      expect(sentBody()).toEqual({
+        name: 'New',
+        description: 'old desc',
+        severity: 'high',
+        threat_type: ['Spoofing'],
+        asset_id: 'a1',
+        diagram_id: 'd1',
+        cell_id: 'c1',
+        score: 7.5,
+        priority: 'p1',
+        mitigated: false,
+        status: 'open',
+        mitigation: 'old mitigation',
+        issue_uri: 'https://example.test/1',
+        include_in_report: true,
+        timmy_enabled: true,
+        cwe_id: ['CWE-79'],
+        cvss: [{ vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', score: 9.8 }],
+        ssvc: {
+          vector: 'SSVCv2/E:A/A:Y/T:T/P:S/B:A/M:H/D:A/',
+          decision: 'Act',
+          methodology: 'Supplier',
+        },
+      });
+    });
+
+    it('sends the dialog values, including cleared ones, over the existing ones', () => {
+      service
+        .updateThreat('tm1', existing, {
+          name: 'New',
+          mitigation: 'new mitigation',
+          asset_id: null as never,
+          timmy_enabled: false,
+          include_in_report: false,
+        })
+        .subscribe();
+      expect(sentBody()).toEqual(
+        expect.objectContaining({
+          mitigation: 'new mitigation',
+          asset_id: null,
+          timmy_enabled: false,
+          include_in_report: false,
+        }),
+      );
+    });
+
+    it('never sends server-managed fields or metadata', () => {
+      service.updateThreat('tm1', existing, { name: 'New' }).subscribe();
+      const keys = Object.keys(sentBody());
+      for (const key of [
+        'id',
+        'threat_model_id',
+        'created_at',
+        'modified_at',
+        'alias',
+        'auto_generated',
+        'metadata',
+      ]) {
+        expect(keys).not.toContain(key);
+      }
     });
   });
 
