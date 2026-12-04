@@ -1418,5 +1418,72 @@ describe('Cell Property Filter Utility', () => {
       ] as Cell[]);
       expect(sanitized[0]['parent']).toBe('absent-parent');
     });
+
+    describe('data._metadata', () => {
+      it('filters _metadata items to {key, value} and keeps other data keys', () => {
+        const sanitized = sanitizeCellForApi({
+          id: nodeId,
+          shape: 'process',
+          data: {
+            custom: { anything: 1 },
+            _metadata: [{ key: 'a', value: '1', extra: 'x' }, 'bad', null, ['x']],
+          },
+        });
+        expect(wire(sanitized)).toEqual({
+          id: nodeId,
+          shape: 'process',
+          data: { custom: { anything: 1 }, _metadata: [{ key: 'a', value: '1' }] },
+        });
+      });
+
+      it('drops a non-array _metadata with a warning', () => {
+        const warn = vi.fn();
+        const sanitized = sanitizeCellForApi(
+          { id: nodeId, shape: 'process', data: { keep: 1, _metadata: { key: 'a' } } },
+          { warn },
+        );
+        expect(wire(sanitized)).toEqual({ id: nodeId, shape: 'process', data: { keep: 1 } });
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+
+      it('drops a non-object data with a warning', () => {
+        const warn = vi.fn();
+        const sanitized = sanitizeCellForApi(
+          { id: nodeId, shape: 'process', data: ['x'] },
+          { warn },
+        );
+        expect(wire(sanitized)).toEqual({ id: nodeId, shape: 'process' });
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+
+      it('passes editor-extracted data (_metadata, data_assets, security_boundary) intact', () => {
+        const data = {
+          _metadata: [{ key: 'k', value: 'v' }],
+          data_assets: ['44444444-4444-4444-8444-444444444444'],
+          security_boundary: true,
+        };
+        const sanitized = sanitizeCellForApi({ id: nodeId, shape: 'process', data });
+        expect(wire(sanitized)).toEqual({ id: nodeId, shape: 'process', data });
+      });
+    });
+
+    it('drops non-object ports.groups and non-object router args', () => {
+      const node = sanitizeCellForApi({
+        id: nodeId,
+        shape: 'process',
+        ports: { groups: ['x'], items: [{ id: 'p', group: 'g' }] },
+      });
+      const edge = sanitizeCellForApi({
+        id: edgeId,
+        shape: 'flow',
+        router: { name: 'orth', args: 'junk' },
+      });
+      expect(wire(node)).toEqual({
+        id: nodeId,
+        shape: 'process',
+        ports: { items: [{ id: 'p', group: 'g' }] },
+      });
+      expect(wire(edge)).toEqual({ id: edgeId, shape: 'flow', router: { name: 'orth' } });
+    });
   });
 });

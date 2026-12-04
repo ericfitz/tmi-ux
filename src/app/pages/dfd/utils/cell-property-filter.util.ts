@@ -799,6 +799,7 @@ function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown
   return filtered;
 }
 
+type ApiMetadata = components['schemas']['Metadata'];
 type ApiPoint = components['schemas']['Point'];
 type ApiEdgeTerminal = components['schemas']['EdgeTerminal'];
 type ApiPortConfiguration = components['schemas']['PortConfiguration'];
@@ -821,6 +822,7 @@ const EDGE_TERMINAL_KEYS = { cell: true, port: true } as const satisfies Record<
   keyof ApiEdgeTerminal,
   true
 >;
+const METADATA_KEYS = { key: true, value: true } as const satisfies Record<keyof ApiMetadata, true>;
 const POINT_KEYS = { x: true, y: true } as const satisfies Record<keyof ApiPoint, true>;
 const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies Record<
   keyof ApiPortConfiguration,
@@ -884,6 +886,35 @@ const NESTED_CELL_KEYS = [
 ] as const;
 
 /**
+ * Filter cell data. CellData is open (additionalProperties: true), but its declared
+ * _metadata property is a list of closed Metadata objects, so those items are filtered
+ * and a non-array _metadata is dropped.
+ */
+// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter cell data, keeping it open except for the closed _metadata items (pure)
+function filterCellData(
+  data: Record<string, unknown>,
+  logger?: ApiSanitizationLogger,
+  cellId?: string,
+): Record<string, unknown> {
+  if (!('_metadata' in data)) {
+    return data;
+  }
+  const { _metadata, ...rest } = data;
+  if (Array.isArray(_metadata)) {
+    return {
+      ...rest,
+      _metadata: _metadata
+        .filter(isPlainObject)
+        .map(item => pickKeys(item, Object.keys(METADATA_KEYS))),
+    };
+  }
+  if (logger) {
+    logger.warn(`Invalid 'data._metadata' removed from cell`, { cellId, property: '_metadata' });
+  }
+  return rest;
+}
+
+/**
  * Sanitize a single cell for API submission.
  *
  * This function:
@@ -919,6 +950,15 @@ export function sanitizeCellForApi(cell: Cell, logger?: ApiSanitizationLogger): 
           }
         } else if (logger) {
           logger.warn(`Invalid 'attrs' removed from ${isEdge ? 'edge' : 'node'}`, {
+            cellId,
+            property: key,
+          });
+        }
+      } else if (key === 'data') {
+        if (isPlainObject(value)) {
+          sanitized[key] = filterCellData(value, logger, cellId);
+        } else if (logger) {
+          logger.warn(`Invalid 'data' removed from ${isEdge ? 'edge' : 'node'}`, {
             cellId,
             property: key,
           });
