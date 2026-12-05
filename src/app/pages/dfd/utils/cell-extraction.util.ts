@@ -179,23 +179,29 @@ export function extractPortsForSave(cell: { getProp: (key: string) => unknown })
 }
 
 /**
- * Reduce a full-fidelity history snapshot to the attrs the REST save persists
- * (node: body and text; edge: line) and normalizes data like the REST save. History keeps every selector so undo can
- * restore icons and badges; the wire format carries only the persisted ones.
+ * Reduce a full-fidelity history snapshot to the shape the REST save persists:
+ * attrs limited to body/text (node) or line (edge), each present as the REST
+ * extraction does, data normalized with `_metadata`, and empty labels omitted. History keeps every
+ * selector so undo can restore icons and badges; the wire format carries only
+ * the persisted ones. A partial cell (none of attrs, data or ports, such as a
+ * drag entry carrying only geometry) is returned unchanged: adding keys to it
+ * would make receivers overwrite state the sender never described.
  */
-// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: reduce a history snapshot's attrs to the persisted selectors (pure)
+// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: reduce a full history snapshot to the REST-persisted shape, leaving partial cells untouched (pure)
 export function projectCellToSaveShape(cell: Cell): Cell {
-  const withData: Cell = { ...cell, data: convertCellData(cell['data']) };
-  const attrs = withData.attrs;
-  if (!attrs || typeof attrs !== 'object') {
-    return withData;
+  if (!('attrs' in cell) && !('data' in cell) && !('ports' in cell)) {
+    return cell;
   }
-  const keep = isEdgeShape(withData.shape) ? ['line'] : ['body', 'text'];
+  const attrs = cell.attrs && typeof cell.attrs === 'object' ? cell.attrs : {};
+  const keep = isEdgeShape(cell.shape) ? ['line'] : ['body', 'text'];
   const projected: Record<string, unknown> = {};
   for (const key of keep) {
-    if (key in attrs) {
-      projected[key] = attrs[key];
-    }
+    const value = attrs[key];
+    projected[key] = value && typeof value === 'object' ? { ...value } : {};
   }
-  return { ...withData, attrs: projected };
+  const projectedCell: Cell = { ...cell, attrs: projected, data: convertCellData(cell['data']) };
+  if (Array.isArray(projectedCell['labels']) && projectedCell['labels'].length === 0) {
+    delete projectedCell['labels'];
+  }
+  return projectedCell;
 }

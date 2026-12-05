@@ -65,11 +65,55 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     model.dispose();
   });
 
-  it('sends executor-shaped node and edge snapshots exactly as the REST save, without warnings', async () => {
-    const group = (position: string): Record<string, unknown> => ({
-      position,
-      attrs: { circle: { r: 5, magnet: true, style: { visibility: 'hidden' } } },
+  const portGroup = (position: string): Record<string, unknown> => ({
+    position,
+    attrs: { circle: { r: 5, magnet: true, style: { visibility: 'hidden' } } },
+  });
+
+  /** Broadcast the executor snapshots of the given cell ids and return the sent ops. */
+  async function broadcastSnapshots(
+    nodeIds: string[],
+    edgeIds: string[],
+  ): Promise<CellOperation[]> {
+    const nodeExecutor = new NodeOperationExecutor(logger, partialMock<InfraNodeService>({}));
+    const edgeExecutor = new EdgeOperationExecutor(logger);
+    const snapshots = [
+      ...nodeIds.map(id =>
+        (nodeExecutor as unknown as PrivateCapture)._captureCellState(graph, id),
+      ),
+      ...edgeIds.map(id =>
+        (edgeExecutor as unknown as PrivateCapture)._captureEdgeState(graph, id),
+      ),
+    ].filter((c): c is Cell => c !== null);
+    await emitAdd(snapshots);
+    return JSON.parse(JSON.stringify(sendDiagramOperation.mock.calls[0][0]));
+  }
+
+  async function emitAdd(cells: Cell[], previousCells: Cell[] = []): Promise<void> {
+    historyOperation$.next({
+      operationType: 'add',
+      entry: {
+        id: 'h1',
+        timestamp: Date.now(),
+        operationType: 'add-node',
+        description: 'test',
+        cells,
+        previousCells,
+      },
+      success: true,
+      timestamp: Date.now(),
     });
+    await vi.waitFor(() => {
+      expect(sendDiagramOperation).toHaveBeenCalled();
+    });
+  }
+
+  function restShape(): Map<string, unknown> {
+    const rest = normalizeCells(extractCellsFromGraph(graph)).map(c => sanitizeCellForApi(c));
+    return new Map(rest.map(c => [c.id, JSON.parse(JSON.stringify(c))]));
+  }
+
+  it('sends executor-shaped node and edge snapshots exactly as the REST save, without warnings', async () => {
     const node = model.addNode({
       id: 'n1',
       shape: 'rect',
@@ -85,7 +129,7 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
         lockBadge: { visibility: 'hidden' },
       },
       ports: {
-        groups: { top: group('top'), bottom: group('bottom') },
+        groups: { top: portGroup('top'), bottom: portGroup('bottom') },
         items: [
           { id: 'p-top', group: 'top' },
           { id: 'p-bottom', group: 'bottom' },
@@ -102,34 +146,8 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
       labels: [{ attrs: { text: { text: 'flow' } }, position: 0.5 }],
     });
 
-    const nodeExecutor = new NodeOperationExecutor(logger, partialMock<InfraNodeService>({}));
-    const edgeExecutor = new EdgeOperationExecutor(logger);
-    const snapshots = [
-      (nodeExecutor as unknown as PrivateCapture)._captureCellState(graph, node.id),
-      (edgeExecutor as unknown as PrivateCapture)._captureEdgeState(graph, edge.id),
-    ].filter((c): c is Cell => c !== null);
-
-    const rest = normalizeCells(extractCellsFromGraph(graph)).map(c => sanitizeCellForApi(c));
-    const restById = new Map(rest.map(c => [c.id, JSON.parse(JSON.stringify(c))]));
-
-    historyOperation$.next({
-      operationType: 'add',
-      entry: {
-        id: 'h1',
-        timestamp: Date.now(),
-        operationType: 'add-node',
-        description: 'test',
-        cells: snapshots,
-        previousCells: [],
-      },
-      success: true,
-      timestamp: Date.now(),
-    });
-    await vi.waitFor(() => {
-      expect(sendDiagramOperation).toHaveBeenCalled();
-    });
-
-    const ops: CellOperation[] = JSON.parse(JSON.stringify(sendDiagramOperation.mock.calls[0][0]));
+    const ops = await broadcastSnapshots([node.id], [edge.id]);
+    const restById = restShape();
     expect(ops).toHaveLength(2);
     for (const op of ops) {
       expect(op.operation).toBe('add');
@@ -137,5 +155,84 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     }
     expect(ops.find(o => o.id === 'n1')?.data?.['ports']).toHaveProperty('groups');
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('matches the REST save for a node without a text attr and an edge with a non-spec selector', async () => {
+    model.addNode({ id: 'a', shape: 'rect', x: 0, y: 0, width: 10, height: 10 });
+    model.addNode({
+      id: 'b',
+      shape: 'rect',
+      x: 50,
+      y: 0,
+      width: 10,
+      height: 10,
+      attrs: { body: { fill: '#abc' } },
+    });
+    model.addEdge({
+      id: 'e',
+      source: { cell: 'a' },
+      target: { cell: 'b' },
+      attrs: { line: { stroke: '#111' }, wrap: { fill: 'red' } },
+    });
+
+    const ops = await broadcastSnapshots(['a', 'b'], ['e']);
+    const restById = restShape();
+    expect(ops).toHaveLength(3);
+    for (const op of ops) {
+      expect(op.data).toEqual(restById.get(op.id));
+    }
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('matches the REST save for an embedded node and its parent', async () => {
+    const parent = model.addNode({
+      id: 'p',
+      shape: 'rect',
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      attrs: { body: { fill: '#eee' } },
+    });
+    const child = model.addNode({
+      id: 'c',
+      shape: 'rect',
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      attrs: { body: { fill: '#fff' } },
+    });
+    parent.addChild(child);
+
+    const ops = await broadcastSnapshots(['p', 'c'], []);
+    const restById = restShape();
+    const sentChild = ops.find(o => o.id === 'c')?.data;
+    expect(sentChild?.['parent']).toBe('p');
+    expect(sentChild).toEqual(restById.get('c'));
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('sends a partial drag cell exactly as given, adding no data, attrs or ports', async () => {
+    const previous: Cell = {
+      id: 'n1',
+      shape: 'process',
+      position: { x: 0, y: 0 },
+      size: { width: 5, height: 5 },
+    };
+    const current: Cell = {
+      id: 'n1',
+      shape: 'process',
+      position: { x: 9, y: 9 },
+      size: { width: 5, height: 5 },
+    };
+
+    await emitAdd([current], [previous]);
+
+    const ops: CellOperation[] = JSON.parse(JSON.stringify(sendDiagramOperation.mock.calls[0][0]));
+    expect(ops).toHaveLength(1);
+    expect(ops[0].operation).toBe('update');
+    expect(ops[0].data).toEqual(current);
+    expect(Object.keys(ops[0].data ?? {}).sort()).toEqual(['id', 'position', 'shape', 'size']);
   });
 });
