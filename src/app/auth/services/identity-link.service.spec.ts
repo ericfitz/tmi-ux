@@ -94,7 +94,10 @@ describe('IdentityLinkService', () => {
   });
 
   it('passes a plain 409 through unchanged', async () => {
-    const err = new HttpErrorResponse({ status: 409, error: { error: 'identity_already_bound' } });
+    const err = new HttpErrorResponse({
+      status: 409,
+      error: { error: 'conflict', details: { code: 'identity_already_bound' } },
+    });
     api.post.mockReturnValue(throwError(() => err));
     await expect(firstValueFrom(service.confirmLink('tok'))).rejects.toBe(err);
   });

@@ -4,6 +4,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -139,6 +140,39 @@ describe('IdentityLinkCallbackComponent', () => {
 
     expect(fixture.componentInstance.state).toBe('error');
     expect(markForCheck).toHaveBeenCalled();
+  });
+
+  describe('confirm 409 error mapping', () => {
+    const confirmWith = (body: unknown): string => {
+      const { fixture } = buildFixture({
+        queryParams: { link_pending: 'tok' },
+        confirmLink: vi
+          .fn()
+          .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: body }))),
+      });
+      fixture.componentInstance.onConfirm();
+      return fixture.componentInstance.errorKey;
+    };
+
+    it('maps details.code identity_already_bound to the already-bound message', () => {
+      expect(
+        confirmWith({
+          error: 'conflict',
+          error_description: 'This identity is already linked to a TMI account',
+          details: { code: 'identity_already_bound' },
+        }),
+      ).toBe('identities.link.error.alreadyBound');
+    });
+
+    it('maps a bare conflict without details.code to the generic message', () => {
+      expect(confirmWith({ error: 'conflict' })).toBe('identities.link.error.generic');
+    });
+
+    it('maps an unrecognized details.code to the generic message', () => {
+      expect(confirmWith({ error: 'conflict', details: { code: 'something_else' } })).toBe(
+        'identities.link.error.generic',
+      );
+    });
   });
 
   it('initiates step-up re-auth when confirmLink throws StepUpRequiredError', () => {
