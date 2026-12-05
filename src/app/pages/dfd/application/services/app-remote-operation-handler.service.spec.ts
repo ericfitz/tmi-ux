@@ -2,7 +2,15 @@ import '@angular/compiler';
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Graph } from '@antv/x6';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import { AppStateService } from './app-state.service';
+import { AppOperationStateManager } from './app-operation-state-manager.service';
+import { AppWebSocketEventProcessor } from './app-websocket-event-processor.service';
+import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
+import { ThreatModelService } from '../../../tm/services/threat-model.service';
+import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
+import { DfdStateStore } from '../../state/dfd.state';
+import { partialMock } from '@testing/partial-mock';
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
 import { CellOperation } from '../../../../core/types/websocket-message.types';
 import { OperationContext } from '../../types/graph-operation.types';
@@ -243,7 +251,7 @@ describe('AppRemoteOperationHandler', () => {
         'op-1',
       );
       expect(mockDfdIcon.refreshCellDecorations).toHaveBeenCalledTimes(1);
-      expect(mockDfdIcon.refreshCellDecorations).toHaveBeenCalledWith(fakeNode);
+      expect(mockDfdIcon.refreshCellDecorations).toHaveBeenCalledWith(fakeNode, mockGraph);
     });
 
     it('re-derives decorations after a remote node update', () => {
@@ -312,6 +320,66 @@ describe('AppRemoteOperationHandler', () => {
         'op-6',
       );
       expect(mockDfdIcon.refreshCellDecorations).not.toHaveBeenCalled();
+    });
+    it('skips the refresh for an update that carries no cell data (pure move or resize)', () => {
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['node-1'] }),
+      );
+      service['_handleRemoteOperation'](
+        {
+          id: 'node-1',
+          operation: 'update',
+          data: {
+            id: 'node-1',
+            shape: 'process',
+            position: { x: 50, y: 60 },
+          },
+        },
+        'a@b.c',
+        'A',
+        'op-7',
+      );
+      expect(mockDfdIcon.refreshCellDecorations).not.toHaveBeenCalled();
+    });
+
+    it('sets isApplyingRemoteChange while the refresh runs (real state services)', () => {
+      const stateEvents$ = new Subject<never>();
+      const stateManager = new AppOperationStateManager(mockLogger);
+      const appState = new AppStateService(
+        mockLogger,
+        partialMock<InfraDfdWebsocketAdapter>({ domainEvents$: new Subject() }),
+        partialMock<DfdCollaborationService>({}),
+        partialMock<ThreatModelService>({}),
+        partialMock<DfdStateStore>({ updateVector: 0, updateState: vi.fn() }),
+        stateManager,
+        partialMock<AppWebSocketEventProcessor>({
+          initialize: vi.fn(),
+          diagramOperations$: stateEvents$,
+          syncStatusResponses$: stateEvents$,
+          diagramSyncs$: stateEvents$,
+          participantsUpdates$: stateEvents$,
+        }),
+      );
+      appState.initialize();
+      const realHandler = new AppRemoteOperationHandler(
+        mockLogger as never,
+        appState,
+        mockGraphOperationManager,
+        stateManager,
+        mockVisualEffectsService,
+        mockDfdIcon,
+      );
+      realHandler.initialize(mockGraph, operationContext());
+      let flagDuringRefresh: boolean | undefined;
+      mockDfdIcon.refreshCellDecorations.mockImplementation(() => {
+        flagDuringRefresh = appState.getCurrentState().isApplyingRemoteChange;
+      });
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['node-1'] }),
+      );
+      realHandler['_handleRemoteOperation'](nodeOp('add', {}), 'a@b.c', 'A', 'op-8');
+      expect(flagDuringRefresh).toBe(true);
+      expect(appState.getCurrentState().isApplyingRemoteChange).toBe(false);
     });
   });
 });

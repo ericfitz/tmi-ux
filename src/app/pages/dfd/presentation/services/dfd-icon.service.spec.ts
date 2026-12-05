@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DfdIconService } from './dfd-icon.service';
+import { DfdLayoutService as RealDfdLayoutService } from './dfd-layout.service';
 import { DfdLayoutService } from './dfd-layout.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { ArchitectureIconService } from '../../infrastructure/services/architecture-icon.service';
@@ -407,7 +408,7 @@ describe('DfdIconService', () => {
         shape: 'process',
         data: { _arch: arch, _layoutLocked: true },
       });
-      service.refreshCellDecorations(cell);
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
       expect(getByPath(cell.__attrs, 'icon/href')).toBe('/icons/server.svg');
       expect(getByPath(cell.__attrs, 'body/stroke')).toBe('transparent');
       expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('block');
@@ -416,9 +417,9 @@ describe('DfdIconService', () => {
     it('removes the icon and restores label and border when _arch is gone', () => {
       architectureIcon.getIconPath.mockReturnValue('/icons/server.svg');
       const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
-      service.refreshCellDecorations(cell);
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
       cell.setData({}, { overwrite: true });
-      service.refreshCellDecorations(cell);
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
       expect(getByPath(cell.__attrs, 'icon/href')).toBeNull();
       expect(getByPath(cell.__attrs, 'body/stroke')).not.toBe('transparent');
       expect(getByPath(cell.__attrs, 'text/textAnchor')).toBe('middle');
@@ -427,17 +428,74 @@ describe('DfdIconService', () => {
 
     it('does not write icon attrs to a cell that never had an icon', () => {
       const cell = fakeCell({ shape: 'process', data: {} });
-      service.refreshCellDecorations(cell);
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
       expect(getByPath(cell.__attrs, 'icon')).toBeUndefined();
       expect(getByPath(cell.__attrs, 'body')).toBeUndefined();
     });
 
     it('hides the lock badge when the lock flag is removed', () => {
       const cell = fakeCell({ shape: 'process', data: { _layoutLocked: true } });
-      service.refreshCellDecorations(cell);
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
       cell.setData({}, { overwrite: true });
-      service.refreshCellDecorations(cell);
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
       expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('none');
+    });
+  });
+
+  describe('refreshCellDecorations matches the load path', () => {
+    const arch = {
+      provider: 'aws',
+      type: 'services',
+      subcategory: 'compute',
+      icon: 'server',
+      placement: { horizontal: 'left', vertical: 'top' },
+    };
+
+    function realService(): DfdIconService {
+      return new DfdIconService(
+        partialMock<UserPreferencesService>(userPrefs),
+        partialMock<ArchitectureIconService>(architectureIcon),
+        new RealDfdLayoutService(partialMock<UserPreferencesService>(userPrefs)),
+      );
+    }
+
+    it.each([
+      ['icon-only fit (borders hidden)', false],
+      ['borders shown', true],
+    ])('ends in the load-path state for an _archAutoFit cell: %s', (_name, showBorders) => {
+      setPrefs({ showShapeBordersWithIcons: showBorders });
+      const real = realService();
+      const loaded = fakeCell({
+        id: 'a',
+        shape: 'process',
+        data: { _arch: arch },
+        size: { width: 140, height: 60 },
+      });
+      real.applyIconsOnLoad(fakeGraph([loaded]));
+      expect(Boolean(loaded.__data['_archAutoFit'])).toBe(!showBorders);
+
+      // A receiver cell holding the sender's post-fit data and size, plus the
+      // sanitized wire attrs (body/text only), then a pure-move style refresh.
+      const received = fakeCell({
+        id: 'b',
+        shape: 'process',
+        data: JSON.parse(JSON.stringify(loaded.__data)),
+        size: { ...loaded.__size },
+      });
+      received.setAttrByPath('text/text', 'label');
+      loaded.setAttrByPath('text/text', 'label');
+      real.refreshCellDecorations(received, fakeGraph([received]));
+      real.refreshCellDecorations(received, fakeGraph([received]));
+
+      expect(received.__attrs).toEqual(loaded.__attrs);
+      expect(received.__size).toEqual(loaded.__size);
+    });
+
+    it('re-runs auto-layout for the refreshed cell', () => {
+      const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
+      const graph = fakeGraph([cell]);
+      service.refreshCellDecorations(cell, graph);
+      expect(dfdLayout.applyAutoLayout).toHaveBeenCalledWith(cell, graph, 'position');
     });
   });
 

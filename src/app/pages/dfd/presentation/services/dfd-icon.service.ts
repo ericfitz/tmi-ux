@@ -186,18 +186,22 @@ export class DfdIconService {
 
   /**
    * Re-derive a single cell's data-driven decorations (icon, label placement,
-   * border, lock badge) after its data changed without a local edit, e.g. a
-   * remote collaborator's add or update. Removing `_arch` removes the icon.
-   * Auto-layout is not re-run: the sender's size and position arrive with the
-   * operation.
+   * border, auto-layout attrs, lock badge) after its data changed without a
+   * local edit, e.g. a remote collaborator's add or update, so the cell ends in
+   * the state a fresh load produces. Removing `_arch` removes the icon.
+   *
+   * Auto-layout runs with `position` ordering: it keeps the children where the
+   * sender left them. The cell is not resized when its size already matches
+   * the recorded `_archAutoFit`.
    */
-  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: re-derive icon, border, and lock badge decorations on a cell from its data (mutates shared state)
-  refreshCellDecorations(cell: LayoutCell): void {
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: re-derive icon, border, auto-layout, and lock badge decorations on a cell from its data (mutates shared state)
+  refreshCellDecorations(cell: LayoutCell, graph: LayoutGraph): void {
     if (!this.applyPersistedIcon(cell) && cell.getAttrByPath('icon/href')) {
       cell.setAttrByPath('icon/href', null);
       this.restoreLabelDefaults(cell);
       this.restoreBorder(cell);
     }
+    this.dfdLayout.applyAutoLayout(cell, graph, 'position');
     this.applyLockBadge(cell);
   }
 
