@@ -198,8 +198,9 @@ export class DfdIconService {
   /**
    * Re-derive a single cell's data-driven decorations (icon, label placement,
    * border, auto-layout attrs, lock badge) after its data changed without a
-   * local edit, e.g. a remote collaborator's add or update, so the cell ends in
-   * the state a fresh load produces. Removing `_arch` removes the icon.
+   * local edit, e.g. a remote collaborator's add or update. Removing `_arch`
+   * removes the icon. Unlike a fresh load, it never fits a cell the sender did
+   * not fit, and never re-fits a container whose children have not arrived.
    *
    * Auto-layout runs only for cells whose data records an `_archAutoFit` (the
    * sender's fit), and for kind `container` only when the cell has layout

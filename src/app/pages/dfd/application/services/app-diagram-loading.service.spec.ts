@@ -94,6 +94,23 @@ describe('AppDiagramLoadingService', () => {
       },
     );
 
+    it('finishes the load and logs when applying icons throws', () => {
+      mockDfdIcon.applyIconsOnLoad.mockImplementation(() => {
+        throw new Error('layout failed');
+      });
+
+      expect(() =>
+        service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-1', mockX6GraphAdapter),
+      ).not.toThrow();
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        'Failed to apply icons after diagram load',
+        expect.any(Error),
+      );
+      expect(mockHistoryService.clear).toHaveBeenCalled();
+      const setCalls = mockAppStateService.setApplyingRemoteChange.mock.calls;
+      expect(setCalls[setCalls.length - 1]).toEqual([false]);
+    });
+
     it('should load cells with default options', () => {
       service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-123', mockX6GraphAdapter);
 

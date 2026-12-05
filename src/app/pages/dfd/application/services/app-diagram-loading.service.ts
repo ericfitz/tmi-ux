@@ -153,7 +153,12 @@ export class AppDiagramLoadingService {
         // Apply persisted icons, auto-layout and lock badges. Wire cells carry no
         // icon or lockBadge attrs, so every load path (REST, collaboration join,
         // resync) must derive them from cell data, inside the suppression window.
-        this.dfdIcon.applyIconsOnLoad(graph as unknown as LayoutGraph);
+        // A decoration failure must not abort the load (zoom, history reset).
+        try {
+          this.dfdIcon.applyIconsOnLoad(graph as unknown as LayoutGraph);
+        } catch (error) {
+          this.logger.error('Failed to apply icons after diagram load', error);
+        }
 
         // Center and fit diagram to viewport after initial load
         if (cells.length > 0) {
