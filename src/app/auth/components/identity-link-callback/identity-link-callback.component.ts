@@ -131,7 +131,8 @@ export class IdentityLinkCallbackComponent implements OnInit {
       );
       return;
     }
-    const code = (err as { error?: { error?: string } })?.error?.error;
+    // The server puts domain codes in details.code; `error` is the generic class ("conflict").
+    const code = (err as { error?: { details?: { code?: string } } })?.error?.details?.code;
     if (code === IDENTITY_LINK_ERROR.alreadyBound) {
       this.errorKey = 'identities.link.error.alreadyBound';
     } else if ((err as { status?: number })?.status === 404) {

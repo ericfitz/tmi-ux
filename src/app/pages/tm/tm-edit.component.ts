@@ -974,27 +974,18 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     // For create mode, use dialog
-    this.openThreatEditorWithData(threat, shapeType, 'create');
+    this.openCreateThreatDialog(shapeType);
   }
 
   /**
-   * Opens the threat editor dialog with the provided data
-   * @param threat Optional threat to edit or view
+   * Opens the threat editor dialog to create a new threat
    * @param shapeType Optional shape type to filter applicable threat types
-   * @param mode Dialog mode
    */
-  // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: build threat editor dialog data and dispatch create or edit dialog
-  private openThreatEditorWithData(
-    threat?: Threat,
-    shapeType?: string,
-    mode?: 'create' | 'edit' | 'view',
-  ): void {
+  // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: build threat editor dialog data and open the create-threat dialog
+  private openCreateThreatDialog(shapeType?: string): void {
     if (!this.threatModel) {
       return;
     }
-
-    // Determine the mode based on whether a threat is provided (if not already specified)
-    const dialogMode: 'create' | 'edit' | 'view' = mode || (threat ? 'edit' : 'create');
 
     // Get the current framework from the form (which may be different from saved model)
     const currentFrameworkName =
@@ -1022,12 +1013,9 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     const cellData = this.cellDataExtractionService.extractFromThreatModel(this.threatModel);
 
     const dialogData: ThreatEditorDialogData = {
-      threat,
       threatModelId: this.threatModel.id,
-      mode: dialogMode,
+      mode: 'create',
       isReadOnly: !this.canEdit,
-      diagramId: threat?.diagram_id,
-      cellId: threat?.cell_id,
       diagrams: cellData.diagrams,
       cells: cellData.cells,
       assets: this.threatModel.assets?.map(a => ({ id: a.id, name: a.name, type: a.type })) || [],
@@ -1038,12 +1026,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     this._subscriptions.add(
       this.dialogService.openThreatEditor(dialogData).subscribe(result => {
         if (!result || !this.threatModel) return;
-
-        if (dialogMode === 'create') {
-          this._handleCreateThreatResult(result);
-        } else if (dialogMode === 'edit' && threat) {
-          this._handleEditThreatResult(result, threat);
-        }
+        this._handleCreateThreatResult(result);
       }),
     );
   }
@@ -1061,24 +1044,6 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           this.updateFrameworkControlState();
         },
         error: error => this.logger.error('Failed to create threat', error),
-      }),
-    );
-  }
-
-  /** Handle updating an existing threat from dialog result. */
-  // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: update an existing threat via API and refresh the local threats list
-  private _handleEditThreatResult(result: Partial<Threat>, threat: Threat): void {
-    if (!this.threatModel) return;
-    this._subscriptions.add(
-      this.threatCrud.updateThreat(this.threatModel.id, threat, result).subscribe({
-        next: updatedThreat => {
-          const index = this.threatModel?.threats?.findIndex(t => t.id === threat.id) ?? -1;
-          if (index !== -1 && this.threatModel?.threats) {
-            this.threatModel.threats[index] = updatedThreat;
-            this.threatsDataSource.data = this.threatModel.threats;
-          }
-        },
-        error: error => this.logger.error('Failed to update threat', error),
       }),
     );
   }
