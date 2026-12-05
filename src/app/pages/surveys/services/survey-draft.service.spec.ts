@@ -284,9 +284,9 @@ describe('SurveyDraftService', () => {
 
   describe('draft links', () => {
     it('sends the links current at fire time, not at queue time', () => {
-      service.setLinks({ projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.setLinks('response-123', { projectId: 'p1', linkedThreatModelId: 'tm1' });
       service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
-      service.setLinks({ projectId: 'p2', linkedThreatModelId: 'tm1' });
+      service.setLinks('response-123', { projectId: 'p2', linkedThreatModelId: 'tm1' });
 
       vi.advanceTimersByTime(2000);
 
@@ -300,7 +300,7 @@ describe('SurveyDraftService', () => {
     });
 
     it('includes the links on an immediate save', () => {
-      service.setLinks({ projectId: null, linkedThreatModelId: 'tm1' });
+      service.setLinks('response-123', { projectId: null, linkedThreatModelId: 'tm1' });
       service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
@@ -312,9 +312,24 @@ describe('SurveyDraftService', () => {
       );
     });
 
-    it('forgets the links on clearState', () => {
-      service.setLinks({ projectId: 'p1', linkedThreatModelId: 'tm1' });
+    it('still carries the links on a save queued before clearState (component teardown)', () => {
+      service.setLinks('response-123', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
       service.clearState();
+
+      vi.advanceTimersByTime(2000);
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        { projectId: 'p1', linkedThreatModelId: 'tm1' },
+      );
+    });
+
+    it('does not apply links recorded for another response', () => {
+      service.setLinks('other-response', { projectId: 'p1', linkedThreatModelId: 'tm1' });
       service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(

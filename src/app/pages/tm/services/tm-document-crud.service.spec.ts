@@ -153,7 +153,9 @@ describe('TmDocumentCrudService', () => {
           picker_registration: { provider_id: 'microsoft', file_id: 'nf', mime_type: 'nm' },
         })
         .subscribe();
-      expect(sentBody()).toMatchObject({
+      expect(sentBody()).toEqual({
+        name: 'New',
+        uri: 'U',
         include_in_report: false,
         timmy_enabled: true,
         picker_registration: { provider_id: 'microsoft', file_id: 'nf', mime_type: 'nm' },

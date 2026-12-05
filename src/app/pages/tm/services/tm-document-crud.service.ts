@@ -49,7 +49,7 @@ export class TmDocumentCrudService {
    * is complete for name, uri and description (an emptied description is
    * omitted, which clears it); include_in_report, timmy_enabled and
    * picker_registration come from the editor when it carries them (including
-   * false and null) and from the existing document otherwise. `metadata` is not
+   * false; an undefined editor value falls through) and from the existing document otherwise. `metadata` is not
    * part of DocumentInput: the server keeps the stored set when a PUT omits it
    * (document_store_gorm.go updates it only when non-nil). Server-managed fields
    * are never copied.

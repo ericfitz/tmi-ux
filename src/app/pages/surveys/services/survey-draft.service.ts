@@ -35,7 +35,7 @@ export class SurveyDraftService implements OnDestroy {
    * PUT replaces them, so every save carries the current values; they are read
    * when the save fires, not when it is queued.
    */
-  private links: DraftLinks = {};
+  private links: { responseId: string; links: DraftLinks } | null = null;
 
   /** Subscription for auto-save */
   private saveSubscription: Subscription | null = null;
@@ -74,8 +74,17 @@ export class SurveyDraftService implements OnDestroy {
    * Record the response's current project and threat model links so every
    * draft save carries them. Call after loading and after each PATCH of either.
    */
-  public setLinks(links: DraftLinks): void {
-    this.links = links;
+  public setLinks(responseId: string, links: DraftLinks): void {
+    this.links = { responseId, links };
+  }
+
+  /**
+   * Links for a save of this response. Deliberately not cleared by clearState:
+   * a save queued just before the component is destroyed still fires and must
+   * carry them; the next response's setLinks replaces them.
+   */
+  private linksFor(responseId: string): DraftLinks {
+    return this.links?.responseId === responseId ? this.links.links : {};
   }
 
   /**
@@ -108,7 +117,7 @@ export class SurveyDraftService implements OnDestroy {
     this.saveErrorSubject$.next(null);
 
     return this.responseService
-      .updateDraft(responseId, answers, uiState, surveyId, this.links)
+      .updateDraft(responseId, answers, uiState, surveyId, this.linksFor(responseId))
       .pipe(
         switchMap(response => {
           this.isSavingSubject$.next(false);
@@ -131,7 +140,6 @@ export class SurveyDraftService implements OnDestroy {
    */
   // SEM@47259dcc3bd1f66f245714931e1330a50558a80a: reset all save state observables to their initial idle values (mutates shared state)
   public clearState(): void {
-    this.links = {};
     this.isSavingSubject$.next(false);
     this.lastSavedSubject$.next(null);
     this.saveErrorSubject$.next(null);
@@ -178,7 +186,7 @@ export class SurveyDraftService implements OnDestroy {
           this.isSavingSubject$.next(true);
           this.saveErrorSubject$.next(null);
           return this.responseService
-            .updateDraft(responseId, answers, uiState, surveyId, this.links)
+            .updateDraft(responseId, answers, uiState, surveyId, this.linksFor(responseId))
             .pipe(
               catchError(error => {
                 this.isSavingSubject$.next(false);

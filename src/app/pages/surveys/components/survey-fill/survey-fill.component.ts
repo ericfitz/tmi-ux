@@ -395,7 +395,6 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
 
     const previousProjectId = this.response.project_id ?? null;
     this.response.project_id = projectId;
-    this.syncDraftLinks();
 
     this.responseService
       .patchProjectId(this.responseId, projectId)
@@ -421,8 +420,8 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
 
   /** Give the draft service the links its PUT must carry (see SurveyDraftService.setLinks). */
   private syncDraftLinks(): void {
-    if (!this.response) return;
-    this.draftService.setLinks({
+    if (!this.response || !this.responseId) return;
+    this.draftService.setLinks(this.responseId, {
       projectId: this.response.project_id,
       linkedThreatModelId: this.response.linked_threat_model_id,
     });

@@ -11,7 +11,7 @@ import '@angular/compiler';
 import { vi, describe, it, expect, beforeEach, type Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { SurveyFillComponent } from './survey-fill.component';
 import { SurveyDraftService } from '../../services/survey-draft.service';
@@ -248,11 +248,41 @@ describe('SurveyFillComponent', () => {
       component.ngOnInit();
       const setLinks = (component as unknown as { draftService: { setLinks: Mock } }).draftService
         .setLinks;
-      expect(setLinks).toHaveBeenLastCalledWith({ projectId: null, linkedThreatModelId: 'tm1' });
+      expect(setLinks).toHaveBeenLastCalledWith('r1', {
+        projectId: null,
+        linkedThreatModelId: 'tm1',
+      });
 
       component.onProjectChange('p1');
 
-      expect(setLinks).toHaveBeenLastCalledWith({ projectId: 'p1', linkedThreatModelId: 'tm1' });
+      expect(setLinks).toHaveBeenLastCalledWith('r1', {
+        projectId: 'p1',
+        linkedThreatModelId: 'tm1',
+      });
+    });
+
+    it('does not give the draft service the new project before the PATCH confirms, and reverts on failure', () => {
+      mockResponseService['getById'].mockReturnValue(
+        of({ id: 'r1', survey_id: 'sv1', status: 'submitted', project_id: 'old' }),
+      );
+      const patch$ = new Subject<{ project_id: string }>();
+      mockResponseService['patchProjectId'].mockReturnValue(patch$);
+      component = build({ surveyId: 'sv1', responseId: 'r1' });
+      component.ngOnInit();
+      const setLinks = (component as unknown as { draftService: { setLinks: Mock } }).draftService
+        .setLinks;
+      setLinks.mockClear();
+
+      component.onProjectChange('p1');
+      expect(setLinks).not.toHaveBeenCalled();
+
+      patch$.error(new Error('boom'));
+
+      expect(component.response?.project_id).toBe('old');
+      expect(setLinks).toHaveBeenLastCalledWith('r1', {
+        projectId: 'old',
+        linkedThreatModelId: undefined,
+      });
     });
   });
 
