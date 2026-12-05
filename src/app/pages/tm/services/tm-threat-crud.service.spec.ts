@@ -3,7 +3,7 @@ import '@angular/compiler';
 import { of } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-import { TmThreatCrudService } from './tm-threat-crud.service';
+import { TmThreatCrudService, buildThreatPutBody } from './tm-threat-crud.service';
 import type { Threat } from '../models/threat-model.model';
 
 describe('TmThreatCrudService', () => {
@@ -11,7 +11,6 @@ describe('TmThreatCrudService', () => {
   let threatModelService: {
     getThreatsForThreatModel: ReturnType<typeof vi.fn>;
     createThreat: ReturnType<typeof vi.fn>;
-    updateThreat: ReturnType<typeof vi.fn>;
     deleteThreat: ReturnType<typeof vi.fn>;
     updateThreatMetadata: ReturnType<typeof vi.fn>;
   };
@@ -20,7 +19,6 @@ describe('TmThreatCrudService', () => {
     threatModelService = {
       getThreatsForThreatModel: vi.fn().mockReturnValue(of({ threats: [{ id: 't1' }], total: 1 })),
       createThreat: vi.fn().mockReturnValue(of({ id: 't9' })),
-      updateThreat: vi.fn().mockReturnValue(of({ id: 't1', name: 'New' })),
       deleteThreat: vi.fn().mockReturnValue(of(true)),
       updateThreatMetadata: vi.fn().mockReturnValue(of([{ key: 'k', value: 'v' }])),
     };
@@ -135,38 +133,26 @@ describe('TmThreatCrudService', () => {
     });
   });
 
-  describe('updateThreat', () => {
-    it('falls back to the existing threat severity/threat_type and emits the updated threat', () => {
-      let updated: Threat | undefined;
-      service
-        .updateThreat('tm1', { id: 't1', severity: 'low', threat_type: ['Spoofing'] } as never, {
+  describe('buildThreatPutBody', () => {
+    it('falls back to the existing threat severity/threat_type', () => {
+      expect(
+        buildThreatPutBody({ id: 't1', severity: 'low', threat_type: ['Spoofing'] } as never, {
           name: 'New',
-        })
-        .subscribe(t => (updated = t));
-      expect(threatModelService.updateThreat).toHaveBeenCalledWith('tm1', 't1', {
-        name: 'New',
-        severity: 'low',
-        threat_type: ['Spoofing'],
-      });
-      expect(updated).toEqual({ id: 't1', name: 'New' });
+        }),
+      ).toEqual({ name: 'New', severity: 'low', threat_type: ['Spoofing'] });
     });
 
     it('sends a null severity through rather than falling back to the existing one', () => {
-      service
-        .updateThreat('tm1', { id: 't1', severity: 'low', threat_type: [] } as never, {
+      expect(
+        buildThreatPutBody({ id: 't1', severity: 'low', threat_type: [] } as never, {
           name: 'New',
           severity: null,
-        })
-        .subscribe();
-      expect(threatModelService.updateThreat).toHaveBeenCalledWith(
-        'tm1',
-        't1',
-        expect.objectContaining({ severity: null }),
-      );
+        }),
+      ).toEqual(expect.objectContaining({ severity: null }));
     });
   });
 
-  describe('updateThreat full-replacement body (#1082)', () => {
+  describe('buildThreatPutBody full-replacement body (#1082)', () => {
     const existing = {
       id: 't1',
       threat_model_id: 'tm1',
@@ -199,15 +185,11 @@ describe('TmThreatCrudService', () => {
       metadata: [{ key: 'k', value: 'v' }],
     } as unknown as Threat;
 
-    const sentBody = (): Record<string, unknown> =>
-      JSON.parse(JSON.stringify(threatModelService.updateThreat.mock.calls[0][2])) as Record<
-        string,
-        unknown
-      >;
+    const sentBody = (result: Partial<Threat>): Record<string, unknown> =>
+      JSON.parse(JSON.stringify(buildThreatPutBody(existing, result))) as Record<string, unknown>;
 
     it('keeps every writable field the dialog result does not carry', () => {
-      service.updateThreat('tm1', existing, { name: 'New' }).subscribe();
-      expect(sentBody()).toEqual({
+      expect(sentBody({ name: 'New' })).toEqual({
         name: 'New',
         description: 'old desc',
         severity: 'high',
@@ -234,16 +216,15 @@ describe('TmThreatCrudService', () => {
     });
 
     it('sends the dialog values, including cleared ones, over the existing ones', () => {
-      service
-        .updateThreat('tm1', existing, {
+      expect(
+        sentBody({
           name: 'New',
           mitigation: 'new mitigation',
           asset_id: null as never,
           timmy_enabled: false,
           include_in_report: false,
-        })
-        .subscribe();
-      expect(sentBody()).toEqual(
+        }),
+      ).toEqual(
         expect.objectContaining({
           mitigation: 'new mitigation',
           asset_id: null,
@@ -254,8 +235,7 @@ describe('TmThreatCrudService', () => {
     });
 
     it('never sends server-managed fields or metadata', () => {
-      service.updateThreat('tm1', existing, { name: 'New' }).subscribe();
-      const keys = Object.keys(sentBody());
+      const keys = Object.keys(sentBody({ name: 'New' }));
       for (const key of [
         'id',
         'threat_model_id',
