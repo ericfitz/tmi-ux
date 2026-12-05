@@ -14,6 +14,7 @@ describe('AppRemoteOperationHandler', () => {
   let mockGraphOperationManager: any;
   let mockHistoryCoordinator: any;
   let mockVisualEffectsService: any;
+  let mockDfdIcon: any;
   let mockGraph: Graph;
 
   beforeEach(() => {
@@ -56,6 +57,8 @@ describe('AppRemoteOperationHandler', () => {
       cleanup: vi.fn(),
     };
 
+    mockDfdIcon = { refreshCellDecorations: vi.fn() };
+
     // Create mock graph
     mockGraph = new Graph({
       container: document.createElement('div'),
@@ -70,6 +73,7 @@ describe('AppRemoteOperationHandler', () => {
       mockGraphOperationManager,
       mockHistoryCoordinator,
       mockVisualEffectsService,
+      mockDfdIcon,
     );
   });
 
@@ -191,6 +195,123 @@ describe('AppRemoteOperationHandler', () => {
       // Assert: callback should have executed despite error
       expect(callbackExecuted).toBe(true);
       expect(mockHistoryCoordinator.executeRemoteOperation).toHaveBeenCalled();
+    });
+  });
+  describe('Remote node decorations', () => {
+    // Fakes avoid rendering real X6 views, which jsdom cannot lay out.
+    let fakeNode: { id: string; isNode: () => boolean };
+    let fakeEdge: { id: string; isNode: () => boolean };
+
+    const operationContext = (): OperationContext => ({
+      graph: mockGraph,
+      diagramId: 'test-diagram',
+      threatModelId: 'test-tm',
+      providerId: 'test-provider',
+      isCollaborating: true,
+      permissions: ['read', 'write'],
+    });
+
+    const nodeOp = (operation: 'add' | 'update', data: Record<string, unknown>): CellOperation => ({
+      id: 'node-1',
+      operation,
+      data: {
+        id: 'node-1',
+        shape: 'process',
+        position: { x: 10, y: 10 },
+        size: { width: 80, height: 40 },
+        data,
+      },
+    });
+
+    beforeEach(() => {
+      fakeNode = { id: 'node-1', isNode: () => true };
+      fakeEdge = { id: 'edge-1', isNode: () => false };
+      vi.spyOn(mockGraph, 'getCellById').mockImplementation(
+        (id: string) => ({ 'node-1': fakeNode, 'edge-1': fakeEdge })[id] as never,
+      );
+      service.initialize(mockGraph, operationContext());
+    });
+
+    it('re-derives decorations after a remote node add', () => {
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['node-1'] }),
+      );
+      service['_handleRemoteOperation'](
+        nodeOp('add', { _arch: { icon: 'x' } }),
+        'a@b.c',
+        'A',
+        'op-1',
+      );
+      expect(mockDfdIcon.refreshCellDecorations).toHaveBeenCalledTimes(1);
+      expect(mockDfdIcon.refreshCellDecorations).toHaveBeenCalledWith(fakeNode);
+    });
+
+    it('re-derives decorations after a remote node update', () => {
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['node-1'] }),
+      );
+      service['_handleRemoteOperation'](nodeOp('update', {}), 'a@b.c', 'A', 'op-2');
+      expect(mockDfdIcon.refreshCellDecorations).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs the re-derivation inside the remote-operation suppression window', () => {
+      let inside = false;
+      let calledInside = false;
+      mockHistoryCoordinator.executeRemoteOperation = vi.fn((_g: unknown, cb: () => void) => {
+        inside = true;
+        try {
+          cb();
+        } finally {
+          inside = false;
+        }
+      });
+      mockDfdIcon.refreshCellDecorations.mockImplementation(() => {
+        calledInside = inside;
+      });
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['node-1'] }),
+      );
+      service['_handleRemoteOperation'](nodeOp('add', {}), 'a@b.c', 'A', 'op-3');
+      expect(calledInside).toBe(true);
+    });
+
+    it('does not re-derive after a failed operation or a delete', () => {
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: false, affectedCellIds: [], error: 'x' }),
+      );
+      service['_handleRemoteOperation'](nodeOp('add', {}), 'a@b.c', 'A', 'op-4');
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['node-1'] }),
+      );
+      service['_handleRemoteOperation'](
+        { id: 'node-1', operation: 'remove' },
+        'a@b.c',
+        'A',
+        'op-5',
+      );
+      expect(mockDfdIcon.refreshCellDecorations).not.toHaveBeenCalled();
+    });
+
+    it('does not re-derive for edges', () => {
+      mockGraphOperationManager.execute.mockReturnValue(
+        of({ success: true, affectedCellIds: ['edge-1'] }),
+      );
+      service['_handleRemoteOperation'](
+        {
+          id: 'edge-1',
+          operation: 'update',
+          data: {
+            id: 'edge-1',
+            shape: 'edge',
+            source: { cell: 'a' },
+            target: { cell: 'b' },
+          },
+        },
+        'a@b.c',
+        'A',
+        'op-6',
+      );
+      expect(mockDfdIcon.refreshCellDecorations).not.toHaveBeenCalled();
     });
   });
 });

@@ -392,6 +392,55 @@ describe('DfdIconService', () => {
     });
   });
 
+  describe('refreshCellDecorations', () => {
+    const arch = {
+      provider: 'aws',
+      type: 'services',
+      subcategory: 'compute',
+      icon: 'server',
+      placement: { horizontal: 'left', vertical: 'top' },
+    };
+
+    it('applies the icon, border preference and lock badge from cell data', () => {
+      architectureIcon.getIconPath.mockReturnValue('/icons/server.svg');
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch, _layoutLocked: true },
+      });
+      service.refreshCellDecorations(cell);
+      expect(getByPath(cell.__attrs, 'icon/href')).toBe('/icons/server.svg');
+      expect(getByPath(cell.__attrs, 'body/stroke')).toBe('transparent');
+      expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('block');
+    });
+
+    it('removes the icon and restores label and border when _arch is gone', () => {
+      architectureIcon.getIconPath.mockReturnValue('/icons/server.svg');
+      const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
+      service.refreshCellDecorations(cell);
+      cell.setData({}, { overwrite: true });
+      service.refreshCellDecorations(cell);
+      expect(getByPath(cell.__attrs, 'icon/href')).toBeNull();
+      expect(getByPath(cell.__attrs, 'body/stroke')).not.toBe('transparent');
+      expect(getByPath(cell.__attrs, 'text/textAnchor')).toBe('middle');
+      expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('none');
+    });
+
+    it('does not write icon attrs to a cell that never had an icon', () => {
+      const cell = fakeCell({ shape: 'process', data: {} });
+      service.refreshCellDecorations(cell);
+      expect(getByPath(cell.__attrs, 'icon')).toBeUndefined();
+      expect(getByPath(cell.__attrs, 'body')).toBeUndefined();
+    });
+
+    it('hides the lock badge when the lock flag is removed', () => {
+      const cell = fakeCell({ shape: 'process', data: { _layoutLocked: true } });
+      service.refreshCellDecorations(cell);
+      cell.setData({}, { overwrite: true });
+      service.refreshCellDecorations(cell);
+      expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('none');
+    });
+  });
+
   describe('applyIconsOnLoad', () => {
     it('applies icons, runs auto-layout, and syncs lock badges across every node', () => {
       const iconned = fakeCell({

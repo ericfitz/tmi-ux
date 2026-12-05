@@ -162,18 +162,43 @@ export class DfdIconService {
   // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: apply persisted icons, borders, auto-layout, and lock badges to all nodes on diagram load (mutates shared state)
   applyIconsOnLoad(graph: LayoutGraph): void {
     for (const node of graph.getNodes()) {
-      const data = node.getData<{ _arch?: ArchIconData }>();
-      const arch = data?._arch;
-      if (arch) {
-        this.applyIconToCell(node, arch);
-        this.applyBorderPreference(node);
-      }
+      this.applyPersistedIcon(node);
       // Auto-layout pass for both iconned cells and security boundaries with
       // embedded children. applyAutoLayout no-ops anything that isn't eligible.
       this.dfdLayout.applyAutoLayout(node, graph);
       // Sync lock badge visibility from persisted _layoutLocked.
       this.applyLockBadge(node);
     }
+  }
+
+  /**
+   * Apply the icon and border preference when the cell's data carries `_arch`.
+   * Returns true when an icon was applied.
+   */
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: apply persisted icon and border preference to a cell when its data carries an icon (mutates shared state)
+  private applyPersistedIcon(cell: LayoutCell): boolean {
+    const arch = cell.getData<{ _arch?: ArchIconData }>()?._arch;
+    if (!arch) return false;
+    this.applyIconToCell(cell, arch);
+    this.applyBorderPreference(cell);
+    return true;
+  }
+
+  /**
+   * Re-derive a single cell's data-driven decorations (icon, label placement,
+   * border, lock badge) after its data changed without a local edit, e.g. a
+   * remote collaborator's add or update. Removing `_arch` removes the icon.
+   * Auto-layout is not re-run: the sender's size and position arrive with the
+   * operation.
+   */
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: re-derive icon, border, and lock badge decorations on a cell from its data (mutates shared state)
+  refreshCellDecorations(cell: LayoutCell): void {
+    if (!this.applyPersistedIcon(cell) && cell.getAttrByPath('icon/href')) {
+      cell.setAttrByPath('icon/href', null);
+      this.restoreLabelDefaults(cell);
+      this.restoreBorder(cell);
+    }
+    this.applyLockBadge(cell);
   }
 
   /**
