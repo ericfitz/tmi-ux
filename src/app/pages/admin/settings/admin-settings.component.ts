@@ -357,7 +357,8 @@ export class AdminSettingsComponent implements OnInit {
 
     setting.saving = true;
     const update = {
-      value: setting.editValues.value,
+      // Number inputs bind a JS number; the API takes the value as a string.
+      value: String(setting.editValues.value ?? ''),
       type: setting.type,
       ...(setting.editValues.description && { description: setting.editValues.description }),
     };

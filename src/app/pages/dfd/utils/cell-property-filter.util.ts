@@ -11,6 +11,7 @@
  */
 
 import { Cell } from '../../../core/types/websocket-message.types';
+import type { components } from '@app/generated/api-types';
 
 /**
  * Properties that should NOT trigger history recording or persistence
@@ -724,6 +725,196 @@ function filterEdgeAttrs(
 }
 
 /**
+ * Allowed keys within an EdgeLabel's attrs.text per OpenAPI schema.
+ * The editor also writes textAnchor, dominantBaseline and textVerticalAnchor for X6
+ * rendering; those are not part of the schema and are removed for the API (X6's default
+ * edge label supplies centered anchors when a diagram is reloaded).
+ */
+const EDGE_LABEL_TEXT_ALLOWED = ['text', 'fontSize', 'fill', 'fontFamily'] as const;
+
+/**
+ * Allowed keys within an EdgeLabel position object (LabelPositionObject) per OpenAPI schema.
+ */
+const EDGE_LABEL_POSITION_ALLOWED = ['distance', 'offset', 'angle', 'options'] as const;
+const EDGE_LABEL_OFFSET_ALLOWED = ['x', 'y'] as const;
+const EDGE_LABEL_POSITION_OPTIONS_ALLOWED = [
+  'absoluteDistance',
+  'reverseDistance',
+  'absoluteOffset',
+  'keepGradient',
+  'ensureLegibility',
+] as const;
+
+// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: copy only the listed keys of an object (pure)
+function pickKeys(
+  source: Record<string, unknown>,
+  allowed: readonly string[],
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const key of allowed) {
+    if (source[key] !== undefined) {
+      result[key] = source[key];
+    }
+  }
+  return result;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Filter an edge label position to the EdgeLabel schema (number or LabelPositionObject).
+ */
+function filterEdgeLabelPosition(position: unknown): unknown {
+  if (!isPlainObject(position)) {
+    return position;
+  }
+  const filtered = pickKeys(position, EDGE_LABEL_POSITION_ALLOWED);
+  if (isPlainObject(filtered['offset'])) {
+    filtered['offset'] = pickKeys(filtered['offset'], EDGE_LABEL_OFFSET_ALLOWED);
+  }
+  if (isPlainObject(filtered['options'])) {
+    filtered['options'] = pickKeys(filtered['options'], EDGE_LABEL_POSITION_OPTIONS_ALLOWED);
+  }
+  return filtered;
+}
+
+/**
+ * Filter a single edge label to the EdgeLabel schema (additionalProperties: false at every level).
+ */
+function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown> {
+  const filtered: Record<string, unknown> = {};
+  if (label['position'] !== undefined) {
+    filtered['position'] = filterEdgeLabelPosition(label['position']);
+  }
+  const attrs = label['attrs'];
+  if (isPlainObject(attrs)) {
+    const filteredAttrs: Record<string, unknown> = {};
+    if (isPlainObject(attrs['text'])) {
+      filteredAttrs['text'] = pickKeys(attrs['text'], EDGE_LABEL_TEXT_ALLOWED);
+    }
+    filtered['attrs'] = filteredAttrs;
+  }
+  return filtered;
+}
+
+type ApiMetadata = components['schemas']['Metadata'];
+type ApiPoint = components['schemas']['Point'];
+type ApiEdgeTerminal = components['schemas']['EdgeTerminal'];
+type ApiPortConfiguration = components['schemas']['PortConfiguration'];
+type ApiNodePosition = NonNullable<components['schemas']['Node']['position']>;
+type ApiNodeSize = NonNullable<components['schemas']['Node']['size']>;
+
+/**
+ * Key sets of the closed (additionalProperties: false) nested cell objects. Each is checked
+ * against the generated type, so a schema change fails compilation until it is updated.
+ */
+const NODE_POSITION_KEYS = { x: true, y: true } as const satisfies Record<
+  keyof ApiNodePosition,
+  true
+>;
+const NODE_SIZE_KEYS = { width: true, height: true } as const satisfies Record<
+  keyof ApiNodeSize,
+  true
+>;
+const EDGE_TERMINAL_KEYS = { cell: true, port: true } as const satisfies Record<
+  keyof ApiEdgeTerminal,
+  true
+>;
+const METADATA_KEYS = { key: true, value: true } as const satisfies Record<keyof ApiMetadata, true>;
+const POINT_KEYS = { x: true, y: true } as const satisfies Record<keyof ApiPoint, true>;
+const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies Record<
+  keyof ApiPortConfiguration,
+  true
+>;
+/** EdgeRouter and EdgeConnector objects are {name, args}; args is open (additionalProperties: true). */
+const NAME_ARGS_KEYS = { name: true, args: true } as const;
+
+/**
+ * Filter a closed nested cell object (position, size, source, target, ports, router,
+ * connector) or list of them (vertices) to the spec shape. Returns undefined when the
+ * value has the wrong container type, so the caller drops it.
+ */
+// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter a nested cell value to its closed schema shape, undefined when invalid (pure)
+function filterNestedCellValue(key: string, value: unknown): unknown {
+  switch (key) {
+    case 'position':
+      return isPlainObject(value) ? pickKeys(value, Object.keys(NODE_POSITION_KEYS)) : undefined;
+    case 'size':
+      return isPlainObject(value) ? pickKeys(value, Object.keys(NODE_SIZE_KEYS)) : undefined;
+    case 'source':
+    case 'target':
+      return isPlainObject(value) ? pickKeys(value, Object.keys(EDGE_TERMINAL_KEYS)) : undefined;
+    case 'vertices':
+      return Array.isArray(value)
+        ? value.filter(isPlainObject).map(v => pickKeys(v, Object.keys(POINT_KEYS)))
+        : undefined;
+    case 'ports': {
+      if (!isPlainObject(value)) return undefined;
+      const ports = pickKeys(value, Object.keys(PORT_CONFIGURATION_KEYS));
+      if (!isPlainObject(ports['groups'])) delete ports['groups'];
+      if (Array.isArray(ports['items'])) {
+        ports['items'] = ports['items'].filter(isPlainObject);
+      } else {
+        delete ports['items'];
+      }
+      return ports;
+    }
+    case 'router':
+    case 'connector': {
+      if (typeof value === 'string') return value;
+      if (!isPlainObject(value)) return undefined;
+      const filtered = pickKeys(value, Object.keys(NAME_ARGS_KEYS));
+      if (!isPlainObject(filtered['args'])) delete filtered['args'];
+      return filtered;
+    }
+    default:
+      return value;
+  }
+}
+
+const NESTED_CELL_KEYS = [
+  'position',
+  'size',
+  'source',
+  'target',
+  'vertices',
+  'ports',
+  'router',
+  'connector',
+] as const;
+
+/**
+ * Filter cell data. CellData is open (additionalProperties: true), but its declared
+ * _metadata property is a list of closed Metadata objects, so those items are filtered
+ * and a non-array _metadata is dropped.
+ */
+// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter cell data, keeping it open except for the closed _metadata items (pure)
+function filterCellData(
+  data: Record<string, unknown>,
+  logger?: ApiSanitizationLogger,
+  cellId?: string,
+): Record<string, unknown> {
+  if (!('_metadata' in data)) {
+    return data;
+  }
+  const { _metadata, ...rest } = data;
+  if (Array.isArray(_metadata)) {
+    return {
+      ...rest,
+      _metadata: _metadata
+        .filter(isPlainObject)
+        .map(item => pickKeys(item, Object.keys(METADATA_KEYS))),
+    };
+  }
+  if (logger) {
+    logger.warn(`Invalid 'data._metadata' removed from cell`, { cellId, property: '_metadata' });
+  }
+  return rest;
+}
+
+/**
  * Sanitize a single cell for API submission.
  *
  * This function:
@@ -748,13 +939,51 @@ export function sanitizeCellForApi(cell: Cell, logger?: ApiSanitizationLogger): 
     // Check if this is an allowed field
     if ((allowedFields as readonly string[]).includes(key)) {
       // Special handling for attrs - deep filter
-      if (key === 'attrs' && typeof value === 'object' && value !== null) {
-        const filteredAttrs = isEdge
-          ? filterEdgeAttrs(value as Record<string, unknown>, logger, cellId)
-          : filterNodeAttrs(value as Record<string, unknown>, logger, cellId);
+      if (key === 'attrs') {
+        if (isPlainObject(value)) {
+          const filteredAttrs = isEdge
+            ? filterEdgeAttrs(value, logger, cellId)
+            : filterNodeAttrs(value, logger, cellId);
 
-        if (Object.keys(filteredAttrs).length > 0) {
-          sanitized[key] = filteredAttrs;
+          if (Object.keys(filteredAttrs).length > 0) {
+            sanitized[key] = filteredAttrs;
+          }
+        } else if (logger) {
+          logger.warn(`Invalid 'attrs' removed from ${isEdge ? 'edge' : 'node'}`, {
+            cellId,
+            property: key,
+          });
+        }
+      } else if (key === 'data') {
+        if (isPlainObject(value)) {
+          sanitized[key] = filterCellData(value, logger, cellId);
+        } else if (logger) {
+          logger.warn(`Invalid 'data' removed from ${isEdge ? 'edge' : 'node'}`, {
+            cellId,
+            property: key,
+          });
+        }
+      } else if ((NESTED_CELL_KEYS as readonly string[]).includes(key)) {
+        const filtered = filterNestedCellValue(key, value);
+        if (filtered !== undefined) {
+          sanitized[key] = filtered;
+        } else if (logger) {
+          logger.warn(`Invalid '${key}' removed from ${isEdge ? 'edge' : 'node'}`, {
+            cellId,
+            property: key,
+          });
+        }
+      } else if (isEdge && key === 'labels') {
+        if (Array.isArray(value)) {
+          sanitized[key] = value.filter(isPlainObject).map(filterEdgeLabel);
+        } else if (logger) {
+          logger.warn(`Invalid 'labels' removed from edge`, { cellId, property: key });
+        }
+      } else if (isEdge && key === 'defaultLabel') {
+        if (isPlainObject(value)) {
+          sanitized[key] = filterEdgeLabel(value);
+        } else if (logger) {
+          logger.warn(`Invalid 'defaultLabel' removed from edge`, { cellId, property: key });
         }
       } else {
         sanitized[key] = value;

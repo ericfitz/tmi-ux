@@ -127,6 +127,19 @@ describe('AddSettingDialogComponent', () => {
       });
     });
 
+    it.each([
+      ['int', 42, '42'],
+      ['float', 1.5, '1.5'],
+    ])('serializes a numeric %s input to a string', (type, input, expected) => {
+      const component = build();
+      component.form.patchValue({ key: 'n.val', type, value: input });
+
+      component.onSave();
+
+      const body = mockSettingsService.updateSetting.mock.calls[0][1];
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ value: expected, type });
+    });
+
     it('includes the description when provided', () => {
       const component = build();
       component.form.patchValue({

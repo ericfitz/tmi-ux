@@ -27,6 +27,7 @@ import {
   NodeData,
 } from '../../types/graph-operation.types';
 import { Cell } from '../../../../core/types/websocket-message.types';
+import { extractPortsForSave } from '../../utils/cell-extraction.util';
 import { normalizeCell } from '../../utils/cell-normalization.util';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
 
@@ -604,7 +605,7 @@ export class NodeOperationExecutor implements OperationExecutor {
       position: typedNode.getPosition(),
       size: typedNode.getSize(),
       attrs: attrs,
-      ports: (typedNode as any).getPorts?.(),
+      ports: extractPortsForSave(typedNode),
       data: typedNode.getData(),
       visible: typedNode.isVisible?.(),
       zIndex: typedNode.getZIndex(),

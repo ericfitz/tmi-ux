@@ -265,7 +265,8 @@ export class AddSettingDialogComponent implements OnInit {
     if (type === 'bool') {
       return (this.form.get('boolValue')?.value as boolean) ? 'true' : 'false';
     }
-    return this.form.get('value')?.value as string;
+    // Number inputs bind a JS number; the API takes the value as a string.
+    return String((this.form.get('value')?.value as string | number | null) ?? '');
   }
 
   // SEM@d1e52bd6d3a360bc27bbec029ce4c7b716b7f787: store the new system setting via the API and close the dialog on success (mutates shared state)

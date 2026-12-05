@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DfdIconService } from './dfd-icon.service';
+import { DfdLayoutService as RealDfdLayoutService } from './dfd-layout.service';
 import { DfdLayoutService } from './dfd-layout.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { ArchitectureIconService } from '../../infrastructure/services/architecture-icon.service';
@@ -31,6 +32,7 @@ interface FakeCellOptions {
 }
 
 interface FakeCell extends LayoutCell {
+  getProp(key: string): unknown;
   __data: Record<string, unknown>;
   __size: { width: number; height: number };
   __pos: { x: number; y: number };
@@ -122,6 +124,9 @@ function fakeCell(overrides: FakeCellOptions = {}): FakeCell {
     getPorts: function () {
       return overrides.ports ?? [];
     },
+    getProp: function (key: string) {
+      return key === 'ports' ? overrides.ports : undefined;
+    },
   };
   return cell;
 }
@@ -168,13 +173,13 @@ describe('DfdIconService', () => {
 
   describe('captureCellStateForHistory', () => {
     it('captures every tracked cell field as a plain JSON snapshot', () => {
-      const cell = partialMock<LayoutCell>({
+      const cell = partialMock<LayoutCell & { getProp(key: string): unknown }>({
         id: 'n1',
         shape: 'process',
         getPosition: () => ({ x: 10, y: 20 }),
         getSize: () => ({ width: 100, height: 60 }),
         getAttrs: () => ({ body: { fill: '#fff' } }),
-        getPorts: () => [{ id: 'p1' }],
+        getProp: () => ({ items: [{ id: 'p1' }] }),
         getData: () => ({ _arch: { name: 'x' } }),
         isVisible: () => true,
         getZIndex: () => 3,
@@ -187,7 +192,7 @@ describe('DfdIconService', () => {
         position: { x: 10, y: 20 },
         size: { width: 100, height: 60 },
         attrs: { body: { fill: '#fff' } },
-        ports: [{ id: 'p1' }],
+        ports: { items: [{ id: 'p1' }] },
         data: { _arch: { name: 'x' } },
         visible: true,
         zIndex: 3,
@@ -197,13 +202,13 @@ describe('DfdIconService', () => {
 
     it('records the parent id when the cell is embedded in a node', () => {
       const parent = partialMock<LayoutCell>({ id: 'container', isNode: () => true });
-      const cell = partialMock<LayoutCell>({
+      const cell = partialMock<LayoutCell & { getProp(key: string): unknown }>({
         id: 'n1',
         shape: 'process',
         getPosition: () => ({ x: 10, y: 20 }),
         getSize: () => ({ width: 100, height: 60 }),
         getAttrs: () => ({ body: { fill: '#fff' } }),
-        getPorts: () => [{ id: 'p1' }],
+        getProp: () => ({ items: [{ id: 'p1' }] }),
         getData: () => ({ _arch: { name: 'x' } }),
         isVisible: () => true,
         getZIndex: () => 3,
@@ -215,13 +220,13 @@ describe('DfdIconService', () => {
 
     it('drops the parent id when the parent is not a node', () => {
       const parent = partialMock<LayoutCell>({ id: 'edge-parent', isNode: () => false });
-      const cell = partialMock<LayoutCell>({
+      const cell = partialMock<LayoutCell & { getProp(key: string): unknown }>({
         id: 'n1',
         shape: 'process',
         getPosition: () => ({ x: 0, y: 0 }),
         getSize: () => ({ width: 1, height: 1 }),
         getAttrs: () => ({}),
-        getPorts: () => [],
+        getProp: () => undefined,
         getData: () => ({}),
         isVisible: () => true,
         getZIndex: () => 0,
@@ -385,6 +390,179 @@ describe('DfdIconService', () => {
         width: 32,
         height: 50,
       });
+    });
+  });
+
+  describe('refreshCellDecorations', () => {
+    const arch = {
+      provider: 'aws',
+      type: 'services',
+      subcategory: 'compute',
+      icon: 'server',
+      placement: { horizontal: 'left', vertical: 'top' },
+    };
+
+    it('applies the icon, border preference and lock badge from cell data', () => {
+      architectureIcon.getIconPath.mockReturnValue('/icons/server.svg');
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch, _layoutLocked: true },
+      });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(getByPath(cell.__attrs, 'icon/href')).toBe('/icons/server.svg');
+      expect(getByPath(cell.__attrs, 'body/stroke')).toBe('transparent');
+      expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('block');
+    });
+
+    it('removes the icon and restores label and border when _arch is gone', () => {
+      architectureIcon.getIconPath.mockReturnValue('/icons/server.svg');
+      const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      cell.setData({}, { overwrite: true });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(getByPath(cell.__attrs, 'icon/href')).toBeNull();
+      expect(getByPath(cell.__attrs, 'body/stroke')).not.toBe('transparent');
+      expect(getByPath(cell.__attrs, 'text/textAnchor')).toBe('middle');
+      expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('none');
+    });
+
+    it('does not write icon attrs to a cell that never had an icon', () => {
+      const cell = fakeCell({ shape: 'process', data: {} });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(getByPath(cell.__attrs, 'icon')).toBeUndefined();
+      expect(getByPath(cell.__attrs, 'body')).toBeUndefined();
+    });
+
+    it('hides the lock badge when the lock flag is removed', () => {
+      const cell = fakeCell({ shape: 'process', data: { _layoutLocked: true } });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      cell.setData({}, { overwrite: true });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(getByPath(cell.__attrs, 'lockBadge/display')).toBe('none');
+    });
+  });
+
+  describe('refreshCellDecorations matches the load path', () => {
+    const arch = {
+      provider: 'aws',
+      type: 'services',
+      subcategory: 'compute',
+      icon: 'server',
+      placement: { horizontal: 'left', vertical: 'top' },
+    };
+
+    function realService(): DfdIconService {
+      return new DfdIconService(
+        partialMock<UserPreferencesService>(userPrefs),
+        partialMock<ArchitectureIconService>(architectureIcon),
+        new RealDfdLayoutService(partialMock<UserPreferencesService>(userPrefs)),
+      );
+    }
+
+    it.each([
+      ['icon-only fit (borders hidden)', false],
+      ['borders shown', true],
+    ])('ends in the load-path state for an _archAutoFit cell: %s', (_name, showBorders) => {
+      setPrefs({ showShapeBordersWithIcons: showBorders });
+      const real = realService();
+      const loaded = fakeCell({
+        id: 'a',
+        shape: 'process',
+        data: { _arch: arch },
+        size: { width: 140, height: 60 },
+      });
+      real.applyIconsOnLoad(fakeGraph([loaded]));
+      expect(Boolean(loaded.__data['_archAutoFit'])).toBe(!showBorders);
+
+      // A receiver cell holding the sender's post-fit data and size, plus the
+      // sanitized wire attrs (body/text only), then a pure-move style refresh.
+      const received = fakeCell({
+        id: 'b',
+        shape: 'process',
+        data: JSON.parse(JSON.stringify(loaded.__data)),
+        size: { ...loaded.__size },
+      });
+      received.setAttrByPath('text/text', 'label');
+      loaded.setAttrByPath('text/text', 'label');
+      real.refreshCellDecorations(received, fakeGraph([received]));
+      real.refreshCellDecorations(received, fakeGraph([received]));
+
+      expect(received.__attrs).toEqual(loaded.__attrs);
+      expect(received.__size).toEqual(loaded.__size);
+    });
+
+    it('runs auto-layout for a cell that carries _archAutoFit', () => {
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch, _archAutoFit: { kind: 'icon-only', width: 32, height: 50 } },
+      });
+      const graph = fakeGraph([cell]);
+      service.refreshCellDecorations(cell, graph);
+      expect(dfdLayout.applyAutoLayout).toHaveBeenCalledWith(cell, graph, 'position');
+    });
+
+    it('does not run auto-layout for a cell without _archAutoFit', () => {
+      const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(dfdLayout.applyAutoLayout).not.toHaveBeenCalled();
+    });
+
+    it('keeps size and kind of a childless container at its recorded fit size', () => {
+      setPrefs({ showShapeBordersWithIcons: false });
+      const fit = { kind: 'container', width: 300, height: 200 };
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch, _archAutoFit: fit },
+        size: { width: 300, height: 200 },
+      });
+      realService().refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(cell.__size).toEqual({ width: 300, height: 200 });
+      expect((cell.__data['_archAutoFit'] as { kind: string }).kind).toBe('container');
+    });
+
+    it('leaves a default-size cell with no _archAutoFit unchanged', () => {
+      setPrefs({ showShapeBordersWithIcons: false });
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch },
+        size: { width: 140, height: 60 },
+      });
+      realService().refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(cell.__size).toEqual({ width: 140, height: 60 });
+      expect(cell.__data['_archAutoFit']).toBeUndefined();
+    });
+
+    it('ends a real container with children in the load-path state', () => {
+      const real = realService();
+      const build = (id: string): { container: FakeCell; graph: LayoutGraph; kids: FakeCell[] } => {
+        const kids = [
+          fakeCell({ id: `${id}-k1`, shape: 'process', position: { x: 5, y: 5 } }),
+          fakeCell({ id: `${id}-k2`, shape: 'process', position: { x: 9, y: 9 } }),
+        ];
+        const container = fakeCell({
+          id,
+          shape: 'security-boundary',
+          data: { _arch: arch },
+          size: { width: 200, height: 150 },
+          children: kids,
+        });
+        return { container, kids, graph: fakeGraph([container, ...kids]) };
+      };
+      const loaded = build('a');
+      real.applyIconsOnLoad(loaded.graph);
+      const fit = loaded.container.__data['_archAutoFit'] as { kind: string };
+      expect(fit.kind).toBe('container');
+
+      const received = build('b');
+      received.container.setData(JSON.parse(JSON.stringify(loaded.container.__data)));
+      received.container.resize(loaded.container.__size.width, loaded.container.__size.height);
+      real.refreshCellDecorations(received.container, received.graph);
+
+      expect(received.container.__attrs).toEqual(loaded.container.__attrs);
+      expect(received.container.__size).toEqual(loaded.container.__size);
+      expect((received.container.__data['_archAutoFit'] as { kind: string }).kind).toBe(
+        'container',
+      );
     });
   });
 

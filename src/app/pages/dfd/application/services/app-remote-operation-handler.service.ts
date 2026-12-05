@@ -17,6 +17,8 @@ import { LoggerService } from '../../../../core/services/logger.service';
 import { AppStateService } from './app-state.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
+import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
+import { DfdIconService } from '../../presentation/services/dfd-icon.service';
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { CellOperation, Cell as WSCell } from '../../../../core/types/websocket-message.types';
@@ -58,6 +60,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
     private readonly graphOperationManager: AppGraphOperationManager,
     private readonly historyCoordinator: AppOperationStateManager,
     private readonly visualEffectsService: InfraVisualEffectsService,
+    private readonly dfdIcon: DfdIconService,
   ) {
     // this.logger.debugComponent('AppRemoteOperationHandler', 'constructed');
   }
@@ -230,6 +233,15 @@ export class AppRemoteOperationHandler implements OnDestroy {
                 },
               );
 
+              // Re-derive icon, auto-layout attrs and lock badge from cell data: the
+              // sanitized wire shape carries no icon or lockBadge attrs. Runs
+              // synchronously inside executeRemoteOperation, so history and
+              // broadcast stay suppressed. Updates without cell data (pure moves
+              // and resizes) cannot change decorations.
+              if (this._mayChangeDecorations(graphOperation) && result.affectedCellIds) {
+                this._refreshRemoteNodeDecorations(graph, result.affectedCellIds);
+              }
+
               // Apply creation visual effects for remote add operations
               if (
                 (graphOperation.type === 'create-node' || graphOperation.type === 'create-edge') &&
@@ -271,6 +283,37 @@ export class AppRemoteOperationHandler implements OnDestroy {
         cellOperation,
         error,
       });
+    }
+  }
+
+  /**
+   * Whether a node operation can change icon, auto-layout or lock-badge
+   * decorations: every create, and updates that carry the cell's data.
+   */
+  // SEM@18b5b056436f5b56f58815b0bb5bfe9b18b41346: decide whether a graph operation can change data-driven node decorations (pure)
+  private _mayChangeDecorations(operation: GraphOperation): boolean {
+    if (operation.type === 'create-node') return true;
+    if (operation.type !== 'update-node') return false;
+    return 'data' in ((operation as UpdateNodeOperation).updates.properties ?? {});
+  }
+
+  /**
+   * Re-derive data-driven node decorations after a remote add or update.
+   */
+  // SEM@18b5b056436f5b56f58815b0bb5bfe9b18b41346: re-derive icon and lock badge on remotely changed nodes from their data (mutates shared state)
+  private _refreshRemoteNodeDecorations(graph: Graph, cellIds: string[]): void {
+    for (const cellId of cellIds) {
+      const cell = graph.getCellById(cellId);
+      if (!cell?.isNode()) continue;
+      try {
+        // X6 Node satisfies LayoutCell at runtime; its getChildren() typing is wider.
+        this.dfdIcon.refreshCellDecorations(
+          cell as unknown as LayoutCell,
+          graph as unknown as LayoutGraph,
+        );
+      } catch (error) {
+        this.logger.error('Failed to refresh remote node decorations', { cellId, error });
+      }
     }
   }
 

@@ -1295,20 +1295,18 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
         if (!result || !this.threatModel) return;
 
         this._subscriptions.add(
-          this.documentCrud
-            .updateDocument(this.threatModel.id, document.id, result.values)
-            .subscribe({
-              next: updatedDocument => {
-                if (this.threatModel && this.threatModel.documents) {
-                  const index = this.threatModel.documents.findIndex(d => d.id === document.id);
-                  if (index !== -1) {
-                    this.threatModel.documents[index] = updatedDocument;
-                  }
-                  this.documentsDataSource.data = this.threatModel.documents;
+          this.documentCrud.updateDocument(this.threatModel.id, document, result.values).subscribe({
+            next: updatedDocument => {
+              if (this.threatModel && this.threatModel.documents) {
+                const index = this.threatModel.documents.findIndex(d => d.id === document.id);
+                if (index !== -1) {
+                  this.threatModel.documents[index] = updatedDocument;
                 }
-              },
-              error: error => this.logger.error('Failed to update document', error),
-            }),
+                this.documentsDataSource.data = this.threatModel.documents;
+              }
+            },
+            error: error => this.logger.error('Failed to update document', error),
+          }),
         );
       }),
     );
@@ -1431,22 +1429,18 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
       this.dialogService.openRepositoryEditor(dialogData).subscribe(result => {
         if (!result || !this.threatModel) return;
         this._subscriptions.add(
-          this.repositoryCrud
-            .updateRepository(this.threatModel.id, repository.id, result)
-            .subscribe({
-              next: updatedRepository => {
-                if (this.threatModel && this.threatModel.repositories) {
-                  const index = this.threatModel.repositories.findIndex(
-                    r => r.id === repository.id,
-                  );
-                  if (index !== -1) {
-                    this.threatModel.repositories[index] = updatedRepository;
-                  }
-                  this.repositoriesDataSource.data = this.threatModel.repositories;
+          this.repositoryCrud.updateRepository(this.threatModel.id, repository, result).subscribe({
+            next: updatedRepository => {
+              if (this.threatModel && this.threatModel.repositories) {
+                const index = this.threatModel.repositories.findIndex(r => r.id === repository.id);
+                if (index !== -1) {
+                  this.threatModel.repositories[index] = updatedRepository;
                 }
-              },
-              error: error => this.logger.error('Failed to update repository', error),
-            }),
+                this.repositoriesDataSource.data = this.threatModel.repositories;
+              }
+            },
+            error: error => this.logger.error('Failed to update repository', error),
+          }),
         );
       }),
     );

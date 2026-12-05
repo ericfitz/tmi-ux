@@ -44,6 +44,35 @@ export class TmDocumentCrudService {
   }
 
   /**
+   * Build a document PUT body. The PUT replaces every writable field, so a
+   * field left out is cleared or reset to its schema default. The editor result
+   * is complete for name, uri and description (an emptied description is
+   * omitted, which clears it); include_in_report, timmy_enabled and
+   * picker_registration come from the editor when it carries them (including
+   * false; an undefined editor value falls through) and from the existing document otherwise. `metadata` is not
+   * part of DocumentInput: the server keeps the stored set when a PUT omits it
+   * (document_store_gorm.go updates it only when non-nil). Server-managed fields
+   * are never copied.
+   */
+  // SEM@80e49c08e1b6efd5e6360d4e15b4c8940e4b92b0: build a full-replacement document PUT body from editor values and the existing document (pure)
+  buildDocumentPutBody(
+    existing: Document,
+    values: DocumentEditorDialogResult['values'],
+  ): Partial<ApiDocumentInput> {
+    // Exhaustive: a writable field added to DocumentInput fails compilation
+    // here until it is handled, so the PUT can never silently clear it.
+    const body = {
+      name: values.name,
+      uri: values.uri,
+      description: values.description || undefined,
+      include_in_report: values.include_in_report ?? existing.include_in_report,
+      timmy_enabled: values.timmy_enabled ?? existing.timmy_enabled,
+      picker_registration: values.picker_registration ?? existing.picker_registration,
+    } satisfies Record<keyof ApiDocumentInput, unknown>;
+    return body;
+  }
+
+  /**
    * Load one page of documents for a threat model.
    */
   // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: fetch one paginated page of documents for a threat model (reads DB)
@@ -73,18 +102,19 @@ export class TmDocumentCrudService {
   }
 
   /**
-   * Update a document from editor form values; emits the updated document.
+   * Update a document from editor form values, carrying over the fields the
+   * editor does not supply from the existing document; emits the updated document.
    */
   // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: update an existing document from editor form values; emit updated document (reads DB)
   updateDocument(
     threatModelId: string,
-    documentId: string,
+    existing: Document,
     values: DocumentEditorDialogResult['values'],
   ): Observable<Document> {
     return this.threatModelService.updateDocument(
       threatModelId,
-      documentId,
-      this.buildDocumentData(values),
+      existing.id,
+      this.buildDocumentPutBody(existing, values),
     );
   }
 

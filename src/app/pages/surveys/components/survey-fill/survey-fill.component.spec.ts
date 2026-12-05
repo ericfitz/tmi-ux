@@ -8,10 +8,10 @@
 
 import '@angular/compiler';
 
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, type Mock } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { SurveyFillComponent } from './survey-fill.component';
 import { SurveyDraftService } from '../../services/survey-draft.service';
@@ -73,6 +73,7 @@ describe('SurveyFillComponent', () => {
       saveError$: of(null),
       clearState: vi.fn(),
       queueSave: vi.fn(),
+      setLinks: vi.fn(),
       saveNow: vi.fn(() => of(undefined)),
     };
     injector = Injector.create({
@@ -160,6 +161,56 @@ describe('SurveyFillComponent', () => {
     });
   });
 
+  describe('draft saves need the response survey_id', () => {
+    type Internals = {
+      surveyModel: unknown;
+      response: unknown;
+      responseId: string;
+      queueAutoSave: () => void;
+      handleComplete: () => void;
+    };
+    let draft: { queueSave: ReturnType<typeof vi.fn>; saveNow: ReturnType<typeof vi.fn> };
+    let internals: Internals;
+
+    beforeEach(() => {
+      draft = injector.get(SurveyDraftService) as unknown as typeof draft;
+      component = build({ surveyId: 'sv1', responseId: 'r1' });
+      internals = component as unknown as Internals;
+      internals.responseId = 'r1';
+      internals.surveyModel = { data: { q: 'a' }, currentPageNo: 0 };
+      internals.response = null;
+    });
+
+    it('does not queue an auto-save before the response is loaded', () => {
+      internals.queueAutoSave();
+      expect(draft.queueSave).not.toHaveBeenCalled();
+      expect(mockLogger.warn).toHaveBeenCalled();
+    });
+
+    it('queues an auto-save with the survey_id once the response is loaded', () => {
+      internals.response = { id: 'r1', survey_id: 'sv1' };
+      internals.queueAutoSave();
+      expect(draft.queueSave).toHaveBeenCalledWith(
+        'r1',
+        { q: 'a' },
+        { currentPageNo: 0, isCompleted: false },
+        'sv1',
+      );
+    });
+
+    it('does not save on complete before the response is loaded', () => {
+      internals.handleComplete();
+      expect(draft.saveNow).not.toHaveBeenCalled();
+      expect(component.submitting).toBe(false);
+    });
+
+    it('saveAndExit navigates without saving when the response is not loaded', () => {
+      component.saveAndExit();
+      expect(draft.saveNow).not.toHaveBeenCalled();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake']);
+    });
+  });
+
   describe('onProjectChange', () => {
     it('does nothing when there is no loaded response', () => {
       component = build({ surveyId: 'sv1', responseId: 'r1' });
@@ -180,6 +231,58 @@ describe('SurveyFillComponent', () => {
 
       expect(mockResponseService['patchProjectId']).toHaveBeenCalledWith('r1', 'p1');
       expect(component.response?.project_id).toBe('p1');
+    });
+
+    it('keeps the draft service links current so the next autosave carries the new project', () => {
+      mockResponseService['getById'].mockReturnValue(
+        of({
+          id: 'r1',
+          survey_id: 'sv1',
+          status: 'submitted',
+          project_id: null,
+          linked_threat_model_id: 'tm1',
+        }),
+      );
+      mockResponseService['patchProjectId'].mockReturnValue(of({ id: 'r1', project_id: 'p1' }));
+      component = build({ surveyId: 'sv1', responseId: 'r1' });
+      component.ngOnInit();
+      const setLinks = (component as unknown as { draftService: { setLinks: Mock } }).draftService
+        .setLinks;
+      expect(setLinks).toHaveBeenLastCalledWith('r1', {
+        projectId: null,
+        linkedThreatModelId: 'tm1',
+      });
+
+      component.onProjectChange('p1');
+
+      expect(setLinks).toHaveBeenLastCalledWith('r1', {
+        projectId: 'p1',
+        linkedThreatModelId: 'tm1',
+      });
+    });
+
+    it('does not give the draft service the new project before the PATCH confirms, and reverts on failure', () => {
+      mockResponseService['getById'].mockReturnValue(
+        of({ id: 'r1', survey_id: 'sv1', status: 'submitted', project_id: 'old' }),
+      );
+      const patch$ = new Subject<{ project_id: string }>();
+      mockResponseService['patchProjectId'].mockReturnValue(patch$);
+      component = build({ surveyId: 'sv1', responseId: 'r1' });
+      component.ngOnInit();
+      const setLinks = (component as unknown as { draftService: { setLinks: Mock } }).draftService
+        .setLinks;
+      setLinks.mockClear();
+
+      component.onProjectChange('p1');
+      expect(setLinks).not.toHaveBeenCalled();
+
+      patch$.error(new Error('boom'));
+
+      expect(component.response?.project_id).toBe('old');
+      expect(setLinks).toHaveBeenLastCalledWith('r1', {
+        projectId: 'old',
+        linkedThreatModelId: undefined,
+      });
     });
   });
 

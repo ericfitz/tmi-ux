@@ -250,6 +250,59 @@ describe('WebSocketPersistenceStrategy', () => {
       expect(operations[0].data).toEqual(newCell);
     });
 
+    it('should broadcast only schema keys in add and update operation cells', async () => {
+      const parent = makeCell('p1', {
+        shape: 'security-boundary',
+        children: ['c1'],
+      });
+      const child = makeCell('c1', { shape: 'process' });
+      const edge = makeCell('e1', {
+        shape: 'flow',
+        source: { cell: 'c1' },
+        target: { cell: 'c1' },
+        type: 'edge',
+        labels: [
+          {
+            position: 0.5,
+            attrs: { text: { text: 'L', textAnchor: 'middle', textVerticalAnchor: 'middle' } },
+          },
+        ],
+      });
+      const prevEdge = makeCell('e1', {
+        shape: 'flow',
+        source: { cell: 'c1' },
+        target: { cell: 'c1' },
+      });
+      const event = makeEvent([parent, child, edge], [prevEdge]);
+
+      historyOperation$.next(event);
+      await vi.waitFor(() => {
+        expect(mockCollaborationAdapter.sendDiagramOperation).toHaveBeenCalled();
+      });
+
+      const operations: CellOperation[] = JSON.parse(
+        JSON.stringify(mockCollaborationAdapter.sendDiagramOperation.mock.calls[0][0]),
+      );
+      const byKey = Object.fromEntries(operations.map(op => [`${op.operation}:${op.id}`, op.data]));
+      expect(byKey['add:p1']).toEqual({
+        id: 'p1',
+        shape: 'security-boundary',
+        children: ['c1'],
+      });
+      expect(byKey['add:c1']).toEqual({
+        id: 'c1',
+        shape: 'process',
+        parent: 'p1',
+      });
+      expect(byKey['update:e1']).toEqual({
+        id: 'e1',
+        shape: 'flow',
+        source: { cell: 'c1' },
+        target: { cell: 'c1' },
+        labels: [{ position: 0.5, attrs: { text: { text: 'L' } } }],
+      });
+    });
+
     it('should broadcast removed cells (in previous but not in current)', async () => {
       const oldCell = makeCell('old-1');
       const event = makeEvent([], [oldCell]);
@@ -282,7 +335,11 @@ describe('WebSocketPersistenceStrategy', () => {
       expect(operations).toHaveLength(1);
       expect(operations[0].id).toBe('cell-1');
       expect(operations[0].operation).toBe('update');
-      expect(operations[0].data).toEqual(currentCell);
+      expect(operations[0].data).toEqual({
+        ...currentCell,
+        attrs: { text: { text: 'New Label' } },
+        data: { _metadata: [] },
+      });
     });
 
     it('should not broadcast when cells are identical', async () => {

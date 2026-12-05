@@ -17,6 +17,7 @@ import {
   getLabelAttrsForIconPlacement,
 } from '../../types/icon-placement.types';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
+import { extractPortsForSave } from '../../utils/cell-extraction.util';
 import { isCellLayoutLocked, LOCK_BADGE_ICON_HREF } from '../../utils/layout-lock.util';
 import { DfdLayoutService } from './dfd-layout.service';
 
@@ -59,7 +60,8 @@ export class DfdIconService {
         position: cell.getPosition(),
         size: cell.getSize(),
         attrs: cell.getAttrs(),
-        ports: cell.getPorts(),
+        // Every real X6 cell has getProp; LayoutCell only narrows the surface this app uses.
+        ports: extractPortsForSave(cell as LayoutCell & { getProp(key: string): unknown }),
         data: cell.getData(),
         visible: cell.isVisible(),
         zIndex: cell.getZIndex(),
@@ -160,18 +162,64 @@ export class DfdIconService {
   // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: apply persisted icons, borders, auto-layout, and lock badges to all nodes on diagram load (mutates shared state)
   applyIconsOnLoad(graph: LayoutGraph): void {
     for (const node of graph.getNodes()) {
-      const data = node.getData<{ _arch?: ArchIconData }>();
-      const arch = data?._arch;
-      if (arch) {
-        this.applyIconToCell(node, arch);
-        this.applyBorderPreference(node);
-      }
+      this.applyPersistedIcon(node);
       // Auto-layout pass for both iconned cells and security boundaries with
       // embedded children. applyAutoLayout no-ops anything that isn't eligible.
       this.dfdLayout.applyAutoLayout(node, graph);
       // Sync lock badge visibility from persisted _layoutLocked.
       this.applyLockBadge(node);
     }
+  }
+
+  /**
+   * Apply the icon and border preference when the cell's data carries `_arch`.
+   * Returns true when an icon was applied.
+   */
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: apply persisted icon and border preference to a cell when its data carries an icon (mutates shared state)
+  private applyPersistedIcon(cell: LayoutCell): boolean {
+    const arch = cell.getData<{ _arch?: ArchIconData }>()?._arch;
+    if (!arch) return false;
+    this.applyIconToCell(cell, arch);
+    this.applyBorderPreference(cell);
+    return true;
+  }
+
+  /**
+   * Whether the cell's recorded `_archAutoFit` allows re-running layout here.
+   */
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: check whether a cell's recorded auto-fit permits re-running layout (pure)
+  private hasRecordedAutoFit(cell: LayoutCell): boolean {
+    const fit = cell.getData<{ _archAutoFit?: { kind?: string } }>()?._archAutoFit;
+    if (!fit) return false;
+    if (fit.kind !== 'container') return true;
+    return (cell.getChildren() ?? []).some(c => c.shape !== 'text-box');
+  }
+
+  /**
+   * Re-derive a single cell's data-driven decorations (icon, label placement,
+   * border, auto-layout attrs, lock badge) after its data changed without a
+   * local edit, e.g. a remote collaborator's add or update. Removing `_arch`
+   * removes the icon. Unlike a fresh load, it never fits a cell the sender did
+   * not fit, and never re-fits a container whose children have not arrived.
+   *
+   * Auto-layout runs only for cells whose data records an `_archAutoFit` (the
+   * sender's fit), and for kind `container` only when the cell has layout
+   * children locally, so a receiver never changes the recorded kind or fits a
+   * cell the sender did not fit. It uses `position` ordering, which keeps the
+   * children where the sender left them, and does not resize a cell whose size
+   * already matches the recorded fit.
+   */
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: re-derive icon, border, auto-layout, and lock badge decorations on a cell from its data (mutates shared state)
+  refreshCellDecorations(cell: LayoutCell, graph: LayoutGraph): void {
+    if (!this.applyPersistedIcon(cell) && cell.getAttrByPath('icon/href')) {
+      cell.setAttrByPath('icon/href', null);
+      this.restoreLabelDefaults(cell);
+      this.restoreBorder(cell);
+    }
+    if (this.hasRecordedAutoFit(cell)) {
+      this.dfdLayout.applyAutoLayout(cell, graph, 'position');
+    }
+    this.applyLockBadge(cell);
   }
 
   /**

@@ -1955,13 +1955,9 @@ export class AppDfdOrchestrator {
     const normalizedCells = normalizeCells(rawCells);
     const apiCells = normalizedCells.map(cell => sanitizeCellForApi(cell, this.logger));
 
-    const nodes = apiCells
-      .filter((cell: any) => cell.shape !== CANONICAL_EDGE_SHAPE)
-      .map((cell: any) => ({ ...cell, type: 'node' }));
+    const nodes = apiCells.filter((cell: any) => cell.shape !== CANONICAL_EDGE_SHAPE);
 
-    const edges = apiCells
-      .filter((cell: any) => cell.shape === CANONICAL_EDGE_SHAPE)
-      .map((cell: any) => ({ ...cell, type: 'edge' }));
+    const edges = apiCells.filter((cell: any) => cell.shape === CANONICAL_EDGE_SHAPE);
 
     return { nodes, edges };
   }

@@ -102,13 +102,13 @@ describe('SurveyDraftService', () => {
 
   describe('queueSave()', () => {
     it('should mark hasUnsavedChanges as true immediately', () => {
-      service.queueSave('response-123', testAnswers, testUiState);
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
 
       expect(service.hasUnsavedChanges).toBe(true);
     });
 
     it('should not call updateDraft before debounce time', () => {
-      service.queueSave('response-123', testAnswers, testUiState);
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
 
       vi.advanceTimersByTime(1999);
 
@@ -116,7 +116,7 @@ describe('SurveyDraftService', () => {
     });
 
     it('should call updateDraft after debounce time', () => {
-      service.queueSave('response-123', testAnswers, testUiState);
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
 
       vi.advanceTimersByTime(2000);
 
@@ -124,7 +124,8 @@ describe('SurveyDraftService', () => {
         'response-123',
         testAnswers,
         testUiState,
-        undefined,
+        'survey-1',
+        {},
       );
     });
 
@@ -138,15 +139,16 @@ describe('SurveyDraftService', () => {
         testAnswers,
         testUiState,
         'template-456',
+        {},
       );
     });
 
     it('should debounce multiple rapid calls', () => {
-      service.queueSave('response-123', { q1: 'a' }, testUiState);
+      service.queueSave('response-123', { q1: 'a' }, testUiState, 'survey-1');
       vi.advanceTimersByTime(500);
-      service.queueSave('response-123', { q1: 'ab' }, testUiState);
+      service.queueSave('response-123', { q1: 'ab' }, testUiState, 'survey-1');
       vi.advanceTimersByTime(500);
-      service.queueSave('response-123', { q1: 'abc' }, testUiState);
+      service.queueSave('response-123', { q1: 'abc' }, testUiState, 'survey-1');
 
       vi.advanceTimersByTime(2000);
 
@@ -155,12 +157,13 @@ describe('SurveyDraftService', () => {
         'response-123',
         { q1: 'abc' },
         testUiState,
-        undefined,
+        'survey-1',
+        {},
       );
     });
 
     it('should update state on successful auto-save', () => {
-      service.queueSave('response-123', testAnswers, testUiState);
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
 
       vi.advanceTimersByTime(2000);
 
@@ -173,7 +176,7 @@ describe('SurveyDraftService', () => {
     it('should set saveError on failed auto-save', () => {
       mockResponseService.updateDraft.mockReturnValue(throwError(() => new Error('Network error')));
 
-      service.queueSave('response-123', testAnswers, testUiState);
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
 
       vi.advanceTimersByTime(2000);
 
@@ -184,13 +187,14 @@ describe('SurveyDraftService', () => {
 
   describe('saveNow()', () => {
     it('should call updateDraft immediately', () => {
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
         'response-123',
         testAnswers,
         testUiState,
-        undefined,
+        'survey-1',
+        {},
       );
     });
 
@@ -202,6 +206,7 @@ describe('SurveyDraftService', () => {
         testAnswers,
         testUiState,
         'template-456',
+        {},
       );
     });
 
@@ -213,13 +218,13 @@ describe('SurveyDraftService', () => {
         return of(mockResponse);
       });
 
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(savingDuringSave).toBe(true);
     });
 
     it('should update state on success', () => {
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(service.isSaving).toBe(false);
       expect(service.lastSaved).not.toBeNull();
@@ -229,12 +234,14 @@ describe('SurveyDraftService', () => {
     it('should clear saveError on save start', () => {
       // First, set an error
       mockResponseService.updateDraft.mockReturnValue(throwError(() => new Error('First failure')));
-      service.saveNow('response-123', testAnswers, testUiState).subscribe({ error: () => {} });
+      service
+        .saveNow('response-123', testAnswers, testUiState, 'survey-1')
+        .subscribe({ error: () => {} });
       expect(service.saveError).toBe('Failed to save draft');
 
       // Now save again successfully
       mockResponseService.updateDraft.mockReturnValue(of(mockResponse));
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(service.saveError).toBeNull();
     });
@@ -242,7 +249,7 @@ describe('SurveyDraftService', () => {
     it('should set saveError on failure', () => {
       mockResponseService.updateDraft.mockReturnValue(throwError(() => new Error('Save failed')));
 
-      service.saveNow('response-123', testAnswers, testUiState).subscribe({
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe({
         error: err => {
           expect(err.message).toBe('Save failed');
         },
@@ -253,7 +260,7 @@ describe('SurveyDraftService', () => {
     });
 
     it('should log on success', () => {
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockLoggerService.debug).toHaveBeenCalledWith('Draft saved immediately', {
         responseId: 'response-123',
@@ -264,7 +271,9 @@ describe('SurveyDraftService', () => {
       const error = new Error('Save failed');
       mockResponseService.updateDraft.mockReturnValue(throwError(() => error));
 
-      service.saveNow('response-123', testAnswers, testUiState).subscribe({ error: () => {} });
+      service
+        .saveNow('response-123', testAnswers, testUiState, 'survey-1')
+        .subscribe({ error: () => {} });
 
       expect(mockLoggerService.error).toHaveBeenCalledWith(
         'Failed to save draft immediately',
@@ -273,10 +282,70 @@ describe('SurveyDraftService', () => {
     });
   });
 
+  describe('draft links', () => {
+    it('sends the links current at fire time, not at queue time', () => {
+      service.setLinks('response-123', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
+      service.setLinks('response-123', { projectId: 'p2', linkedThreatModelId: 'tm1' });
+
+      vi.advanceTimersByTime(2000);
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        { projectId: 'p2', linkedThreatModelId: 'tm1' },
+      );
+    });
+
+    it('includes the links on an immediate save', () => {
+      service.setLinks('response-123', { projectId: null, linkedThreatModelId: 'tm1' });
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        { projectId: null, linkedThreatModelId: 'tm1' },
+      );
+    });
+
+    it('still carries the links on a save queued before clearState (component teardown)', () => {
+      service.setLinks('response-123', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
+      service.clearState();
+
+      vi.advanceTimersByTime(2000);
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        { projectId: 'p1', linkedThreatModelId: 'tm1' },
+      );
+    });
+
+    it('does not apply links recorded for another response', () => {
+      service.setLinks('other-response', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        {},
+      );
+    });
+  });
+
   describe('clearState()', () => {
     it('should reset all state subjects', () => {
       // First, put service into a non-default state
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(service.lastSaved).not.toBeNull();
 
@@ -291,7 +360,9 @@ describe('SurveyDraftService', () => {
 
     it('should reset after error state', () => {
       mockResponseService.updateDraft.mockReturnValue(throwError(() => new Error('Error')));
-      service.saveNow('response-123', testAnswers, testUiState).subscribe({ error: () => {} });
+      service
+        .saveNow('response-123', testAnswers, testUiState, 'survey-1')
+        .subscribe({ error: () => {} });
 
       expect(service.saveError).toBe('Failed to save draft');
 
@@ -306,7 +377,7 @@ describe('SurveyDraftService', () => {
       const values: boolean[] = [];
       service.isSaving$.subscribe(v => values.push(v));
 
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       // Initial false, then true (on save start), then false (on save complete)
       expect(values).toContain(false);
@@ -316,7 +387,7 @@ describe('SurveyDraftService', () => {
       const values: (Date | null)[] = [];
       service.lastSaved$.subscribe(v => values.push(v));
 
-      service.saveNow('response-123', testAnswers, testUiState).subscribe();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(values[0]).toBeNull();
       expect(values[values.length - 1]).toBeInstanceOf(Date);
@@ -327,7 +398,9 @@ describe('SurveyDraftService', () => {
       service.saveError$.subscribe(v => values.push(v));
 
       mockResponseService.updateDraft.mockReturnValue(throwError(() => new Error('Error')));
-      service.saveNow('response-123', testAnswers, testUiState).subscribe({ error: () => {} });
+      service
+        .saveNow('response-123', testAnswers, testUiState, 'survey-1')
+        .subscribe({ error: () => {} });
 
       expect(values).toContain('Failed to save draft');
     });
@@ -336,7 +409,7 @@ describe('SurveyDraftService', () => {
       const values: boolean[] = [];
       service.hasUnsavedChanges$.subscribe(v => values.push(v));
 
-      service.queueSave('response-123', testAnswers, testUiState);
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
 
       expect(values).toContain(true);
     });

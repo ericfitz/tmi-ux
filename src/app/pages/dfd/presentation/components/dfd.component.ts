@@ -710,8 +710,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             'DFD orchestrator just became initialized - setting up edge handlers',
           );
           this.setupEdgeObservableSubscriptions();
-          const graph = this.appDfdOrchestrator.getGraph;
-          if (graph) this.dfdIcon.applyIconsOnLoad(graph);
         }
 
         this.isSystemInitialized = state.initialized;
@@ -1023,10 +1021,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             graphAdapter.clearClipboard();
             this.logger.debugComponent('DfdComponent', 'Cleared clipboard after diagram load');
           }
-
-          // Apply architecture icons to nodes that have icon data
-          const graph = this.appDfdOrchestrator.getGraph;
-          if (graph) this.dfdIcon.applyIconsOnLoad(graph);
         } else {
           this.logger.error('Failed to load diagram', { error: result.error });
         }

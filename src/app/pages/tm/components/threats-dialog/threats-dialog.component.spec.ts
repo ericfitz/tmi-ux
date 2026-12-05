@@ -173,6 +173,44 @@ describe('ThreatsDialogComponent', () => {
       );
     });
 
+    it('keeps fields the editor result does not carry in the full-replacement PUT (#1082)', () => {
+      const threat = makeThreat('t1', {
+        mitigation: 'keep me',
+        asset_id: 'a1',
+        include_in_report: true,
+        timmy_enabled: true,
+        cwe_id: ['CWE-79'],
+        cvss: [{ vector: 'CVSS:3.1/AV:N', score: 5 }],
+        ssvc: { vector: 'SSVCv2/', decision: 'Track', methodology: 'Supplier' },
+      } as never);
+      mockDialog.open.mockReturnValue({
+        afterClosed: vi.fn().mockReturnValue(of({ name: 'Renamed', threat_type: [] })),
+      });
+      const component = build({ threats: [threat], threatModelId: 'tm-1' });
+
+      component.editThreat(threat);
+
+      const body = JSON.parse(
+        JSON.stringify(mockThreatModelService['updateThreat'].mock.calls[0][2]),
+      ) as Record<string, unknown>;
+      expect(body).toEqual(
+        expect.objectContaining({
+          name: 'Renamed',
+          mitigation: 'keep me',
+          asset_id: 'a1',
+          include_in_report: true,
+          timmy_enabled: true,
+          cwe_id: ['CWE-79'],
+          cvss: [{ vector: 'CVSS:3.1/AV:N', score: 5 }],
+          ssvc: { vector: 'SSVCv2/', decision: 'Track', methodology: 'Supplier' },
+          metadata: stored,
+        }),
+      );
+      for (const key of ['id', 'threat_model_id', 'created_at', 'modified_at']) {
+        expect(Object.keys(body)).not.toContain(key);
+      }
+    });
+
     it('does not open the editor when the stored metadata cannot be loaded', () => {
       mockThreatModelService['getThreatMetadata'].mockReturnValue(
         throwError(() => new Error('boom')),

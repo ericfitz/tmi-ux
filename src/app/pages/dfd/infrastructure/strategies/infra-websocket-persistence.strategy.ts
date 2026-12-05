@@ -20,6 +20,8 @@ import {
 import { AppHistoryService } from '../../application/services/app-history.service';
 import { HistoryOperationEvent } from '../../types/history.types';
 import { normalizeCells } from '../../utils/cell-normalization.util';
+import { projectCellToSaveShape } from '../../utils/cell-extraction.util';
+import { sanitizeCellsForApi } from '../../utils/cell-property-filter.util';
 
 @Injectable()
 // SEM@8c4e66777d474f43af6ac7642c96bc4c67e8c70e: persist diagram changes to collaborators via WebSocket using history-driven broadcasting (mutates shared state)
@@ -231,6 +233,16 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
       const normalizedCells = normalizeCells(cells);
       const normalizedPreviousCells = normalizeCells(previousCells);
 
+      // Wire-format cells: children converted to parent references and every
+      // property limited to the Node/Edge schemas (the server rejects unknown keys).
+      const apiCellMap = new Map<string, Cell>();
+      for (const cell of sanitizeCellsForApi(
+        normalizedCells.map(projectCellToSaveShape),
+        this.logger,
+      )) {
+        apiCellMap.set(cell.id, cell);
+      }
+
       // Build maps for efficient lookup
       const previousCellMap = new Map<string, Cell>();
       for (const cell of normalizedPreviousCells) {
@@ -248,7 +260,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
           cellOperations.push({
             id: cell.id,
             operation: 'add',
-            data: cell,
+            data: apiCellMap.get(cell.id),
           });
         }
       }
@@ -271,7 +283,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
           cellOperations.push({
             id: cell.id,
             operation: 'update',
-            data: cell,
+            data: apiCellMap.get(cell.id),
           });
         }
       }

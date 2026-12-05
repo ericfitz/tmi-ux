@@ -18,6 +18,8 @@ import { AppDiagramService } from './app-diagram.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { AppHistoryService } from './app-history.service';
 import { AppStateService } from './app-state.service';
+import { DfdIconService } from '../../presentation/services/dfd-icon.service';
+import { LayoutGraph } from '../../types/layout-cell.types';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import { migrateCustomFillFlags } from '../../utils/custom-fill-migration.util';
 
@@ -45,6 +47,7 @@ export class AppDiagramLoadingService {
     private historyService: AppHistoryService,
     private appStateService: AppStateService,
     private infraEmbeddingService: InfraEmbeddingService,
+    private dfdIcon: DfdIconService,
   ) {
     // this.logger.info('AppDiagramLoadingService initialized');
   }
@@ -146,6 +149,16 @@ export class AppDiagramLoadingService {
           'AppDiagramLoadingService',
           'Recalculated z-order after diagram load',
         );
+
+        // Apply persisted icons, auto-layout and lock badges. Wire cells carry no
+        // icon or lockBadge attrs, so every load path (REST, collaboration join,
+        // resync) must derive them from cell data, inside the suppression window.
+        // A decoration failure must not abort the load (zoom, history reset).
+        try {
+          this.dfdIcon.applyIconsOnLoad(graph as unknown as LayoutGraph);
+        } catch (error) {
+          this.logger.error('Failed to apply icons after diagram load', error);
+        }
 
         // Center and fit diagram to viewport after initial load
         if (cells.length > 0) {

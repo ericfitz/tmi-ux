@@ -14,7 +14,7 @@
 
 import { Graph } from '@antv/x6';
 import { Cell } from '../../../core/types/websocket-message.types';
-import { CANONICAL_EDGE_SHAPE } from './cell-property-filter.util';
+import { CANONICAL_EDGE_SHAPE, isEdgeShape } from './cell-property-filter.util';
 
 /**
  * Extract all cells from an X6 graph with complete attrs.
@@ -65,7 +65,7 @@ function extractNode(cell: any, allCells: any[]): Cell {
       body: { ...(attrs.body || {}) },
       text: { ...(attrs.text || {}) },
     },
-    ports: cleanPortsForSave(cell.getProp('ports')),
+    ports: extractPortsForSave(cell),
     data: convertCellData(cell.getData()),
   };
 
@@ -166,4 +166,42 @@ function cleanPortsForSave(ports: any): any {
       return cleaned;
     }),
   };
+}
+
+/**
+ * Read a node's port configuration in the persisted `{groups, items}` shape.
+ * History snapshots and the REST save both use this so the two never diverge
+ * (X6's `getPorts()` returns a bare items array, which the API rejects).
+ */
+// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: read a node's port configuration in the persisted groups and items shape (pure)
+export function extractPortsForSave(cell: { getProp: (key: string) => unknown }): any {
+  return cleanPortsForSave(cell.getProp('ports'));
+}
+
+/**
+ * Reduce a full-fidelity history snapshot to the shape the REST save persists:
+ * attrs limited to body/text (node) or line (edge), each present as the REST
+ * extraction does, data normalized with `_metadata`, and empty labels omitted. History keeps every
+ * selector so undo can restore icons and badges; the wire format carries only
+ * the persisted ones. A partial cell (none of attrs, data or ports, such as a
+ * drag entry carrying only geometry) is returned unchanged: adding keys to it
+ * would make receivers overwrite state the sender never described.
+ */
+// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: reduce a full history snapshot to the REST-persisted shape, leaving partial cells untouched (pure)
+export function projectCellToSaveShape(cell: Cell): Cell {
+  if (!('attrs' in cell) && !('data' in cell) && !('ports' in cell)) {
+    return cell;
+  }
+  const attrs = cell.attrs && typeof cell.attrs === 'object' ? cell.attrs : {};
+  const keep = isEdgeShape(cell.shape) ? ['line'] : ['body', 'text'];
+  const projected: Record<string, unknown> = {};
+  for (const key of keep) {
+    const value = attrs[key];
+    projected[key] = value && typeof value === 'object' ? { ...value } : {};
+  }
+  const projectedCell: Cell = { ...cell, attrs: projected, data: convertCellData(cell['data']) };
+  if (Array.isArray(projectedCell['labels']) && projectedCell['labels'].length === 0) {
+    delete projectedCell['labels'];
+  }
+  return projectedCell;
 }

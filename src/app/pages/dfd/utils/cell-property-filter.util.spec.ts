@@ -2,7 +2,7 @@
  * Tests for Cell Property Filter Utility
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   JSONPathMatcher,
   extractPropertyPaths,
@@ -594,6 +594,113 @@ describe('Cell Property Filter Utility', () => {
   // ===========================================================================
 
   describe('sanitizeCellForApi()', () => {
+    describe('edge label filtering', () => {
+      const labelText = {
+        text: 'Flow',
+        fontSize: 12,
+        fill: '#333',
+        fontFamily: 'Arial',
+        textAnchor: 'middle',
+        dominantBaseline: 'middle',
+        textVerticalAnchor: 'middle',
+      };
+
+      it('should keep only EdgeLabel schema keys in labels', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: [{ position: 0.5, attrs: { text: labelText, rect: { fill: '#fff' } }, extra: 1 }],
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.labels).toEqual([
+          {
+            position: 0.5,
+            attrs: { text: { text: 'Flow', fontSize: 12, fill: '#333', fontFamily: 'Arial' } },
+          },
+        ]);
+      });
+
+      it('should filter defaultLabel the same way and preserve object positions', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          defaultLabel: {
+            position: { distance: 0.4, offset: 5, bogus: true },
+            attrs: { text: labelText },
+          },
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.defaultLabel).toEqual({
+          position: { distance: 0.4, offset: 5 },
+          attrs: { text: { text: 'Flow', fontSize: 12, fill: '#333', fontFamily: 'Arial' } },
+        });
+      });
+
+      it('should filter position offset objects, numeric offsets and options', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: [
+            { position: { distance: 0.5, offset: { x: 1, y: 2, extra: 3 }, angle: 10 } },
+            { position: { distance: 0.5, offset: 7 } },
+            {
+              position: {
+                distance: 0.5,
+                options: { keepGradient: true, ensureLegibility: false, bogus: 1 },
+              },
+            },
+          ],
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.labels).toEqual([
+          { position: { distance: 0.5, offset: { x: 1, y: 2 }, angle: 10 } },
+          { position: { distance: 0.5, offset: 7 } },
+          { position: { distance: 0.5, options: { keepGradient: true, ensureLegibility: false } } },
+        ]);
+      });
+
+      it('should drop a non-array labels and a non-object defaultLabel', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: 'oops',
+          defaultLabel: 'oops',
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(Object.keys(sanitized).sort()).toEqual(['id', 'shape', 'source', 'target']);
+      });
+
+      it('should drop labels that are not objects', () => {
+        const edge: Cell = {
+          id: 'e1',
+          shape: 'flow',
+          source: { cell: 'a' },
+          target: { cell: 'b' },
+          labels: ['bad', null, { position: 0.5 }],
+        };
+
+        const sanitized = JSON.parse(JSON.stringify(sanitizeCellForApi(edge)));
+
+        expect(sanitized.labels).toEqual([{ position: 0.5 }]);
+      });
+    });
+
     describe('node filtering', () => {
       it('should keep allowed node properties', () => {
         const node: Cell = {
@@ -1139,6 +1246,244 @@ describe('Cell Property Filter Utility', () => {
         expect(cells[0]).toBe(original);
         expect(cells[0].shape).toBe('edge');
       });
+    });
+  });
+  describe('sanitizeCellForApi() nested objects and attrs', () => {
+    const nodeId = '11111111-1111-4111-8111-111111111111';
+    const edgeId = '22222222-2222-4222-8222-222222222222';
+    const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+
+    it('filters node position, size and ports to the spec shape', () => {
+      const sanitized = sanitizeCellForApi({
+        id: nodeId,
+        shape: 'process',
+        position: { x: 1, y: 2, z: 3 },
+        size: { width: 50, height: 40, depth: 9 },
+        ports: {
+          groups: { in: { position: 'left' } },
+          items: [{ id: 'p1', group: 'in' }, 'bad', null],
+          extra: true,
+        },
+      } as Cell);
+      expect(wire(sanitized)).toEqual({
+        id: nodeId,
+        shape: 'process',
+        position: { x: 1, y: 2 },
+        size: { width: 50, height: 40 },
+        ports: { groups: { in: { position: 'left' } }, items: [{ id: 'p1', group: 'in' }] },
+      });
+    });
+
+    it('filters edge source, target, vertices, router and connector', () => {
+      const sanitized = sanitizeCellForApi({
+        id: edgeId,
+        shape: 'flow',
+        source: { cell: nodeId, port: 'p1', x: 0 },
+        target: { cell: nodeId, extra: 1 },
+        vertices: [{ x: 1, y: 2, z: 3 }, 'bad', null],
+        router: { name: 'manhattan', args: { padding: 4, anything: 1 }, extra: 1 },
+        connector: { name: 'rounded', extra: 1 },
+      });
+      expect(wire(sanitized)).toEqual({
+        id: edgeId,
+        shape: 'flow',
+        source: { cell: nodeId, port: 'p1' },
+        target: { cell: nodeId },
+        vertices: [{ x: 1, y: 2 }],
+        router: { name: 'manhattan', args: { padding: 4, anything: 1 } },
+        connector: { name: 'rounded' },
+      });
+    });
+
+    it('keeps string routers and connectors', () => {
+      const sanitized = sanitizeCellForApi({
+        id: edgeId,
+        shape: 'flow',
+        router: 'orth',
+        connector: 'smooth',
+      });
+      expect(wire(sanitized)).toEqual({
+        id: edgeId,
+        shape: 'flow',
+        router: 'orth',
+        connector: 'smooth',
+      });
+    });
+
+    it('drops values of the wrong container type and warns', () => {
+      const warn = vi.fn();
+      const node = sanitizeCellForApi(
+        {
+          id: nodeId,
+          shape: 'process',
+          position: [1, 2],
+          size: 'big',
+          ports: ['p'],
+        } as unknown as Cell,
+        { warn },
+      );
+      const edge = sanitizeCellForApi(
+        {
+          id: edgeId,
+          shape: 'flow',
+          source: 'a',
+          target: ['b'],
+          vertices: { x: 1, y: 2 },
+          router: ['orth'],
+          connector: 7,
+        },
+        { warn },
+      );
+      expect(wire(node)).toEqual({ id: nodeId, shape: 'process' });
+      expect(wire(edge)).toEqual({ id: edgeId, shape: 'flow' });
+      expect(warn).toHaveBeenCalledTimes(8);
+    });
+
+    it('leaves cell data open', () => {
+      const sanitized = sanitizeCellForApi({
+        id: nodeId,
+        shape: 'process',
+        data: { anything: { nested: [1] } },
+      });
+      expect(wire(sanitized)).toEqual({
+        id: nodeId,
+        shape: 'process',
+        data: { anything: { nested: [1] } },
+      });
+    });
+
+    it.each([['text'], [['a']], [7], [null]])(
+      'drops a non-object attrs %j with a warning',
+      value => {
+        const warn = vi.fn();
+        const node = sanitizeCellForApi(
+          { id: nodeId, shape: 'process', attrs: value } as unknown as Cell,
+          {
+            warn,
+          },
+        );
+        const edge = sanitizeCellForApi(
+          { id: edgeId, shape: 'flow', attrs: value } as unknown as Cell,
+          {
+            warn,
+          },
+        );
+        expect(wire(node)).toEqual({ id: nodeId, shape: 'process' });
+        expect(wire(edge)).toEqual({ id: edgeId, shape: 'flow' });
+        expect(warn).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('passes editor-extracted nodes, embedded nodes, ports and edges through intact', () => {
+      const ports = {
+        groups: {
+          top: { position: 'top', attrs: { circle: { r: 5, magnet: true } } },
+        },
+        items: [{ id: 'top-1', group: 'top', attrs: { circle: { style: {} } } }],
+      };
+      const cells = [
+        {
+          id: nodeId,
+          shape: 'security-boundary',
+          position: { x: 10, y: 20 },
+          size: { width: 300, height: 200 },
+          angle: 0,
+          attrs: { body: { fill: '#fff' } },
+          ports,
+          data: { _metadata: [] },
+        },
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          shape: 'process',
+          position: { x: 30, y: 40 },
+          size: { width: 80, height: 60 },
+          parent: nodeId,
+          ports,
+        },
+        {
+          id: edgeId,
+          shape: 'flow',
+          source: { cell: nodeId, port: 'top-1' },
+          target: { cell: '33333333-3333-4333-8333-333333333333', port: undefined },
+          vertices: [{ x: 5, y: 6 }],
+        },
+      ] as unknown as Cell[];
+      const sanitized = cells.map(c => sanitizeCellForApi(c));
+      expect(wire(sanitized)).toEqual(wire(cells));
+    });
+
+    it('keeps parent on a child sent in a batch without its parent cell', () => {
+      const sanitized = sanitizeCellsForApi([
+        { id: nodeId, shape: 'process', parent: 'absent-parent' },
+      ] as Cell[]);
+      expect(sanitized[0]['parent']).toBe('absent-parent');
+    });
+
+    describe('data._metadata', () => {
+      it('filters _metadata items to {key, value} and keeps other data keys', () => {
+        const sanitized = sanitizeCellForApi({
+          id: nodeId,
+          shape: 'process',
+          data: {
+            custom: { anything: 1 },
+            _metadata: [{ key: 'a', value: '1', extra: 'x' }, 'bad', null, ['x']],
+          },
+        });
+        expect(wire(sanitized)).toEqual({
+          id: nodeId,
+          shape: 'process',
+          data: { custom: { anything: 1 }, _metadata: [{ key: 'a', value: '1' }] },
+        });
+      });
+
+      it('drops a non-array _metadata with a warning', () => {
+        const warn = vi.fn();
+        const sanitized = sanitizeCellForApi(
+          { id: nodeId, shape: 'process', data: { keep: 1, _metadata: { key: 'a' } } },
+          { warn },
+        );
+        expect(wire(sanitized)).toEqual({ id: nodeId, shape: 'process', data: { keep: 1 } });
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+
+      it('drops a non-object data with a warning', () => {
+        const warn = vi.fn();
+        const sanitized = sanitizeCellForApi(
+          { id: nodeId, shape: 'process', data: ['x'] },
+          { warn },
+        );
+        expect(wire(sanitized)).toEqual({ id: nodeId, shape: 'process' });
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+
+      it('passes editor-extracted data (_metadata, data_assets, security_boundary) intact', () => {
+        const data = {
+          _metadata: [{ key: 'k', value: 'v' }],
+          data_assets: ['44444444-4444-4444-8444-444444444444'],
+          security_boundary: true,
+        };
+        const sanitized = sanitizeCellForApi({ id: nodeId, shape: 'process', data });
+        expect(wire(sanitized)).toEqual({ id: nodeId, shape: 'process', data });
+      });
+    });
+
+    it('drops non-object ports.groups and non-object router args', () => {
+      const node = sanitizeCellForApi({
+        id: nodeId,
+        shape: 'process',
+        ports: { groups: ['x'], items: [{ id: 'p', group: 'g' }] },
+      });
+      const edge = sanitizeCellForApi({
+        id: edgeId,
+        shape: 'flow',
+        router: { name: 'orth', args: 'junk' },
+      });
+      expect(wire(node)).toEqual({
+        id: nodeId,
+        shape: 'process',
+        ports: { items: [{ id: 'p', group: 'g' }] },
+      });
+      expect(wire(edge)).toEqual({ id: edgeId, shape: 'flow', router: { name: 'orth' } });
     });
   });
 });

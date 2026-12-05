@@ -122,6 +122,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
       .subscribe({
         next: response => {
           this.response = response;
+          this.syncDraftLinks();
 
           // Only draft and needs_revision statuses are editable
           if (response.status !== 'draft' && response.status !== 'needs_revision') {
@@ -241,18 +242,21 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
   private queueAutoSave(): void {
     if (!this.surveyModel || !this.responseId) return;
 
+    const surveyId = this.response?.survey_id;
+    if (!surveyId) {
+      this.logger.warn('Skipping auto-save: survey response is not loaded yet', {
+        responseId: this.responseId,
+      });
+      return;
+    }
+
     const uiState: SurveyUIState = {
       currentPageNo: this.surveyModel.currentPageNo,
       isCompleted: false,
     };
 
     /* oxlint-disable typescript/no-unsafe-argument -- SurveyJS Model.data is typed as any */
-    this.draftService.queueSave(
-      this.responseId,
-      this.surveyModel.data,
-      uiState,
-      this.response?.survey_id,
-    );
+    this.draftService.queueSave(this.responseId, this.surveyModel.data, uiState, surveyId);
     /* oxlint-enable typescript/no-unsafe-argument */
   }
 
@@ -262,6 +266,14 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
   // SEM@460788d1a27cc01214df67533d368460b11f3568: save final draft then submit the survey response on completion event (reads DB)
   private handleComplete(): void {
     if (!this.surveyModel || !this.responseId) return;
+
+    const surveyId = this.response?.survey_id;
+    if (!surveyId) {
+      this.logger.error('Cannot submit: survey response is not loaded yet', {
+        responseId: this.responseId,
+      });
+      return;
+    }
 
     this.submitting = true;
     this.cdr.markForCheck();
@@ -275,7 +287,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
     // Save immediately, then submit
     this.draftService
       // oxlint-disable-next-line typescript/no-unsafe-argument -- SurveyJS Model.data is typed as any
-      .saveNow(this.responseId, this.surveyModel.data, uiState, this.response?.survey_id)
+      .saveNow(this.responseId, this.surveyModel.data, uiState, surveyId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -321,6 +333,15 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const surveyId = this.response?.survey_id;
+    if (!surveyId) {
+      this.logger.warn('Skipping save on exit: survey response is not loaded yet', {
+        responseId: this.responseId,
+      });
+      void this.router.navigate(['/intake']);
+      return;
+    }
+
     const uiState: SurveyUIState = {
       currentPageNo: this.surveyModel.currentPageNo,
       isCompleted: false,
@@ -328,7 +349,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
 
     this.draftService
       // oxlint-disable-next-line typescript/no-unsafe-argument -- SurveyJS Model.data is typed as any
-      .saveNow(this.responseId, this.surveyModel.data, uiState, this.response?.survey_id)
+      .saveNow(this.responseId, this.surveyModel.data, uiState, surveyId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -382,6 +403,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
         next: updated => {
           if (this.response) {
             this.response.project_id = updated.project_id;
+            this.syncDraftLinks();
             this.cdr.markForCheck();
           }
         },
@@ -389,10 +411,20 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
           this.logger.error('Failed to update project', error);
           if (this.response) {
             this.response.project_id = previousProjectId;
+            this.syncDraftLinks();
             this.cdr.markForCheck();
           }
         },
       });
+  }
+
+  /** Give the draft service the links its PUT must carry (see SurveyDraftService.setLinks). */
+  private syncDraftLinks(): void {
+    if (!this.response || !this.responseId) return;
+    this.draftService.setLinks(this.responseId, {
+      projectId: this.response.project_id,
+      linkedThreatModelId: this.response.linked_threat_model_id,
+    });
   }
 
   /**

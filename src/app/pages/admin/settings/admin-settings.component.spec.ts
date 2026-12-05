@@ -7,7 +7,7 @@ import { MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
 
 import { AdminSettingsComponent } from './admin-settings.component';
-import { SystemSetting } from '@app/types/settings.types';
+import { EditableSystemSetting, SystemSetting } from '@app/types/settings.types';
 
 function makeSetting(key: string, overrides: Partial<SystemSetting> = {}): SystemSetting {
   return { key, value: 'v', type: 'string', source: 'database', ...overrides };
@@ -15,9 +15,16 @@ function makeSetting(key: string, overrides: Partial<SystemSetting> = {}): Syste
 
 describe('AdminSettingsComponent', () => {
   let component: AdminSettingsComponent;
+  let mockSettingsService: {
+    listSettings: ReturnType<typeof vi.fn>;
+    updateSetting: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
-    const mockSettingsService = { listSettings: vi.fn().mockReturnValue(of([])) };
+    mockSettingsService = {
+      listSettings: vi.fn().mockReturnValue(of([])),
+      updateSetting: vi.fn().mockReturnValue(of({})),
+    };
     const mockRouter = { navigate: vi.fn().mockResolvedValue(true) };
     const mockRoute = { queryParams: EMPTY };
     const mockLogger = { info: vi.fn(), error: vi.fn(), debug: vi.fn() };
@@ -82,5 +89,33 @@ describe('AdminSettingsComponent', () => {
     expect(accessor(item, 'key')).toBe('alpha');
     expect(accessor(item, 'value')).toBe('bravo');
     expect(accessor(item, 'source')).toBe('database');
+  });
+
+  describe('onSaveSetting body', () => {
+    function editing(type: SystemSetting['type'], value: unknown): EditableSystemSetting {
+      return {
+        ...makeSetting('n.val', { type }),
+        editing: true,
+        saving: false,
+        editValues: { value: value as string, description: '' },
+      };
+    }
+
+    it.each([
+      ['int', 42, '42'],
+      ['float', 1.5, '1.5'],
+    ] as const)('sends a numeric %s value as a string', (type, input, expected) => {
+      component.onSaveSetting(editing(type, input));
+
+      const body = mockSettingsService.updateSetting.mock.calls[0][1];
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ value: expected, type });
+    });
+
+    it('sends string and json values unchanged', () => {
+      component.onSaveSetting(editing('json', '{"a":1}'));
+
+      const body = mockSettingsService.updateSetting.mock.calls[0][1];
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ value: '{"a":1}', type: 'json' });
+    });
   });
 });

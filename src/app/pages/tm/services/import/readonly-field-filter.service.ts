@@ -7,6 +7,14 @@ import {
 } from '../../../dfd/utils/cell-property-filter.util';
 import type { Cell } from '../../../../core/types/websocket-message.types';
 import type { components } from '@app/generated/api-types';
+import {
+  filterAuthorizationList,
+  filterColorPalette,
+  filterCvssList,
+  filterDiagramImage,
+  filterMetadataList,
+  filterRepositoryParameters,
+} from './api-shape-filters';
 
 // SEM@ba9b79db6a4de74a7d4fb361c47c368342bdc317: type alias for the API ThreatModelInput schema (pure)
 type ApiThreatModelInput = components['schemas']['ThreatModelInput'];
@@ -22,6 +30,8 @@ type ApiDocumentInput = components['schemas']['DocumentInput'];
 type ApiRepositoryInput = components['schemas']['RepositoryInput'];
 // SEM@ba9b79db6a4de74a7d4fb361c47c368342bdc317: type alias for the API CreateDiagramRequest schema (pure)
 type ApiCreateDiagramRequest = components['schemas']['CreateDiagramRequest'];
+type ApiDiagramImage = NonNullable<components['schemas']['DfdDiagramInput']['image']>;
+type ApiColorPaletteEntry = components['schemas']['ColorPaletteEntry'];
 /**
  * Owner as submitted to the API: the fields the server derives are optional, because
  * the client omits them when it has no value the schema would accept.
@@ -66,7 +76,7 @@ export class ReadonlyFieldFilterService {
     filtered: ApiThreatModelInput;
     metadata: Metadata[] | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
 
     const filtered: ApiThreatModelInput = {
       name: data['name'] as string,
@@ -78,8 +88,8 @@ export class ReadonlyFieldFilterService {
       filtered.threat_model_framework = data[
         'threat_model_framework'
       ] as ApiThreatModelInput['threat_model_framework'];
-    if (data['authorization'] != null)
-      filtered.authorization = data['authorization'] as ApiThreatModelInput['authorization'];
+    const authorization = filterAuthorizationList(data['authorization']);
+    if (authorization) filtered.authorization = authorization;
     if (data['issue_uri'] != null) filtered.issue_uri = data['issue_uri'] as string;
 
     return { filtered, metadata };
@@ -94,7 +104,7 @@ export class ReadonlyFieldFilterService {
     filtered: ApiThreatInput;
     metadata: Metadata[] | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
 
     const filtered: ApiThreatInput = {
       name: data['name'] as string,
@@ -115,7 +125,8 @@ export class ReadonlyFieldFilterService {
     if (data['issue_uri'] != null) filtered.issue_uri = data['issue_uri'] as string;
     if (data['asset_id'] != null) filtered.asset_id = data['asset_id'] as string;
     if (data['cwe_id'] != null) filtered.cwe_id = data['cwe_id'] as string[];
-    if (data['cvss'] != null) filtered.cvss = data['cvss'] as ApiThreatInput['cvss'];
+    const cvss = filterCvssList(data['cvss']);
+    if (cvss) filtered.cvss = cvss;
 
     return { filtered, metadata };
   }
@@ -132,16 +143,16 @@ export class ReadonlyFieldFilterService {
     cells: unknown[] | undefined;
     description: string | undefined;
     includeInReport: boolean | undefined;
-    image: Record<string, unknown> | undefined;
-    colorPalette: unknown[] | undefined;
+    image: ApiDiagramImage | undefined;
+    colorPalette: ApiColorPaletteEntry[] | undefined;
     timmyEnabled: boolean | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
     const cells = data['cells'] as unknown[] | undefined;
     const description = data['description'] as string | undefined;
     const includeInReport = data['include_in_report'] as boolean | undefined;
-    const image = data['image'] as Record<string, unknown> | undefined;
-    const colorPalette = data['color_palette'] as unknown[] | undefined;
+    const image = filterDiagramImage(data['image']);
+    const colorPalette = filterColorPalette(data['color_palette']);
     const timmyEnabled = data['timmy_enabled'] as boolean | undefined;
 
     // Allow-list: only pass fields accepted by CreateDiagramRequest
@@ -171,7 +182,7 @@ export class ReadonlyFieldFilterService {
     filtered: ApiNoteInput;
     metadata: Metadata[] | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
 
     const filtered: ApiNoteInput = {
       name: data['name'] as string,
@@ -194,7 +205,7 @@ export class ReadonlyFieldFilterService {
     filtered: ApiAssetInput;
     metadata: Metadata[] | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
 
     const filtered: ApiAssetInput = {
       name: data['name'] as string,
@@ -221,7 +232,7 @@ export class ReadonlyFieldFilterService {
     filtered: ApiDocumentInput;
     metadata: Metadata[] | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
 
     const filtered: ApiDocumentInput = {
       name: data['name'] as string,
@@ -244,7 +255,7 @@ export class ReadonlyFieldFilterService {
     filtered: ApiRepositoryInput;
     metadata: Metadata[] | undefined;
   } {
-    const metadata = data['metadata'] as Metadata[] | undefined;
+    const metadata = filterMetadataList(data['metadata']);
 
     const filtered: ApiRepositoryInput = {
       uri: (data['uri'] as string) ?? '',
@@ -255,8 +266,8 @@ export class ReadonlyFieldFilterService {
     if (data['name'] != null) filtered.name = data['name'] as string;
     if (data['description'] != null) filtered.description = data['description'] as string;
     if (data['type'] != null) filtered.type = data['type'] as ApiRepositoryInput['type'];
-    if (data['parameters'] != null)
-      filtered.parameters = data['parameters'] as ApiRepositoryInput['parameters'];
+    const parameters = filterRepositoryParameters(data['parameters']);
+    if (parameters) filtered.parameters = parameters;
 
     return { filtered, metadata };
   }
