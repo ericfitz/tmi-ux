@@ -30,6 +30,7 @@ describe('AppDiagramLoadingService', () => {
   let mockAppStateService: ReturnType<typeof createMockAppStateService>;
   let mockGraph: ReturnType<typeof createMockGraph>;
   let mockX6GraphAdapter: ReturnType<typeof createMockX6GraphAdapter>;
+  let mockDfdIcon: { applyIconsOnLoad: ReturnType<typeof vi.fn> };
 
   const mockCells = [
     { id: 'cell1', shape: 'process', x: 100, y: 100 },
@@ -49,6 +50,7 @@ describe('AppDiagramLoadingService', () => {
     mockAppStateService = createMockAppStateService();
     mockGraph = createMockGraph();
     mockX6GraphAdapter = createMockX6GraphAdapter();
+    mockDfdIcon = { applyIconsOnLoad: vi.fn() };
 
     // Create service with mocks
     service = new AppDiagramLoadingService(
@@ -62,6 +64,7 @@ describe('AppDiagramLoadingService', () => {
         calculateEmbeddingFillColor: vi.fn(() => 'rgb(230, 240, 255)'),
         calculateEmbeddingOpacity: vi.fn(() => 0.9),
       } as never,
+      mockDfdIcon as never,
     );
   });
 
@@ -76,6 +79,21 @@ describe('AppDiagramLoadingService', () => {
   });
 
   describe('loadCellsIntoGraph()', () => {
+    it.each(['collaboration-sync', 'resync', 'initial-load'])(
+      'applies icons, auto-layout and lock badges inside the suppression window (%s)',
+      source => {
+        service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-1', mockX6GraphAdapter, {
+          source,
+        });
+        expect(mockDfdIcon.applyIconsOnLoad).toHaveBeenCalledTimes(1);
+        expect(mockDfdIcon.applyIconsOnLoad).toHaveBeenCalledWith(mockGraph);
+        const iconOrder = mockDfdIcon.applyIconsOnLoad.mock.invocationCallOrder[0];
+        const setCalls = mockAppStateService.setApplyingRemoteChange.mock.invocationCallOrder;
+        expect(iconOrder).toBeGreaterThan(setCalls[0]);
+        expect(iconOrder).toBeLessThan(setCalls[setCalls.length - 1]);
+      },
+    );
+
     it('should load cells with default options', () => {
       service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-123', mockX6GraphAdapter);
 

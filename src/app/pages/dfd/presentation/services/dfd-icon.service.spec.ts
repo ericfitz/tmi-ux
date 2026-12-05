@@ -491,11 +491,78 @@ describe('DfdIconService', () => {
       expect(received.__size).toEqual(loaded.__size);
     });
 
-    it('re-runs auto-layout for the refreshed cell', () => {
-      const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
+    it('runs auto-layout for a cell that carries _archAutoFit', () => {
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch, _archAutoFit: { kind: 'icon-only', width: 32, height: 50 } },
+      });
       const graph = fakeGraph([cell]);
       service.refreshCellDecorations(cell, graph);
       expect(dfdLayout.applyAutoLayout).toHaveBeenCalledWith(cell, graph, 'position');
+    });
+
+    it('does not run auto-layout for a cell without _archAutoFit', () => {
+      const cell = fakeCell({ shape: 'process', data: { _arch: arch } });
+      service.refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(dfdLayout.applyAutoLayout).not.toHaveBeenCalled();
+    });
+
+    it('keeps size and kind of a childless container at its recorded fit size', () => {
+      setPrefs({ showShapeBordersWithIcons: false });
+      const fit = { kind: 'container', width: 300, height: 200 };
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch, _archAutoFit: fit },
+        size: { width: 300, height: 200 },
+      });
+      realService().refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(cell.__size).toEqual({ width: 300, height: 200 });
+      expect((cell.__data['_archAutoFit'] as { kind: string }).kind).toBe('container');
+    });
+
+    it('leaves a default-size cell with no _archAutoFit unchanged', () => {
+      setPrefs({ showShapeBordersWithIcons: false });
+      const cell = fakeCell({
+        shape: 'process',
+        data: { _arch: arch },
+        size: { width: 140, height: 60 },
+      });
+      realService().refreshCellDecorations(cell, fakeGraph([cell]));
+      expect(cell.__size).toEqual({ width: 140, height: 60 });
+      expect(cell.__data['_archAutoFit']).toBeUndefined();
+    });
+
+    it('ends a real container with children in the load-path state', () => {
+      const real = realService();
+      const build = (id: string): { container: FakeCell; graph: LayoutGraph; kids: FakeCell[] } => {
+        const kids = [
+          fakeCell({ id: `${id}-k1`, shape: 'process', position: { x: 5, y: 5 } }),
+          fakeCell({ id: `${id}-k2`, shape: 'process', position: { x: 9, y: 9 } }),
+        ];
+        const container = fakeCell({
+          id,
+          shape: 'security-boundary',
+          data: { _arch: arch },
+          size: { width: 200, height: 150 },
+          children: kids,
+        });
+        return { container, kids, graph: fakeGraph([container, ...kids]) };
+      };
+      const loaded = build('a');
+      real.applyIconsOnLoad(loaded.graph);
+      const fit = loaded.container.__data['_archAutoFit'] as { kind: string };
+      expect(fit.kind).toBe('container');
+
+      const received = build('b');
+      received.container.setData(JSON.parse(JSON.stringify(loaded.container.__data)));
+      received.container.resize(loaded.container.__size.width, loaded.container.__size.height);
+      real.refreshCellDecorations(received.container, received.graph);
+
+      expect(received.container.__attrs).toEqual(loaded.container.__attrs);
+      expect(received.container.__size).toEqual(loaded.container.__size);
+      expect((received.container.__data['_archAutoFit'] as { kind: string }).kind).toBe(
+        'container',
+      );
     });
   });
 

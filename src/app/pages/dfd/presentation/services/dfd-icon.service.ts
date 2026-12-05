@@ -185,14 +185,28 @@ export class DfdIconService {
   }
 
   /**
+   * Whether the cell's recorded `_archAutoFit` allows re-running layout here.
+   */
+  // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: check whether a cell's recorded auto-fit permits re-running layout (pure)
+  private hasRecordedAutoFit(cell: LayoutCell): boolean {
+    const fit = cell.getData<{ _archAutoFit?: { kind?: string } }>()?._archAutoFit;
+    if (!fit) return false;
+    if (fit.kind !== 'container') return true;
+    return (cell.getChildren() ?? []).some(c => c.shape !== 'text-box');
+  }
+
+  /**
    * Re-derive a single cell's data-driven decorations (icon, label placement,
    * border, auto-layout attrs, lock badge) after its data changed without a
    * local edit, e.g. a remote collaborator's add or update, so the cell ends in
    * the state a fresh load produces. Removing `_arch` removes the icon.
    *
-   * Auto-layout runs with `position` ordering: it keeps the children where the
-   * sender left them. The cell is not resized when its size already matches
-   * the recorded `_archAutoFit`.
+   * Auto-layout runs only for cells whose data records an `_archAutoFit` (the
+   * sender's fit), and for kind `container` only when the cell has layout
+   * children locally, so a receiver never changes the recorded kind or fits a
+   * cell the sender did not fit. It uses `position` ordering, which keeps the
+   * children where the sender left them, and does not resize a cell whose size
+   * already matches the recorded fit.
    */
   // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: re-derive icon, border, auto-layout, and lock badge decorations on a cell from its data (mutates shared state)
   refreshCellDecorations(cell: LayoutCell, graph: LayoutGraph): void {
@@ -201,7 +215,9 @@ export class DfdIconService {
       this.restoreLabelDefaults(cell);
       this.restoreBorder(cell);
     }
-    this.dfdLayout.applyAutoLayout(cell, graph, 'position');
+    if (this.hasRecordedAutoFit(cell)) {
+      this.dfdLayout.applyAutoLayout(cell, graph, 'position');
+    }
     this.applyLockBadge(cell);
   }
 
