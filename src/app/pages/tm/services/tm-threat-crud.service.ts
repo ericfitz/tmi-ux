@@ -163,30 +163,10 @@ export class TmThreatCrudService {
     return data;
   }
 
-  /** Build update-threat payload from the dialog result, falling back to the existing threat. */
-  // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: build API update payload for a threat, merging dialog result with existing data (pure)
-  buildUpdateThreatData(existing: Threat, result: Partial<Threat>): Partial<ApiThreatInput> {
-    return buildThreatPutBody(existing, result);
-  }
-
   /** Create a threat from a dialog result. */
   // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: store a new threat for a threat model via the API
   createThreat(threatModelId: string, result: Partial<Threat>): Observable<Threat> {
     return this.threatModelService.createThreat(threatModelId, this.buildCreateThreatData(result));
-  }
-
-  /** Update a threat from a dialog result; emits the updated threat. */
-  // SEM@2448d40fcb8d5c2695db6c1bdc7952b40e57b317: update an existing threat from a dialog result via the API
-  updateThreat(
-    threatModelId: string,
-    existing: Threat,
-    result: Partial<Threat>,
-  ): Observable<Threat> {
-    return this.threatModelService.updateThreat(
-      threatModelId,
-      existing.id,
-      this.buildUpdateThreatData(existing, result),
-    );
   }
 
   /** Delete a threat; emits the success boolean. */
