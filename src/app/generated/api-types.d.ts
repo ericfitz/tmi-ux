@@ -37673,7 +37673,7 @@ export interface operations {
       };
       405: components['responses']['MethodNotAllowed'];
       406: components['responses']['NotAcceptable'];
-      /** @description Conflict - the identity is already bound to a TMI account (error_code: identity_already_bound) */
+      /** @description Conflict - the identity is already bound to a TMI account (details.code: identity_already_bound) */
       409: {
         headers: {
           /** @description Maximum number of requests allowed in the current time window */

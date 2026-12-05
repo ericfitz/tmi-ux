@@ -17,7 +17,7 @@ import {
  * Wraps the /me/identities* endpoints. Step-up-protected calls that return
  * 401 + WWW-Authenticate: insufficient_user_authentication are rethrown as
  * StepUpRequiredError so callers can run AuthService.initiateStepUp and retry.
- * All other HTTP errors pass through unchanged (callers branch on error.error).
+ * All other HTTP errors pass through unchanged (callers branch on error.details.code).
  */
 @Injectable({ providedIn: 'root' })
 // SEM@c7fdda9a5579025128240fafba77e4d5cb14fd1c: manage linked identity operations against /me/identities endpoints with step-up error mapping
