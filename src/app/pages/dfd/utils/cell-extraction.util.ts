@@ -14,7 +14,7 @@
 
 import { Graph } from '@antv/x6';
 import { Cell } from '../../../core/types/websocket-message.types';
-import { CANONICAL_EDGE_SHAPE } from './cell-property-filter.util';
+import { CANONICAL_EDGE_SHAPE, isEdgeShape } from './cell-property-filter.util';
 
 /**
  * Extract all cells from an X6 graph with complete attrs.
@@ -65,7 +65,7 @@ function extractNode(cell: any, allCells: any[]): Cell {
       body: { ...(attrs.body || {}) },
       text: { ...(attrs.text || {}) },
     },
-    ports: cleanPortsForSave(cell.getProp('ports')),
+    ports: extractPortsForSave(cell),
     data: convertCellData(cell.getData()),
   };
 
@@ -166,4 +166,36 @@ function cleanPortsForSave(ports: any): any {
       return cleaned;
     }),
   };
+}
+
+/**
+ * Read a node's port configuration in the persisted `{groups, items}` shape.
+ * History snapshots and the REST save both use this so the two never diverge
+ * (X6's `getPorts()` returns a bare items array, which the API rejects).
+ */
+// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: read a node's port configuration in the persisted groups and items shape (pure)
+export function extractPortsForSave(cell: { getProp: (key: string) => unknown }): any {
+  return cleanPortsForSave(cell.getProp('ports'));
+}
+
+/**
+ * Reduce a full-fidelity history snapshot to the attrs the REST save persists
+ * (node: body and text; edge: line) and normalizes data like the REST save. History keeps every selector so undo can
+ * restore icons and badges; the wire format carries only the persisted ones.
+ */
+// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: reduce a history snapshot's attrs to the persisted selectors (pure)
+export function projectCellToSaveShape(cell: Cell): Cell {
+  const withData: Cell = { ...cell, data: convertCellData(cell['data']) };
+  const attrs = withData.attrs;
+  if (!attrs || typeof attrs !== 'object') {
+    return withData;
+  }
+  const keep = isEdgeShape(withData.shape) ? ['line'] : ['body', 'text'];
+  const projected: Record<string, unknown> = {};
+  for (const key of keep) {
+    if (key in attrs) {
+      projected[key] = attrs[key];
+    }
+  }
+  return { ...withData, attrs: projected };
 }

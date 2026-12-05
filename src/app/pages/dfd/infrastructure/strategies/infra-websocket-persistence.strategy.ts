@@ -20,6 +20,7 @@ import {
 import { AppHistoryService } from '../../application/services/app-history.service';
 import { HistoryOperationEvent } from '../../types/history.types';
 import { normalizeCells } from '../../utils/cell-normalization.util';
+import { projectCellToSaveShape } from '../../utils/cell-extraction.util';
 import { sanitizeCellsForApi } from '../../utils/cell-property-filter.util';
 
 @Injectable()
@@ -235,7 +236,10 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
       // Wire-format cells: children converted to parent references and every
       // property limited to the Node/Edge schemas (the server rejects unknown keys).
       const apiCellMap = new Map<string, Cell>();
-      for (const cell of sanitizeCellsForApi(normalizedCells, this.logger)) {
+      for (const cell of sanitizeCellsForApi(
+        normalizedCells.map(projectCellToSaveShape),
+        this.logger,
+      )) {
         apiCellMap.set(cell.id, cell);
       }
 

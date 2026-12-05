@@ -247,7 +247,7 @@ describe('WebSocketPersistenceStrategy', () => {
       expect(operations).toHaveLength(1);
       expect(operations[0].id).toBe('new-1');
       expect(operations[0].operation).toBe('add');
-      expect(operations[0].data).toEqual(newCell);
+      expect(operations[0].data).toEqual({ ...newCell, data: { _metadata: [] } });
     });
 
     it('should broadcast only schema keys in add and update operation cells', async () => {
@@ -284,14 +284,25 @@ describe('WebSocketPersistenceStrategy', () => {
         JSON.stringify(mockCollaborationAdapter.sendDiagramOperation.mock.calls[0][0]),
       );
       const byKey = Object.fromEntries(operations.map(op => [`${op.operation}:${op.id}`, op.data]));
-      expect(byKey['add:p1']).toEqual({ id: 'p1', shape: 'security-boundary', children: ['c1'] });
-      expect(byKey['add:c1']).toEqual({ id: 'c1', shape: 'process', parent: 'p1' });
+      expect(byKey['add:p1']).toEqual({
+        id: 'p1',
+        shape: 'security-boundary',
+        children: ['c1'],
+        data: { _metadata: [] },
+      });
+      expect(byKey['add:c1']).toEqual({
+        id: 'c1',
+        shape: 'process',
+        parent: 'p1',
+        data: { _metadata: [] },
+      });
       expect(byKey['update:e1']).toEqual({
         id: 'e1',
         shape: 'flow',
         source: { cell: 'c1' },
         target: { cell: 'c1' },
         labels: [{ position: 0.5, attrs: { text: { text: 'L' } } }],
+        data: { _metadata: [] },
       });
     });
 
@@ -327,7 +338,7 @@ describe('WebSocketPersistenceStrategy', () => {
       expect(operations).toHaveLength(1);
       expect(operations[0].id).toBe('cell-1');
       expect(operations[0].operation).toBe('update');
-      expect(operations[0].data).toEqual(currentCell);
+      expect(operations[0].data).toEqual({ ...currentCell, data: { _metadata: [] } });
     });
 
     it('should not broadcast when cells are identical', async () => {

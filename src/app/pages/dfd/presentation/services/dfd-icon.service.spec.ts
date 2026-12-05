@@ -31,6 +31,7 @@ interface FakeCellOptions {
 }
 
 interface FakeCell extends LayoutCell {
+  getProp(key: string): unknown;
   __data: Record<string, unknown>;
   __size: { width: number; height: number };
   __pos: { x: number; y: number };
@@ -122,6 +123,9 @@ function fakeCell(overrides: FakeCellOptions = {}): FakeCell {
     getPorts: function () {
       return overrides.ports ?? [];
     },
+    getProp: function (key: string) {
+      return key === 'ports' ? overrides.ports : undefined;
+    },
   };
   return cell;
 }
@@ -168,13 +172,13 @@ describe('DfdIconService', () => {
 
   describe('captureCellStateForHistory', () => {
     it('captures every tracked cell field as a plain JSON snapshot', () => {
-      const cell = partialMock<LayoutCell>({
+      const cell = partialMock<LayoutCell & { getProp(key: string): unknown }>({
         id: 'n1',
         shape: 'process',
         getPosition: () => ({ x: 10, y: 20 }),
         getSize: () => ({ width: 100, height: 60 }),
         getAttrs: () => ({ body: { fill: '#fff' } }),
-        getPorts: () => [{ id: 'p1' }],
+        getProp: () => ({ items: [{ id: 'p1' }] }),
         getData: () => ({ _arch: { name: 'x' } }),
         isVisible: () => true,
         getZIndex: () => 3,
@@ -187,7 +191,7 @@ describe('DfdIconService', () => {
         position: { x: 10, y: 20 },
         size: { width: 100, height: 60 },
         attrs: { body: { fill: '#fff' } },
-        ports: [{ id: 'p1' }],
+        ports: { items: [{ id: 'p1' }] },
         data: { _arch: { name: 'x' } },
         visible: true,
         zIndex: 3,
@@ -197,13 +201,13 @@ describe('DfdIconService', () => {
 
     it('records the parent id when the cell is embedded in a node', () => {
       const parent = partialMock<LayoutCell>({ id: 'container', isNode: () => true });
-      const cell = partialMock<LayoutCell>({
+      const cell = partialMock<LayoutCell & { getProp(key: string): unknown }>({
         id: 'n1',
         shape: 'process',
         getPosition: () => ({ x: 10, y: 20 }),
         getSize: () => ({ width: 100, height: 60 }),
         getAttrs: () => ({ body: { fill: '#fff' } }),
-        getPorts: () => [{ id: 'p1' }],
+        getProp: () => ({ items: [{ id: 'p1' }] }),
         getData: () => ({ _arch: { name: 'x' } }),
         isVisible: () => true,
         getZIndex: () => 3,
@@ -215,13 +219,13 @@ describe('DfdIconService', () => {
 
     it('drops the parent id when the parent is not a node', () => {
       const parent = partialMock<LayoutCell>({ id: 'edge-parent', isNode: () => false });
-      const cell = partialMock<LayoutCell>({
+      const cell = partialMock<LayoutCell & { getProp(key: string): unknown }>({
         id: 'n1',
         shape: 'process',
         getPosition: () => ({ x: 0, y: 0 }),
         getSize: () => ({ width: 1, height: 1 }),
         getAttrs: () => ({}),
-        getPorts: () => [],
+        getProp: () => undefined,
         getData: () => ({}),
         isVisible: () => true,
         getZIndex: () => 0,
