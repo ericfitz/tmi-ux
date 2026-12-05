@@ -14,6 +14,7 @@ import {
   CreateThreatModelFromResponseResult,
   SurveyUIState,
   ResponseStatus,
+  DraftLinks,
 } from '@app/types/survey.types';
 
 /**
@@ -155,11 +156,18 @@ export class SurveyResponseService {
     answers: Record<string, unknown>,
     uiState: SurveyUIState,
     surveyId: string,
+    links: DraftLinks = {},
   ): Observable<SurveyResponse> {
+    // PUT replaces the writable fields: project_id and linked_threat_model_id
+    // are set through PATCH elsewhere, so they must ride along or the next
+    // autosave clears them. authorization is not sent: the server ignores it on
+    // this PUT and the draft editor never changes it.
     const request: UpdateSurveyResponseRequest = {
       answers,
       ui_state: uiState,
       survey_id: surveyId,
+      project_id: links.projectId,
+      linked_threat_model_id: links.linkedThreatModelId,
     };
     return this.apiService
       .put<SurveyResponse>(

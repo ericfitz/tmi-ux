@@ -378,6 +378,43 @@ describe('SurveyResponseService', () => {
       });
     });
 
+    it('should carry project_id and linked_threat_model_id so the PUT does not clear them', () => {
+      mockApiService.put.mockReturnValue(of(mockResponse));
+
+      service
+        .updateDraft('response-123', answers, uiState, 'template-456', {
+          projectId: 'proj-1',
+          linkedThreatModelId: 'tm-9',
+        })
+        .subscribe();
+
+      expect(JSON.parse(JSON.stringify(mockApiService.put.mock.calls[0][1]))).toEqual({
+        answers,
+        ui_state: uiState,
+        survey_id: 'template-456',
+        project_id: 'proj-1',
+        linked_threat_model_id: 'tm-9',
+      });
+    });
+
+    it('should send an explicit null project_id and omit unknown links', () => {
+      mockApiService.put.mockReturnValue(of(mockResponse));
+
+      service
+        .updateDraft('response-123', answers, uiState, 'template-456', {
+          projectId: null,
+          linkedThreatModelId: undefined,
+        })
+        .subscribe();
+
+      expect(JSON.parse(JSON.stringify(mockApiService.put.mock.calls[0][1]))).toEqual({
+        answers,
+        ui_state: uiState,
+        survey_id: 'template-456',
+        project_id: null,
+      });
+    });
+
     it('should handle API errors and log them', () => {
       const error = new Error('Update failed');
       mockApiService.put.mockReturnValue(throwError(() => error));

@@ -95,23 +95,80 @@ describe('TmDocumentCrudService', () => {
   });
 
   describe('updateDocument', () => {
-    it('calls updateDocument with id and built data, emits the updated document', () => {
+    const existing = {
+      id: 'd1',
+      name: 'Old',
+      uri: 'https://old',
+      description: 'old desc',
+      include_in_report: true,
+      timmy_enabled: false,
+      picker_registration: { provider_id: 'google_workspace', file_id: 'f', mime_type: 'm' },
+      metadata: [{ key: 'k', value: 'v' }],
+      created_at: 'c',
+      modified_at: 'm',
+    } as unknown as Document;
+
+    const sentBody = (): unknown =>
+      JSON.parse(JSON.stringify(threatModelService.updateDocument.mock.calls[0][2]));
+
+    it('emits the updated document and targets the existing id', () => {
       let updated: Document | undefined;
       service
-        .updateDocument('tm1', 'd1', {
+        .updateDocument('tm1', existing, { name: 'New', uri: 'U' })
+        .subscribe(d => (updated = d));
+      expect(threatModelService.updateDocument).toHaveBeenCalledWith(
+        'tm1',
+        'd1',
+        expect.any(Object),
+      );
+      expect(updated).toEqual({ id: 'd1', name: 'New' });
+    });
+
+    it('keeps timmy_enabled and picker_registration from the existing document', () => {
+      service
+        .updateDocument('tm1', existing, {
           name: 'New',
           uri: 'U',
           description: 'd',
-          include_in_report: true,
+          include_in_report: false,
         })
-        .subscribe(d => (updated = d));
-      expect(threatModelService.updateDocument).toHaveBeenCalledWith('tm1', 'd1', {
+        .subscribe();
+      expect(sentBody()).toEqual({
         name: 'New',
         uri: 'U',
         description: 'd',
-        include_in_report: true,
+        include_in_report: false,
+        timmy_enabled: false,
+        picker_registration: { provider_id: 'google_workspace', file_id: 'f', mime_type: 'm' },
       });
-      expect(updated).toEqual({ id: 'd1', name: 'New' });
+    });
+
+    it('lets explicit editor values win, including false', () => {
+      service
+        .updateDocument('tm1', existing, {
+          name: 'New',
+          uri: 'U',
+          include_in_report: false,
+          timmy_enabled: true,
+          picker_registration: { provider_id: 'microsoft', file_id: 'nf', mime_type: 'nm' },
+        })
+        .subscribe();
+      expect(sentBody()).toMatchObject({
+        include_in_report: false,
+        timmy_enabled: true,
+        picker_registration: { provider_id: 'microsoft', file_id: 'nf', mime_type: 'nm' },
+      });
+    });
+
+    it('clears the description when the editor empties it, never copying server-managed keys', () => {
+      service
+        .updateDocument('tm1', existing, { name: 'New', uri: 'U', description: '' })
+        .subscribe();
+      const body = sentBody() as Record<string, unknown>;
+      expect(body).not.toHaveProperty('description');
+      for (const key of ['id', 'created_at', 'modified_at', 'metadata', 'access_status']) {
+        expect(body).not.toHaveProperty(key);
+      }
     });
   });
 

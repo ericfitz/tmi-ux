@@ -63,14 +63,29 @@ describe('TmRepositoryCrudService', () => {
   });
 
   describe('createRepository / updateRepository / deleteRepository', () => {
+    const existing = {
+      id: 'r1',
+      name: 'Old',
+      description: 'old',
+      type: 'git',
+      uri: 'https://old',
+      parameters: { refType: 'branch', refValue: 'main' },
+      include_in_report: false,
+      timmy_enabled: false,
+      metadata: [{ key: 'k', value: 'v' }],
+      created_at: 'c',
+      modified_at: 'm',
+    } as unknown as Repository;
+    const sentBody = (): unknown =>
+      JSON.parse(JSON.stringify(threatModelService.updateRepository.mock.calls[0][2]));
     it('createRepository calls createRepository with the built data', () => {
       service.createRepository('tm1', { name: 'N', type: 'git', uri: 'U' } as never).subscribe();
       expect(threatModelService.createRepository).toHaveBeenCalledTimes(1);
     });
-    it('updateRepository calls updateRepository with id and built data', () => {
+    it('updateRepository targets the existing id and emits the updated repository', () => {
       let updated: Repository | undefined;
       service
-        .updateRepository('tm1', 'r1', { name: 'New', type: 'git', uri: 'U' } as never)
+        .updateRepository('tm1', existing, { name: 'New', type: 'git', uri: 'U' })
         .subscribe(r => (updated = r));
       expect(threatModelService.updateRepository).toHaveBeenCalledWith(
         'tm1',
@@ -78,6 +93,47 @@ describe('TmRepositoryCrudService', () => {
         expect.objectContaining({ name: 'New' }),
       );
       expect(updated).toEqual({ id: 'r1', name: 'New' });
+    });
+    it('updateRepository keeps timmy_enabled and include_in_report from the existing repository', () => {
+      service
+        .updateRepository('tm1', existing, {
+          name: 'New',
+          description: '',
+          type: 'git',
+          uri: 'U',
+        })
+        .subscribe();
+      expect(sentBody()).toEqual({
+        name: 'New',
+        type: 'git',
+        uri: 'U',
+        include_in_report: false,
+        timmy_enabled: false,
+      });
+    });
+    it('updateRepository lets explicit editor values win, including false', () => {
+      service
+        .updateRepository(
+          'tm1',
+          { ...existing, timmy_enabled: true, include_in_report: true },
+          {
+            name: 'New',
+            type: 'git',
+            uri: 'U',
+            parameters: { refType: 'tag', refValue: 'v1' },
+            include_in_report: false,
+            timmy_enabled: false,
+          },
+        )
+        .subscribe();
+      expect(sentBody()).toEqual({
+        name: 'New',
+        type: 'git',
+        uri: 'U',
+        parameters: { refType: 'tag', refValue: 'v1' },
+        include_in_report: false,
+        timmy_enabled: false,
+      });
     });
     it('deleteRepository emits the success boolean', () => {
       let ok: boolean | undefined;

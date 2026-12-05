@@ -3,7 +3,7 @@ import { BehaviorSubject, Subject, Observable, Subscription, EMPTY } from 'rxjs'
 import { debounceTime, switchMap, catchError } from 'rxjs/operators';
 import { LoggerService } from '@app/core/services/logger.service';
 import { SurveyResponseService } from './survey-response.service';
-import { SurveyResponse, SurveyUIState } from '@app/types/survey.types';
+import { DraftLinks, SurveyResponse, SurveyUIState } from '@app/types/survey.types';
 
 /**
  * Payload for queued save operations
@@ -29,6 +29,13 @@ export class SurveyDraftService implements OnDestroy {
 
   /** Subject for queuing save operations */
   private saveSubject$ = new Subject<SavePayload>();
+
+  /**
+   * project_id / linked_threat_model_id of the response being edited. The draft
+   * PUT replaces them, so every save carries the current values; they are read
+   * when the save fires, not when it is queued.
+   */
+  private links: DraftLinks = {};
 
   /** Subscription for auto-save */
   private saveSubscription: Subscription | null = null;
@@ -64,6 +71,14 @@ export class SurveyDraftService implements OnDestroy {
   }
 
   /**
+   * Record the response's current project and threat model links so every
+   * draft save carries them. Call after loading and after each PATCH of either.
+   */
+  public setLinks(links: DraftLinks): void {
+    this.links = links;
+  }
+
+  /**
    * Queue a save operation (debounced)
    * Multiple calls within the debounce window will only result in one save
    */
@@ -92,21 +107,23 @@ export class SurveyDraftService implements OnDestroy {
     this.isSavingSubject$.next(true);
     this.saveErrorSubject$.next(null);
 
-    return this.responseService.updateDraft(responseId, answers, uiState, surveyId).pipe(
-      switchMap(response => {
-        this.isSavingSubject$.next(false);
-        this.lastSavedSubject$.next(new Date());
-        this.hasUnsavedChangesSubject$.next(false);
-        this.logger.debug('Draft saved immediately', { responseId });
-        return [response];
-      }),
-      catchError(error => {
-        this.isSavingSubject$.next(false);
-        this.saveErrorSubject$.next('Failed to save draft');
-        this.logger.error('Failed to save draft immediately', error);
-        throw error;
-      }),
-    );
+    return this.responseService
+      .updateDraft(responseId, answers, uiState, surveyId, this.links)
+      .pipe(
+        switchMap(response => {
+          this.isSavingSubject$.next(false);
+          this.lastSavedSubject$.next(new Date());
+          this.hasUnsavedChangesSubject$.next(false);
+          this.logger.debug('Draft saved immediately', { responseId });
+          return [response];
+        }),
+        catchError(error => {
+          this.isSavingSubject$.next(false);
+          this.saveErrorSubject$.next('Failed to save draft');
+          this.logger.error('Failed to save draft immediately', error);
+          throw error;
+        }),
+      );
   }
 
   /**
@@ -114,6 +131,7 @@ export class SurveyDraftService implements OnDestroy {
    */
   // SEM@47259dcc3bd1f66f245714931e1330a50558a80a: reset all save state observables to their initial idle values (mutates shared state)
   public clearState(): void {
+    this.links = {};
     this.isSavingSubject$.next(false);
     this.lastSavedSubject$.next(null);
     this.saveErrorSubject$.next(null);
@@ -159,14 +177,16 @@ export class SurveyDraftService implements OnDestroy {
         switchMap(({ responseId, answers, uiState, surveyId }) => {
           this.isSavingSubject$.next(true);
           this.saveErrorSubject$.next(null);
-          return this.responseService.updateDraft(responseId, answers, uiState, surveyId).pipe(
-            catchError(error => {
-              this.isSavingSubject$.next(false);
-              this.saveErrorSubject$.next('Failed to save draft');
-              this.logger.error('Auto-save failed', error);
-              return EMPTY;
-            }),
-          );
+          return this.responseService
+            .updateDraft(responseId, answers, uiState, surveyId, this.links)
+            .pipe(
+              catchError(error => {
+                this.isSavingSubject$.next(false);
+                this.saveErrorSubject$.next('Failed to save draft');
+                this.logger.error('Auto-save failed', error);
+                return EMPTY;
+              }),
+            );
         }),
       )
       .subscribe({

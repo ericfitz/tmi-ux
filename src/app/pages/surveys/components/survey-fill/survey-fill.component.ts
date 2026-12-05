@@ -122,6 +122,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
       .subscribe({
         next: response => {
           this.response = response;
+          this.syncDraftLinks();
 
           // Only draft and needs_revision statuses are editable
           if (response.status !== 'draft' && response.status !== 'needs_revision') {
@@ -394,6 +395,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
 
     const previousProjectId = this.response.project_id ?? null;
     this.response.project_id = projectId;
+    this.syncDraftLinks();
 
     this.responseService
       .patchProjectId(this.responseId, projectId)
@@ -402,6 +404,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
         next: updated => {
           if (this.response) {
             this.response.project_id = updated.project_id;
+            this.syncDraftLinks();
             this.cdr.markForCheck();
           }
         },
@@ -409,10 +412,20 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
           this.logger.error('Failed to update project', error);
           if (this.response) {
             this.response.project_id = previousProjectId;
+            this.syncDraftLinks();
             this.cdr.markForCheck();
           }
         },
       });
+  }
+
+  /** Give the draft service the links its PUT must carry (see SurveyDraftService.setLinks). */
+  private syncDraftLinks(): void {
+    if (!this.response) return;
+    this.draftService.setLinks({
+      projectId: this.response.project_id,
+      linkedThreatModelId: this.response.linked_threat_model_id,
+    });
   }
 
   /**

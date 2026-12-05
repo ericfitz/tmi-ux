@@ -496,11 +496,20 @@ export interface UpdateSurveyResponseRequest {
   /** Updated UI state for draft restoration */
   ui_state?: SurveyUIState;
   /** Link to existing threat model */
-  linked_threat_model_id?: string;
+  linked_threat_model_id?: string | null;
   /** Access control list */
   authorization?: Authorization[];
   /** Optional reference to the project this survey response belongs to */
   project_id?: string | null;
+}
+
+/**
+ * Links a draft PUT must carry because they are set through PATCH elsewhere.
+ * undefined means unknown (the key is omitted); null clears the link.
+ */
+export interface DraftLinks {
+  projectId?: string | null;
+  linkedThreatModelId?: string | null;
 }
 
 /**

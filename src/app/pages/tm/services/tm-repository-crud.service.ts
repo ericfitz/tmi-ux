@@ -42,6 +42,35 @@ export class TmRepositoryCrudService {
     };
   }
 
+  /**
+   * Build a repository PUT body. The PUT replaces every writable field, so a
+   * field left out is cleared or reset to its schema default. The editor result
+   * is complete for name, description, type, uri and parameters (an emptied
+   * value is omitted, which clears it); include_in_report and timmy_enabled come
+   * from the editor when it carries them (including false) and from the
+   * existing repository otherwise. `metadata` is not part of RepositoryInput:
+   * the server keeps the stored set when a PUT omits it
+   * (repository_store_gorm.go updates it only when non-nil).
+   */
+  // SEM@273bab474c740f41e9d130e66d12ffdd239e9ac9: build a full-replacement repository PUT body from form values and the existing repository (pure)
+  buildRepositoryPutBody(
+    existing: Repository,
+    values: RepositoryFormResult,
+  ): Partial<ApiRepositoryInput> {
+    // Exhaustive: a writable field added to RepositoryInput fails compilation
+    // here until it is handled, so the PUT can never silently clear it.
+    const body = {
+      name: values.name,
+      description: values.description || undefined,
+      type: values.type,
+      uri: values.uri,
+      parameters: values.parameters,
+      include_in_report: values.include_in_report ?? existing.include_in_report,
+      timmy_enabled: values.timmy_enabled ?? existing.timmy_enabled,
+    } satisfies Record<keyof ApiRepositoryInput, unknown>;
+    return body;
+  }
+
   /** Load one page of repositories for a threat model. */
   // SEM@273bab474c740f41e9d130e66d12ffdd239e9ac9: fetch one page of repositories for a threat model (reads DB)
   loadRepositories(
@@ -73,13 +102,13 @@ export class TmRepositoryCrudService {
   // SEM@273bab474c740f41e9d130e66d12ffdd239e9ac9: update an existing repository for a threat model from form values (reads DB)
   updateRepository(
     threatModelId: string,
-    repositoryId: string,
+    existing: Repository,
     values: RepositoryFormResult,
   ): Observable<Repository> {
     return this.threatModelService.updateRepository(
       threatModelId,
-      repositoryId,
-      this.buildRepositoryData(values),
+      existing.id,
+      this.buildRepositoryPutBody(existing, values),
     );
   }
 

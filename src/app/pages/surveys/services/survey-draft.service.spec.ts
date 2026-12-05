@@ -125,6 +125,7 @@ describe('SurveyDraftService', () => {
         testAnswers,
         testUiState,
         'survey-1',
+        {},
       );
     });
 
@@ -138,6 +139,7 @@ describe('SurveyDraftService', () => {
         testAnswers,
         testUiState,
         'template-456',
+        {},
       );
     });
 
@@ -156,6 +158,7 @@ describe('SurveyDraftService', () => {
         { q1: 'abc' },
         testUiState,
         'survey-1',
+        {},
       );
     });
 
@@ -191,6 +194,7 @@ describe('SurveyDraftService', () => {
         testAnswers,
         testUiState,
         'survey-1',
+        {},
       );
     });
 
@@ -202,6 +206,7 @@ describe('SurveyDraftService', () => {
         testAnswers,
         testUiState,
         'template-456',
+        {},
       );
     });
 
@@ -273,6 +278,51 @@ describe('SurveyDraftService', () => {
       expect(mockLoggerService.error).toHaveBeenCalledWith(
         'Failed to save draft immediately',
         error,
+      );
+    });
+  });
+
+  describe('draft links', () => {
+    it('sends the links current at fire time, not at queue time', () => {
+      service.setLinks({ projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
+      service.setLinks({ projectId: 'p2', linkedThreatModelId: 'tm1' });
+
+      vi.advanceTimersByTime(2000);
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        { projectId: 'p2', linkedThreatModelId: 'tm1' },
+      );
+    });
+
+    it('includes the links on an immediate save', () => {
+      service.setLinks({ projectId: null, linkedThreatModelId: 'tm1' });
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        { projectId: null, linkedThreatModelId: 'tm1' },
+      );
+    });
+
+    it('forgets the links on clearState', () => {
+      service.setLinks({ projectId: 'p1', linkedThreatModelId: 'tm1' });
+      service.clearState();
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
+        'response-123',
+        testAnswers,
+        testUiState,
+        'survey-1',
+        {},
       );
     });
   });
