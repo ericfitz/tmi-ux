@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Graph } from '@antv/x6';
-import { extractCellsFromGraph } from './cell-extraction.util';
+import { extractCellsFromGraph, extractPortsForSave } from './cell-extraction.util';
 import { partialMock } from '@testing/partial-mock';
 
 /** Shape of the attrs these tests inspect on extracted cells. */
@@ -247,5 +247,65 @@ describe('extractCellsFromGraph', () => {
 
     // Ports should be included but cleaned of runtime state
     expect(result[0]['ports']).toBeDefined();
+  });
+});
+
+// InfraPortStateService shows and hides ports by writing
+// attrs/circle/style/visibility and attrs/text/style/visibility on each port.
+// That is hover state: it must never reach a saved or broadcast cell.
+describe('extractPortsForSave', () => {
+  const portsCell = (items: unknown[]) => ({
+    getProp: (key: string) =>
+      key === 'ports' ? { groups: { left: { position: 'left' } }, items } : undefined,
+  });
+
+  it('drops the circle and text visibility the port hover writes', () => {
+    const result = extractPortsForSave(
+      portsCell([
+        {
+          id: 'left',
+          group: 'left',
+          attrs: {
+            circle: { style: { visibility: 'visible' } },
+            text: { style: { visibility: 'visible' } },
+          },
+        },
+      ]),
+    );
+
+    expect(result).toEqual({
+      groups: { left: { position: 'left' } },
+      items: [{ id: 'left', group: 'left' }],
+    });
+  });
+
+  it('keeps every other port attr', () => {
+    const result = extractPortsForSave(
+      portsCell([
+        {
+          id: 'left',
+          group: 'left',
+          attrs: {
+            circle: { r: 6, style: { visibility: 'hidden', cursor: 'crosshair' } },
+            text: { text: 'in', style: { visibility: 'hidden' } },
+          },
+        },
+      ]),
+    );
+
+    expect(result.items).toEqual([
+      {
+        id: 'left',
+        group: 'left',
+        attrs: {
+          circle: { r: 6, style: { cursor: 'crosshair' } },
+          text: { text: 'in' },
+        },
+      },
+    ]);
+  });
+
+  it('returns undefined for a cell without port items', () => {
+    expect(extractPortsForSave({ getProp: () => undefined })).toBeUndefined();
   });
 });

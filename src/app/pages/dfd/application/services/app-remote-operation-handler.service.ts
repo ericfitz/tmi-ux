@@ -236,8 +236,8 @@ export class AppRemoteOperationHandler implements OnDestroy {
               // Re-derive icon, auto-layout attrs and lock badge from cell data: the
               // sanitized wire shape carries no icon or lockBadge attrs. Runs
               // synchronously inside executeRemoteOperation, so history and
-              // broadcast stay suppressed. Updates without cell data (pure moves
-              // and resizes) cannot change decorations.
+              // broadcast stay suppressed. Updates without cell data cannot
+              // change decorations.
               if (this._mayChangeDecorations(graphOperation) && result.affectedCellIds) {
                 this._refreshRemoteNodeDecorations(graph, result.affectedCellIds);
               }

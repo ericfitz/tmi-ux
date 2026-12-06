@@ -369,10 +369,12 @@ export class AppOperationStateManager {
    */
   // SEM@105f247a2ed33bcaaf1812a1fda2e3b366669528: validate whether a property path targets port visibility (pure)
   private _isPortVisibilityPath(propertyPath: string): boolean {
-    // Port visibility paths look like: "ports/items/0/attrs/circle/style/visibility"
+    // Port visibility paths look like "ports/items/0/attrs/circle/style/visibility";
+    // InfraPortStateService toggles the port's text the same way.
     return (
       propertyPath.includes('ports/items/') &&
-      propertyPath.includes('/attrs/circle/style/visibility')
+      (propertyPath.includes('/attrs/circle/style/visibility') ||
+        propertyPath.includes('/attrs/text/style/visibility'))
     );
   }
 
