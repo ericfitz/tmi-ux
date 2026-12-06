@@ -18,6 +18,7 @@ import type { AppStateService } from './app-state.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
+import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { partialMock } from '@testing/partial-mock';
 
 describe('AppHistoryService', () => {
@@ -35,6 +36,7 @@ describe('AppHistoryService', () => {
     getCurrentState: ReturnType<typeof vi.fn>;
     setApplyingUndoRedo: ReturnType<typeof vi.fn>;
   };
+  let mockOperationStateManager: { cancelDragTracking: ReturnType<typeof vi.fn> };
   let mockCellOperationConverter: {
     convertCellsToOperations: ReturnType<typeof vi.fn>;
     convertCellToOperation: ReturnType<typeof vi.fn>;
@@ -122,6 +124,8 @@ describe('AppHistoryService', () => {
       setApplyingUndoRedo: vi.fn(),
     });
 
+    mockOperationStateManager = { cancelDragTracking: vi.fn() };
+
     mockCellOperationConverter = {
       convertCellsToOperations: vi.fn(() => [
         {
@@ -145,6 +149,7 @@ describe('AppHistoryService', () => {
       partialMock<AppGraphOperationManager>(mockGraphOperationManager),
       mockAppStateService,
       partialMock<AppCellOperationConverterService>(mockCellOperationConverter),
+      partialMock<AppOperationStateManager>(mockOperationStateManager),
     );
   });
 
@@ -355,6 +360,7 @@ describe('AppHistoryService', () => {
         partialMock<AppGraphOperationManager>(mockGraphOperationManager),
         mockAppStateService,
         partialMock<AppCellOperationConverterService>(mockCellOperationConverter),
+        partialMock<AppOperationStateManager>(mockOperationStateManager),
       );
 
       const entry = createMockHistoryEntry('1', [createMockCell('cell-1')]);
@@ -557,6 +563,40 @@ describe('AppHistoryService', () => {
           });
         });
       }).rejects.toThrow('Failed to generate undo operations');
+    });
+  });
+
+  // Applying undo/redo geometry fires X6 change events that start drag
+  // tracking; a top/left resize fires two, which would arm the drag-completion
+  // timer and record a spurious drag entry that clears redo (#1091).
+  describe('drag tracking after undo/redo', () => {
+    beforeEach(() => {
+      service.initialize(mockOperationContext, 'diagram-1', 'tm-1');
+    });
+
+    it('cancels drag tracking for every cell an undo touched', async () => {
+      const entry = createMockHistoryEntry(
+        '1',
+        [createMockCell('cell-1'), createMockCell('cell-2')],
+        [createMockCell('cell-1')],
+      );
+      service.addHistoryEntry(entry);
+
+      await new Promise<void>(resolve => service.undo().subscribe(() => resolve()));
+
+      expect(mockOperationStateManager.cancelDragTracking).toHaveBeenCalledWith('cell-1');
+      expect(mockOperationStateManager.cancelDragTracking).toHaveBeenCalledWith('cell-2');
+    });
+
+    it('cancels drag tracking for every cell a redo touched', async () => {
+      const entry = createMockHistoryEntry('1', [createMockCell('cell-1')], []);
+      service.addHistoryEntry(entry);
+      await new Promise<void>(resolve => service.undo().subscribe(() => resolve()));
+      mockOperationStateManager.cancelDragTracking.mockClear();
+
+      await new Promise<void>(resolve => service.redo().subscribe(() => resolve()));
+
+      expect(mockOperationStateManager.cancelDragTracking).toHaveBeenCalledWith('cell-1');
     });
   });
 

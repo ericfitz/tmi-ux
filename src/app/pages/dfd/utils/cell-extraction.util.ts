@@ -46,6 +46,44 @@ export function extractCellsFromGraph(graph: Graph): Cell[] {
 }
 
 /**
+ * Capture one cell for a history entry, with every attrs selector (so undo can
+ * restore icons and badges) and the same fields the operation executors
+ * snapshot. Like the REST extraction it reads the cell store directly: X6's
+ * toJSON() drops attrs that equal the shape defaults.
+ *
+ * @param cell An X6 node or edge
+ * @returns The cell in X6 v2 nested format, not yet normalized
+ */
+export function captureCellForHistory(cell: any): Cell {
+  if (cell.isEdge?.()) {
+    return {
+      id: cell.id,
+      shape: cell.shape,
+      source: cell.getSource(),
+      target: cell.getTarget(),
+      vertices: cell.getVertices?.() || [],
+      attrs: cell.getAttrs(),
+      labels: cell.getLabels?.() || [],
+      data: cell.getData(),
+      zIndex: cell.getZIndex(),
+    };
+  }
+  const parent = cell.getParent?.();
+  return {
+    id: cell.id,
+    shape: cell.shape,
+    position: cell.getPosition(),
+    size: cell.getSize(),
+    attrs: cell.getAttrs(),
+    ports: extractPortsForSave(cell),
+    data: cell.getData(),
+    visible: cell.isVisible?.(),
+    zIndex: cell.getZIndex(),
+    parent: parent?.isNode?.() ? parent.id : undefined,
+  };
+}
+
+/**
  * Extract a node cell with complete attrs and nested position/size format.
  */
 // SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: extract a node cell with full attrs, position, size, and parent reference (pure)
@@ -142,11 +180,14 @@ function convertCellData(cellData: any): any {
   return { ...rest, _metadata: meta ?? [] };
 }
 
+/** The port selectors whose style.visibility InfraPortStateService toggles on hover. */
+const PORT_VISIBILITY_SELECTORS = ['circle', 'text'];
+
 /**
- * Strip runtime-only port state before saving.
- * Removes visibility toggles that are runtime-only state.
+ * Strip runtime-only port state before saving: the hover visibility on each
+ * port's circle and text, and any style, selector or attrs object that leaves
+ * empty. Every other port attr is kept.
  */
-// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: strip runtime-only port visibility state before persistence (pure)
 function cleanPortsForSave(ports: any): any {
   if (!ports || !ports.items) {
     return undefined;
@@ -155,15 +196,31 @@ function cleanPortsForSave(ports: any): any {
   return {
     ...ports,
     items: ports.items.map((port: any) => {
-      const cleaned = { ...port };
-      // Remove runtime visibility state
-      if (cleaned.attrs?.circle) {
-        const { style, ...rest } = cleaned.attrs.circle;
-        if (Object.keys(rest).length > 0) {
-          cleaned.attrs = { ...cleaned.attrs, circle: rest };
+      if (!port?.attrs || typeof port.attrs !== 'object') {
+        return port;
+      }
+      const attrs: Record<string, unknown> = { ...port.attrs };
+      for (const selector of PORT_VISIBILITY_SELECTORS) {
+        const selectorAttrs = attrs[selector] as Record<string, any> | undefined;
+        if (!selectorAttrs || typeof selectorAttrs !== 'object') {
+          continue;
+        }
+        const { style, ...rest } = selectorAttrs;
+        const keptStyle: Record<string, unknown> =
+          style && typeof style === 'object' ? { ...style } : {};
+        delete keptStyle['visibility'];
+        const cleaned = Object.keys(keptStyle).length > 0 ? { ...rest, style: keptStyle } : rest;
+        if (Object.keys(cleaned).length > 0) {
+          attrs[selector] = cleaned;
+        } else {
+          delete attrs[selector];
         }
       }
-      return cleaned;
+      const cleanedPort = { ...port, attrs };
+      if (Object.keys(attrs).length === 0) {
+        delete cleanedPort.attrs;
+      }
+      return cleanedPort;
     }),
   };
 }
@@ -183,9 +240,9 @@ export function extractPortsForSave(cell: { getProp: (key: string) => unknown })
  * attrs limited to body/text (node) or line (edge), each present as the REST
  * extraction does, data normalized with `_metadata`, and empty labels omitted. History keeps every
  * selector so undo can restore icons and badges; the wire format carries only
- * the persisted ones. A partial cell (none of attrs, data or ports, such as a
- * drag entry carrying only geometry) is returned unchanged: adding keys to it
- * would make receivers overwrite state the sender never described.
+ * the persisted ones. A partial cell (none of attrs, data or ports) is returned
+ * unchanged: adding keys to it would make receivers overwrite state the sender
+ * never described.
  */
 // SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: reduce a full history snapshot to the REST-persisted shape, leaving partial cells untouched (pure)
 export function projectCellToSaveShape(cell: Cell): Cell {

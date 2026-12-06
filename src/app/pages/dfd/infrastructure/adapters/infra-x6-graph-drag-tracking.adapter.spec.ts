@@ -1,0 +1,214 @@
+// This project uses vitest for all unit tests, with native vitest syntax
+// This project uses playwright for all integration tests
+// Do not use Jasmine or Jest, or Jasmine or Jest syntax anywhere in the project
+// Execute all tests using: "pnpm run test"
+// Execute this test only using:  "pnpm run test" followed by the relative path to this test file from the project root.
+// Do not disable or skip failing tests, ask the user what to do
+
+import '@angular/compiler';
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { Subject } from 'rxjs';
+import { Graph } from '@antv/x6';
+import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
+import { registerCustomShapes } from './infra-x6-shape-definitions';
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
+
+import { createTypedMockLoggerService } from '../../../../../testing/mocks';
+import { partialMock } from '@testing/partial-mock';
+
+// Mock SVG methods that X6 expects
+const mockSVGElement = {
+  getCTM: vi.fn(() => ({
+    a: 1,
+    b: 0,
+    c: 0,
+    d: 1,
+    e: 0,
+    f: 0,
+  })),
+  getScreenCTM: vi.fn(() => ({
+    a: 1,
+    b: 0,
+    c: 0,
+    d: 1,
+    e: 0,
+    f: 0,
+  })),
+  createSVGMatrix: vi.fn(() => ({
+    a: 1,
+    b: 0,
+    c: 0,
+    d: 1,
+    e: 0,
+    f: 0,
+    rotate: function (_angle: number) {
+      return this;
+    },
+    translate: function (_x: number, _y: number) {
+      return this;
+    },
+    scale: function (_factor: number) {
+      return this;
+    },
+    inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+  })),
+};
+
+// Mock SVG geometry methods that jsdom does not implement (X6 needs them)
+Object.defineProperty(SVGElement.prototype, 'getCTM', {
+  value: mockSVGElement.getCTM,
+  configurable: true,
+});
+Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
+  value: mockSVGElement.getScreenCTM,
+  configurable: true,
+});
+Object.defineProperty(SVGSVGElement.prototype, 'createSVGMatrix', {
+  value: mockSVGElement.createSVGMatrix,
+  configurable: true,
+});
+
+// #1091: drag tracking must record the geometry a drag started from, so the
+// drag history entry can rebuild the whole previous cell.
+describe('InfraX6GraphAdapter - drag start tracking', () => {
+  let adapter: InfraX6GraphAdapter;
+  let graph: Graph;
+  let container: HTMLElement;
+  let historyCoordinator: {
+    dragCompletions$: Subject<unknown>;
+    isDragInProgress: ReturnType<typeof vi.fn>;
+    startDragTracking: ReturnType<typeof vi.fn>;
+    updateDragTracking: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    registerCustomShapes();
+    graph = new Graph({ container, width: 800, height: 600 });
+
+    const active = new Set<string>();
+    historyCoordinator = {
+      dragCompletions$: new Subject(),
+      isDragInProgress: vi.fn((id: string) => active.has(id)),
+      startDragTracking: vi.fn((id: string) => active.add(id)),
+      updateDragTracking: vi.fn(),
+    };
+
+    adapter = new InfraX6GraphAdapter(
+      createTypedMockLoggerService(),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock<AppOperationStateManager>(historyCoordinator),
+      partialMock({}),
+      partialMock({}),
+    );
+    adapter['_graph'] = graph;
+  });
+
+  afterEach(() => {
+    container.remove();
+    graph.dispose();
+  });
+
+  it('records the starting size along with the position when a move starts', () => {
+    adapter['_setupEventListeners']();
+    const node = graph.addNode({ shape: 'rect', x: 10, y: 20, width: 140, height: 60 });
+
+    node.setPosition(50, 60);
+
+    expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(node.id, 'move', {
+      position: { x: 10, y: 20 },
+      size: { width: 140, height: 60 },
+    });
+  });
+
+  it('records the starting position along with the size when a top-left resize starts', () => {
+    adapter['_setupEventListeners']();
+    const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 140, height: 60 });
+
+    node.resize(180, 90, { direction: 'top-left' });
+
+    expect(historyCoordinator.startDragTracking).toHaveBeenCalledTimes(1);
+    expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(node.id, 'resize', {
+      size: { width: 140, height: 60 },
+      position: { x: 100, y: 100 },
+    });
+  });
+
+  it('records the vertices from before the change when a vertex drag starts', () => {
+    const edge = graph.addEdge({
+      source: { x: 0, y: 0 },
+      target: { x: 300, y: 0 },
+      vertices: [{ x: 100, y: 50 }],
+    });
+    adapter['_setupVertexChangeTracking'](edge);
+
+    edge.setVertices([{ x: 120, y: 80 }]);
+
+    expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(edge.id, 'vertex', {
+      vertices: [{ x: 100, y: 50 }],
+    });
+  });
+
+  it('records no vertices when the first bend is added to a straight edge', () => {
+    const edge = graph.addEdge({ source: { x: 0, y: 0 }, target: { x: 300, y: 0 } });
+    adapter['_setupVertexChangeTracking'](edge);
+
+    edge.setVertices([{ x: 120, y: 80 }]);
+
+    expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(edge.id, 'vertex', {
+      vertices: [],
+    });
+  });
+});
+
+// #1091: the drag history entry is sent as WebSocket `update` data, which the
+// server stores as the whole cell. X6's toJSON() drops attrs equal to the
+// shape defaults, so the capture must read the cell store instead.
+describe('captureCellForHistory with a real X6 graph', () => {
+  let graph: Graph;
+  let container: HTMLElement;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    registerCustomShapes();
+    graph = new Graph({ container, width: 800, height: 600 });
+  });
+
+  afterEach(() => {
+    container.remove();
+    graph.dispose();
+  });
+
+  it('keeps attrs that equal the shape defaults', () => {
+    const node = graph.addNode({ shape: 'process', x: 10, y: 20, width: 140, height: 60 });
+    const defaultBody = node.getAttrs()['body'];
+    expect(defaultBody).toBeTruthy();
+    // Premise: toJSON() omits the default body attrs.
+    expect((node.toJSON().attrs as Record<string, unknown> | undefined)?.['body']).toBeUndefined();
+
+    const captured = captureCellForHistory(node);
+
+    expect((captured['attrs'] as Record<string, unknown>)['body']).toEqual(defaultBody);
+    expect(captured).toMatchObject({
+      id: node.id,
+      shape: 'process',
+      position: { x: 10, y: 20 },
+      size: { width: 140, height: 60 },
+    });
+  });
+});

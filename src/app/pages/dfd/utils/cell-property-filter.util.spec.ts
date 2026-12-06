@@ -63,7 +63,13 @@ interface AttrsGroup {
 interface TestCell extends Cell {
   attrs?: Record<string, AttrsGroup>;
   ports?: {
-    items?: Array<{ attrs?: { circle?: { r?: number; style?: { visibility?: string } } } }>;
+    groups?: Record<string, { attrs?: { text?: { style?: { visibility?: string } } } }>;
+    items?: Array<{
+      attrs?: {
+        circle?: { r?: number; style?: { visibility?: string } };
+        text?: { text?: string; style?: { visibility?: string } };
+      };
+    }>;
   };
   data?: { customProp?: unknown };
 }
@@ -445,6 +451,29 @@ describe('Cell Property Filter Utility', () => {
       expect(sanitized['ports']?.items?.[0]?.attrs?.circle?.style?.visibility).toBeUndefined();
     });
 
+    it('should remove port label visibility, which the port hover toggles with the circle', () => {
+      const cell: Cell = {
+        id: 'node1',
+        shape: 'rect',
+        ports: {
+          groups: { top: { attrs: { text: { style: { visibility: 'hidden' } } } } },
+          items: [
+            {
+              id: 'port1',
+              group: 'top',
+              attrs: { text: { text: 'in', style: { visibility: 'visible' } } },
+            },
+          ],
+        },
+      };
+
+      const sanitized = sanitizeCell(cell) as TestCell;
+
+      expect(sanitized['ports']?.items?.[0]?.attrs?.text?.text).toBe('in');
+      expect(sanitized['ports']?.items?.[0]?.attrs?.text?.style?.visibility).toBeUndefined();
+      expect(sanitized['ports']?.groups?.['top']?.attrs?.text?.style?.visibility).toBeUndefined();
+    });
+
     it('should preserve all non-excluded properties', () => {
       const cell: Cell = {
         id: 'node1',
@@ -541,6 +570,12 @@ describe('Cell Property Filter Utility', () => {
       expect(isPropertyExcludedFromTriggers('attrs.line.filter')).toBe(true);
       expect(isPropertyExcludedFromTriggers('zIndex')).toBe(true);
       expect(isPropertyExcludedFromTriggers('tools')).toBe(true);
+      expect(isPropertyExcludedFromTriggers('ports.items[0].attrs.text.style.visibility')).toBe(
+        true,
+      );
+      expect(isPropertyExcludedFromTriggers('ports.groups.top.attrs.text.style.visibility')).toBe(
+        true,
+      );
     });
 
     it('should return false for non-excluded property paths', () => {
@@ -556,6 +591,8 @@ describe('Cell Property Filter Utility', () => {
       expect(isPropertySanitized('attrs.text.filter')).toBe(true);
       expect(isPropertySanitized('zIndex')).toBe(true);
       expect(isPropertySanitized('tools')).toBe(true);
+      expect(isPropertySanitized('ports.items[0].attrs.text.style.visibility')).toBe(true);
+      expect(isPropertySanitized('ports.groups.top.attrs.text.style.visibility')).toBe(true);
     });
 
     it('should return false for non-sanitized property paths', () => {

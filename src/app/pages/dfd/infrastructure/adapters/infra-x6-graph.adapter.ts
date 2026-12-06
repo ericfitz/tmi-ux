@@ -1318,8 +1318,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           } else {
             // This might be the start of a drag or a programmatic move
             // Start tracking in case this becomes a drag operation
+            // Record the size too: a resize from the top or left handle can
+            // start as a move, and undo must restore both.
             this._historyCoordinator.startDragTracking(node.id, 'move', {
               position: previous,
+              size: node.getSize(),
             });
           }
 
@@ -1357,8 +1360,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           } else {
             // This might be the start of a resize or a programmatic size change
             // Start tracking in case this becomes a resize operation
+            // Record the position too: a resize from the top or left handle
+            // also moves the node, and undo must restore both.
             this._historyCoordinator.startDragTracking(node.id, 'resize', {
               size: previous,
+              position: node.getPosition(),
             });
           }
 
@@ -1874,7 +1880,13 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Listen for vertex changes on this specific edge
     // SEM@e20ef0678046778c0115f405eebd065716672b88: handle edge vertex changes by updating drag tracking and emitting the vertices-changed event (mutates shared state)
-    const vertexChangeHandler = ({ edge: changedEdge }: { edge: Edge }): void => {
+    const vertexChangeHandler = ({
+      edge: changedEdge,
+      previous,
+    }: {
+      edge: Edge;
+      previous?: Array<{ x: number; y: number }>;
+    }): void => {
       if (changedEdge.id === edge.id) {
         const vertices = changedEdge.getVertices();
         this.logger.info('[DFD] Edge vertices changed', {
@@ -1894,8 +1906,10 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         } else {
           // This might be the start of a vertex drag or a programmatic change
           // Start tracking in case this becomes a drag operation
+          // The event's previous vertices are the state before this drag; an
+          // edge drawn without bends has no vertices prop, so none is [].
           this._historyCoordinator.startDragTracking(edge.id, 'vertex', {
-            vertices: vertices.slice(), // Copy of current vertices as initial state
+            vertices: (previous ?? []).map(v => ({ x: v.x, y: v.y })),
           });
         }
 

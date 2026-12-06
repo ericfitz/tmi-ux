@@ -1322,4 +1322,180 @@ describe('AppDfdOrchestrator', () => {
       expect(stats.autoSaves).toBe(0);
     });
   });
+
+  // #1091: a drag history entry carries whole cells. The WebSocket strategy sends
+  // entry.cells as `update` data and the server stores that data as the whole
+  // cell, so a partial cell erased the node's label, attrs and data.
+  describe('Drag completion history', () => {
+    const nodeAttrs = { body: { fill: '#FFFFFF' }, text: { text: 'Process' } };
+    const nodeData = { _metadata: [{ key: 'k', value: 'v' }] };
+
+    const fakeNode = (
+      position: { x: number; y: number },
+      size: { width: number; height: number },
+    ) => ({
+      id: 'n1',
+      shape: 'process',
+      isNode: () => true,
+      isEdge: () => false,
+      getPosition: () => position,
+      getSize: () => size,
+      getAttrs: () => nodeAttrs,
+      getData: () => nodeData,
+      getProp: () => undefined,
+      getZIndex: () => 1,
+      isVisible: () => true,
+      getParent: () => null,
+      // X6's toJSON() drops attrs that equal the shape defaults, so the
+      // history capture must not use it.
+      toJSON: () => {
+        throw new Error('toJSON must not be used for history capture');
+      },
+    });
+
+    const initializeWithCell = async (cell: unknown): Promise<void> => {
+      mockPersistenceCoordinator.load.mockReturnValue(
+        of({
+          success: true,
+          operationId: 'load-123',
+          diagramId: 'test-diagram',
+          data: { cells: [] },
+          timestamp: Date.now(),
+          metadata: {},
+        }),
+      );
+      await service
+        .initialize({
+          diagramId: 'test-diagram',
+          threatModelId: 'test-tm',
+          containerElement: mockContainerElement,
+          readOnly: false,
+          autoSaveMode: 'auto',
+        })
+        .toPromise();
+      mockDfdFacade.getGraph.mockReturnValue({ getCellById: vi.fn(() => cell) });
+    };
+
+    const recordedEntry = (): any => mockAppHistoryService.addHistoryEntry.mock.calls.at(-1)?.[0];
+
+    it('records the whole node, not just its geometry, for a move', async () => {
+      await initializeWithCell(fakeNode({ x: 200, y: 100 }, { width: 140, height: 60 }));
+
+      mockAppOperationStateManager.dragCompletions$.next({
+        cellId: 'n1',
+        dragType: 'move',
+        initialState: { position: { x: 50, y: 40 }, size: { width: 140, height: 60 } },
+      });
+
+      const entry = recordedEntry();
+      expect(entry.cells).toHaveLength(1);
+      expect(entry.cells[0]).toMatchObject({
+        id: 'n1',
+        shape: 'process',
+        position: { x: 200, y: 100 },
+        size: { width: 140, height: 60 },
+        attrs: nodeAttrs,
+        data: nodeData,
+      });
+      expect(entry.previousCells[0]).toMatchObject({
+        id: 'n1',
+        position: { x: 50, y: 40 },
+        size: { width: 140, height: 60 },
+        attrs: nodeAttrs,
+        data: nodeData,
+      });
+    });
+
+    it('restores both the starting size and position for a resize from the top-left handle', async () => {
+      await initializeWithCell(fakeNode({ x: 200, y: 100 }, { width: 180, height: 90 }));
+
+      mockAppOperationStateManager.dragCompletions$.next({
+        cellId: 'n1',
+        dragType: 'resize',
+        initialState: { position: { x: 240, y: 130 }, size: { width: 140, height: 60 } },
+      });
+
+      const entry = recordedEntry();
+      expect(entry.cells[0]).toMatchObject({
+        position: { x: 200, y: 100 },
+        size: { width: 180, height: 90 },
+        attrs: nodeAttrs,
+      });
+      expect(entry.previousCells[0]).toMatchObject({
+        position: { x: 240, y: 130 },
+        size: { width: 140, height: 60 },
+        attrs: nodeAttrs,
+      });
+    });
+
+    it('records the whole edge for a vertex drag', async () => {
+      const edgeJson = {
+        id: 'e1',
+        shape: 'flow',
+        source: { cell: 'n1', port: 'right' },
+        target: { cell: 'n2', port: 'left' },
+        vertices: [{ x: 5, y: 5 }],
+        attrs: { line: { stroke: '#000000' } },
+        labels: [{ attrs: { text: { text: 'HTTPS' } } }],
+        data: nodeData,
+      };
+      await initializeWithCell({
+        id: 'e1',
+        shape: 'flow',
+        isNode: () => false,
+        isEdge: () => true,
+        getSource: () => edgeJson.source,
+        getTarget: () => edgeJson.target,
+        getVertices: () => edgeJson.vertices,
+        getAttrs: () => edgeJson.attrs,
+        getLabels: () => edgeJson.labels,
+        getData: () => edgeJson.data,
+        getZIndex: () => 1,
+      });
+
+      mockAppOperationStateManager.dragCompletions$.next({
+        cellId: 'e1',
+        dragType: 'vertex',
+        initialState: { vertices: [{ x: 1, y: 1 }] },
+      });
+
+      const entry = recordedEntry();
+      expect(entry.cells[0]).toMatchObject({
+        source: edgeJson.source,
+        target: edgeJson.target,
+        vertices: [{ x: 5, y: 5 }],
+        labels: edgeJson.labels,
+        data: nodeData,
+      });
+      expect(entry.previousCells[0]).toMatchObject({
+        source: edgeJson.source,
+        vertices: [{ x: 1, y: 1 }],
+        labels: edgeJson.labels,
+      });
+    });
+
+    it('records nothing when the drag left the geometry unchanged', async () => {
+      await initializeWithCell(fakeNode({ x: 50, y: 40 }, { width: 140, height: 60 }));
+
+      mockAppOperationStateManager.dragCompletions$.next({
+        cellId: 'n1',
+        dragType: 'move',
+        initialState: { position: { x: 50, y: 40 }, size: { width: 140, height: 60 } },
+      });
+
+      expect(mockAppHistoryService.addHistoryEntry).not.toHaveBeenCalled();
+    });
+
+    it('records nothing for an unknown drag type', async () => {
+      await initializeWithCell(fakeNode({ x: 200, y: 100 }, { width: 140, height: 60 }));
+
+      mockAppOperationStateManager.dragCompletions$.next({
+        cellId: 'n1',
+        dragType: 'rotate',
+        initialState: { position: { x: 50, y: 40 }, size: { width: 140, height: 60 } },
+      });
+
+      expect(mockAppHistoryService.addHistoryEntry).not.toHaveBeenCalled();
+    });
+  });
 });

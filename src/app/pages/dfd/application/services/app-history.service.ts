@@ -18,6 +18,7 @@ import { DfdCollaborationService } from '../../../../core/services/dfd-collabora
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppStateService } from './app-state.service';
 import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
+import { AppOperationStateManager } from './app-operation-state-manager.service';
 import {
   HistoryEntry,
   HistoryState,
@@ -67,6 +68,7 @@ export class AppHistoryService implements OnDestroy {
     private readonly graphOperationManager: AppGraphOperationManager,
     private readonly appStateService: AppStateService,
     private readonly cellOperationConverter: AppCellOperationConverterService,
+    private readonly operationStateManager: AppOperationStateManager,
   ) {
     this._config = { ...DEFAULT_HISTORY_CONFIG };
     this._historyState = createEmptyHistoryState(this._config.maxHistorySize);
@@ -301,6 +303,7 @@ export class AppHistoryService implements OnDestroy {
       finalize(() => {
         // Clear the flag whether success or failure
         this.appStateService.setApplyingUndoRedo(false);
+        this._cancelDragTracking(entry);
       }),
       map(() => ({
         success: true,
@@ -393,6 +396,7 @@ export class AppHistoryService implements OnDestroy {
       finalize(() => {
         // Clear the flag whether success or failure
         this.appStateService.setApplyingUndoRedo(false);
+        this._cancelDragTracking(entry);
       }),
       map(() => ({
         success: true,
@@ -557,6 +561,16 @@ export class AppHistoryService implements OnDestroy {
       timestamp: Date.now(),
       changeType,
     });
+  }
+
+  /**
+   * Applying undo/redo geometry fires X6 change events that start drag
+   * tracking. Cancel it for the entry's cells, or a change with two geometry
+   * events (a top/left resize) would be recorded as a new drag.
+   */
+  private _cancelDragTracking(entry: HistoryEntry): void {
+    const cellIds = new Set([...entry.cells, ...entry.previousCells].map(cell => cell.id));
+    cellIds.forEach(cellId => this.operationStateManager.cancelDragTracking(cellId));
   }
 
   /**

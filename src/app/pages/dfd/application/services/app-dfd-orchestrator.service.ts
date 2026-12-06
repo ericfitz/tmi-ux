@@ -51,7 +51,7 @@ import {
   sanitizeCellForApi,
   CANONICAL_EDGE_SHAPE,
 } from '../../utils/cell-property-filter.util';
-import { extractCellsFromGraph } from '../../utils/cell-extraction.util';
+import { captureCellForHistory, extractCellsFromGraph } from '../../utils/cell-extraction.util';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
 
@@ -1465,26 +1465,6 @@ export class AppDfdOrchestrator {
   }
 
   /**
-   * Get cells by their IDs from the graph
-   */
-  // SEM@81aa9c6235bc668ec41b8e26b5c7323c6c3df354: fetch and normalize graph cells by their IDs from the graph (reads DB)
-  private _getCellsById(cellIds: string[]): any[] {
-    const graph = this.dfdInfrastructure.getGraph();
-    if (!graph) {
-      return [];
-    }
-
-    const cells = cellIds
-      .map(id => {
-        const cell = graph.getCellById(id);
-        return cell ? cell.toJSON() : null;
-      })
-      .filter(cell => cell !== null);
-
-    return normalizeCells(cells);
-  }
-
-  /**
    * Create a history entry from an operation
    */
   // SEM@629da63a9c7d9e6f04041836bc89aae48d2cde81: build a history entry from a graph operation and its result (pure)
@@ -1557,27 +1537,16 @@ export class AppDfdOrchestrator {
       return;
     }
 
-    const previousCells = [
-      {
-        id: cellId,
-        shape: cell.shape,
-        ...this._buildDragPreviousState(dragType, initialState),
-      },
-    ];
-
-    const currentCells = [
-      {
-        id: cellId,
-        shape: cell.shape,
-        ...this._buildDragCurrentState(
-          dragType,
-          cell,
-          currentPosition,
-          currentSize,
-          currentVertices,
-        ),
-      },
-    ];
+    // Whole cells, as every other history entry carries: the WebSocket strategy
+    // sends entry.cells as `update` data, and the server stores that data as the
+    // whole cell (#1091). The previous cell is the same cell with its starting
+    // geometry put back; the only other change a drag makes is the vertex copy
+    // in data._metadata, which the vertex change handler rewrites on undo.
+    const currentCells = normalizeCells([captureCellForHistory(cell)]);
+    const [currentCell] = currentCells;
+    const previousCells = normalizeCells([
+      { ...currentCell, ...this._dragStartGeometry(dragType, initialState) },
+    ]);
 
     const timestamp = Date.now();
     const historyEntry = {
@@ -1609,18 +1578,18 @@ export class AppDfdOrchestrator {
   ): boolean {
     switch (dragType) {
       case 'move':
-        return (
-          !!initialState.position &&
-          !!currentPosition &&
-          (Math.abs(initialState.position.x - currentPosition.x) > 0.01 ||
-            Math.abs(initialState.position.y - currentPosition.y) > 0.01)
-        );
       case 'resize':
+        // A resize from the top or left handle also moves the node, and a move
+        // records the size it started with, so either type compares both.
         return (
-          !!initialState.size &&
-          !!currentSize &&
-          (Math.abs(initialState.size.width - currentSize.width) > 0.01 ||
-            Math.abs(initialState.size.height - currentSize.height) > 0.01)
+          (!!initialState.position &&
+            !!currentPosition &&
+            (Math.abs(initialState.position.x - currentPosition.x) > 0.01 ||
+              Math.abs(initialState.position.y - currentPosition.y) > 0.01)) ||
+          (!!initialState.size &&
+            !!currentSize &&
+            (Math.abs(initialState.size.width - currentSize.width) > 0.01 ||
+              Math.abs(initialState.size.height - currentSize.height) > 0.01))
         );
       case 'vertex':
         return (
@@ -1633,40 +1602,17 @@ export class AppDfdOrchestrator {
     }
   }
 
-  /** Build the previous-state payload for a drag history entry. */
-  // SEM@ae48a36a6dc6b6223757be6fcf33bc9ab342c036: build the pre-drag cell state snapshot for a history entry (pure)
-  private _buildDragPreviousState(dragType: string, initialState: any): Record<string, unknown> {
+  /** The geometry a drag started from, to lay over the cell's current state. */
+  private _dragStartGeometry(dragType: string, initialState: any): Record<string, unknown> {
     switch (dragType) {
       case 'move':
-        return initialState.position ? { position: initialState.position } : {};
       case 'resize':
-        return initialState.size ? { size: initialState.size } : {};
+        return {
+          ...(initialState.position ? { position: initialState.position } : {}),
+          ...(initialState.size ? { size: initialState.size } : {}),
+        };
       case 'vertex':
         return initialState.vertices ? { vertices: initialState.vertices } : {};
-      default:
-        return {};
-    }
-  }
-
-  /** Build the current-state payload for a drag history entry. */
-  // SEM@ae48a36a6dc6b6223757be6fcf33bc9ab342c036: build the post-drag cell state snapshot for a history entry (pure)
-  private _buildDragCurrentState(
-    dragType: string,
-    cell: any,
-    currentPosition: any,
-    currentSize: any,
-    currentVertices: any,
-  ): Record<string, unknown> {
-    switch (dragType) {
-      case 'move':
-      case 'resize':
-        return { position: currentPosition, size: currentSize };
-      case 'vertex':
-        return {
-          source: cell.isEdge?.() ? cell.getSource() : undefined,
-          target: cell.isEdge?.() ? cell.getTarget() : undefined,
-          vertices: currentVertices,
-        };
       default:
         return {};
     }

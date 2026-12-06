@@ -355,6 +355,13 @@ describe('AppOperationStateManager', () => {
       ).toBe(true);
     });
 
+    it('should exclude port label visibility paths', () => {
+      // InfraPortStateService toggles the port text along with the circle.
+      expect(
+        service.shouldExcludeAttribute(undefined, 'ports/items/0/attrs/text/style/visibility'),
+      ).toBe(true);
+    });
+
     it('should exclude selection attributes', () => {
       expect(service.shouldExcludeAttribute('selected')).toBe(true);
     });

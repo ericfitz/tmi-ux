@@ -57,6 +57,7 @@ export class DfdEditorPage {
   readonly redoButton = () => this.page.getByTestId('redo-button');
   readonly zoomToFitButton = () => this.page.getByTestId('zoom-to-fit-button');
   readonly saveButton = () => this.page.getByTestId('save-button');
+  readonly collaborationButton = () => this.page.getByTestId('collaboration-button');
   readonly helpButton = () => this.page.getByTestId('help-button');
 
   // --- Locators: developer tools ---

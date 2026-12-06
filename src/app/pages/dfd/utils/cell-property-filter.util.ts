@@ -26,9 +26,11 @@ export const EXCLUDE_FROM_HISTORY_TRIGGERS = [
   // Selection and hover visual effects (any filter in attrs)
   '$.attrs.*.filter',
 
-  // Port visibility (any port in any group)
+  // Port visibility (any port in any group): InfraPortStateService toggles both
   '$.ports.items[*].attrs.circle.style.visibility',
   '$.ports.groups.*.attrs.circle.style.visibility',
+  '$.ports.items[*].attrs.text.style.visibility',
+  '$.ports.groups.*.attrs.text.style.visibility',
 
   // Z-order (always a side effect of other operations)
   '$.zIndex',
@@ -48,9 +50,11 @@ export const SANITIZE_FROM_CELLS = [
   // Visual effect filters (any filter in attrs)
   '$.attrs.*.filter',
 
-  // Port visibility state (runtime-only)
+  // Port visibility state (runtime-only): InfraPortStateService toggles both
   '$.ports.items[*].attrs.circle.style.visibility',
   '$.ports.groups.*.attrs.circle.style.visibility',
+  '$.ports.items[*].attrs.text.style.visibility',
+  '$.ports.groups.*.attrs.text.style.visibility',
 
   // Z-order (will be recalculated on load)
   '$.zIndex',
