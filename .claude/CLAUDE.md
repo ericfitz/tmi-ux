@@ -102,4 +102,4 @@ Button variants, color rules, and dialog action ordering live in `.claude/rules/
 
 ## Learned Preferences
 
-- `pnpm run check-i18n` is not read-only (it passes -y and rewrites/sorts every locale file): gate i18n with `pnpm run lint:all:check` instead, regenerate `en-US.usage.json` first with `uv run scripts/build-i18n-usage-map.py` (never concurrently with `graphify update`), and if you did run check-i18n, `git checkout` the locale files and reapply only your intended keys.
+- `pnpm run check-i18n` is not read-only (it passes -y and rewrites/sorts every locale file): gate i18n with `pnpm run lint:all:check` instead, regenerate `en-US.usage.json` first with `uv run scripts/build-i18n-usage-map.py`, and if you did run check-i18n, `git checkout` the locale files and reapply only your intended keys.
