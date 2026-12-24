@@ -487,47 +487,6 @@ describe('WebSocketPersistenceStrategy', () => {
     });
   });
 
-  describe('_convertDiagramDataToCellOperations', () => {
-    it('should convert nodes and edges to update operations', () => {
-      const data = {
-        nodes: [
-          { id: 'n1', type: 'process' },
-          { id: 'n2', type: 'store' },
-        ],
-        edges: [{ id: 'e1', source: 'n1', target: 'n2' }],
-      };
-
-      const ops: CellOperation[] = strategy['_convertDiagramDataToCellOperations'](data);
-      expect(ops).toHaveLength(3);
-      expect(ops.every((op: CellOperation) => op.operation === 'update')).toBe(true);
-      expect(ops.map((op: CellOperation) => op.id)).toEqual(['n1', 'n2', 'e1']);
-    });
-
-    it('should return empty array for null data', () => {
-      const ops: CellOperation[] = strategy['_convertDiagramDataToCellOperations'](null);
-      expect(ops).toEqual([]);
-    });
-
-    it('should return empty array for undefined data', () => {
-      const ops: CellOperation[] = strategy['_convertDiagramDataToCellOperations'](undefined);
-      expect(ops).toEqual([]);
-    });
-
-    it('should handle data with only nodes', () => {
-      const data = { nodes: [{ id: 'n1' }] };
-      const ops: CellOperation[] = strategy['_convertDiagramDataToCellOperations'](data);
-      expect(ops).toHaveLength(1);
-      expect(ops[0].id).toBe('n1');
-    });
-
-    it('should handle data with only edges', () => {
-      const data = { edges: [{ id: 'e1' }] };
-      const ops: CellOperation[] = strategy['_convertDiagramDataToCellOperations'](data);
-      expect(ops).toHaveLength(1);
-      expect(ops[0].id).toBe('e1');
-    });
-  });
-
   describe('ngOnDestroy', () => {
     it('should stop broadcasting after destroy', async () => {
       strategy.ngOnDestroy();

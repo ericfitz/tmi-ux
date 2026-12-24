@@ -5,7 +5,7 @@ export class SurveyConfidentialDialog {
   private dialog: Locator;
 
   // SEM@a220b6fd61643aac98cbaaebf893cc20e67b27f7: bind the survey confidential page object to the Playwright page (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

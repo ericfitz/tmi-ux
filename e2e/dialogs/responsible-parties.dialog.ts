@@ -5,7 +5,7 @@ export class ResponsiblePartiesDialog {
   private dialog: Locator;
 
   // SEM@59474862db1ccee537e9baf62e9f21022290763f: bind a Playwright Page and locate the dialog container (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

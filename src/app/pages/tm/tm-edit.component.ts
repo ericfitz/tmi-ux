@@ -30,10 +30,8 @@ import { debounceTime, filter, distinctUntilChanged, takeUntil } from 'rxjs/oper
 import { LanguageService } from '../../i18n/language.service';
 import { LoggerService } from '../../core/services/logger.service';
 import { SvgCacheService } from './services/svg-cache.service';
-import { ApiService } from '../../core/services/api.service';
 import { BrandingConfigService } from '../../core/services/branding-config.service';
 import { AddonService } from '../../core/services/addon.service';
-import { AuthService } from '../../auth/services/auth.service';
 import { SecurityReviewerService } from '../../shared/services/security-reviewer.service';
 import { Addon, AddonObjectType } from '../../types/addon.types';
 
@@ -114,7 +112,6 @@ import {
   UserPickerDialogComponent,
 } from '@app/shared/components/user-picker-dialog/user-picker-dialog.component';
 import { ProjectPickerComponent } from '@app/shared/components/project-picker/project-picker.component';
-import { ProjectService } from '@app/core/services/project.service';
 import { environment } from '../../../environments/environment';
 
 @Component({
@@ -316,7 +313,6 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     private languageService: LanguageService,
     private logger: LoggerService,
     private svgCacheService: SvgCacheService,
-    private apiService: ApiService,
     private transloco: TranslocoService,
     private frameworkService: FrameworkService,
     private authorizationService: ThreatModelAuthorizationService,
@@ -325,9 +321,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     private cdr: ChangeDetectorRef,
     private addonService: AddonService,
     private snackBar: MatSnackBar,
-    private authService: AuthService,
     private securityReviewerService: SecurityReviewerService,
-    private projectService: ProjectService,
     private threatFilterStateService: ThreatFilterStateService,
     private formattingService: TmEditFormattingService,
     private autoSaveService: TmEditAutoSaveService,
@@ -2410,35 +2404,6 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
         },
       );
     }
-  }
-
-  /**
-   * Apply form changes to the threat model object before saving
-   */
-  // SEM@49eb7e7e833ee0ab440b0ac33b2873d626065d8e: sync valid form field values onto the threat model before saving (mutates shared state)
-  private applyFormChangesToThreatModel(): void {
-    if (!this.threatModel || !this.threatModelForm.valid) {
-      return;
-    }
-
-    const formValues: ThreatModelFormValues = this.threatModelForm.value as ThreatModelFormValues;
-
-    // Update the threat model with form values
-    this.threatModel.name = formValues.name;
-    this.threatModel.description = formValues.description;
-    this.threatModel.threat_model_framework = formValues.threat_model_framework;
-
-    if (formValues.issue_uri) {
-      this.threatModel.issue_uri = formValues.issue_uri;
-    }
-
-    // Update modified timestamp
-    this.threatModel.modified_at = new Date().toISOString();
-
-    this.logger.debugComponent('TmEdit', 'Applied form changes to threat model', {
-      threatModelId: this.threatModel.id,
-      updatedFields: ['name', 'description', 'threat_model_framework', 'issue_uri', 'modified_at'],
-    });
   }
 
   /**

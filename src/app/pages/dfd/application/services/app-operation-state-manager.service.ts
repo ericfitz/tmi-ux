@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Subject, Observable } from 'rxjs';
 import { Graph } from '@antv/x6';
-import { LoggerService } from '../../../../core/services/logger.service';
 
 /**
  * Interface for drag tracking data
@@ -54,9 +53,6 @@ export class AppOperationStateManager {
   private readonly _dragDebounceMap = new Map<string, number>();
   private readonly DRAG_COMPLETION_DELAY = 150; // ms to wait after drag stops before recording
   private _currentOperationType: string | null = null;
-
-  // SEM@e20ef0678046778c0115f405eebd065716672b88: inject the logger dependency for the operation state manager (pure)
-  constructor(private logger: LoggerService) {}
 
   /**
    * Observable for operation state events

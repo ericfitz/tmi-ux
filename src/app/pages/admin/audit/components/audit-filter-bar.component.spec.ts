@@ -5,7 +5,6 @@ import { DestroyRef, Injector, runInInjectionContext } from '@angular/core';
 import { of } from 'rxjs';
 
 import { AuditFilterBarComponent } from './audit-filter-bar.component';
-import { createTypedMockLoggerService, type MockLoggerService } from '@testing/mocks';
 
 interface MockUserAdminService {
   list: ReturnType<typeof vi.fn>;
@@ -14,7 +13,6 @@ interface MockUserAdminService {
 describe('AuditFilterBarComponent', () => {
   let component: AuditFilterBarComponent;
   let mockUserAdminService: MockUserAdminService;
-  let mockLogger: MockLoggerService;
   let mockDestroyRef: { onDestroy: ReturnType<typeof vi.fn> };
   let injector: Injector;
 
@@ -23,7 +21,7 @@ describe('AuditFilterBarComponent', () => {
     overrides?: Partial<{ stream: 'system' | 'tm' }>,
   ): AuditFilterBarComponent {
     const comp = runInInjectionContext(injector, () => {
-      return new AuditFilterBarComponent(mockUserAdminService as never, mockLogger as never);
+      return new AuditFilterBarComponent(mockUserAdminService as never);
     });
     comp.stream = overrides?.stream ?? 'system';
     comp.initialFilter = {};
@@ -34,8 +32,6 @@ describe('AuditFilterBarComponent', () => {
     mockUserAdminService = {
       list: vi.fn().mockReturnValue(of({ users: [], total: 0 })),
     };
-
-    mockLogger = createTypedMockLoggerService();
     mockDestroyRef = { onDestroy: vi.fn() };
 
     injector = Injector.create({

@@ -6,7 +6,7 @@ export class AddSettingDialog {
   private dialog: Locator;
 
   // SEM@39232dc427837c46e7571b200bef692d196006d9: bind the Playwright page and locate the dialog container (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

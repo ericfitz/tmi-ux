@@ -1,15 +1,12 @@
 import { Page } from '@playwright/test';
-import { TriagePage } from '../pages/triage.page';
 import { ReviewerAssignmentPage } from '../pages/reviewer-assignment.page';
 
 // SEM@bf6dd66ecfe72e81a0751e3d6bbef49042fb4f9f: E2E page-object flow for triage reviewer assignment actions (pure)
 export class ReviewerAssignmentFlow {
-  private triagePage: TriagePage;
   private assignment: ReviewerAssignmentPage;
 
   // SEM@8697500456874c624d6100bf8ef5713b83d84248: initialize triage and assignment page objects for the flow (pure)
   constructor(private page: Page) {
-    this.triagePage = new TriagePage(page);
     this.assignment = new ReviewerAssignmentPage(page);
   }
 

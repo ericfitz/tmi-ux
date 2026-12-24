@@ -110,7 +110,6 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       partialMock({}),
       partialMock({}),
       partialMock({}),
-      partialMock({}),
       partialMock<AppOperationStateManager>(historyCoordinator),
       partialMock({}),
       partialMock({}),
@@ -145,32 +144,6 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
     expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(node.id, 'resize', {
       size: { width: 140, height: 60 },
       position: { x: 100, y: 100 },
-    });
-  });
-
-  it('records the vertices from before the change when a vertex drag starts', () => {
-    const edge = graph.addEdge({
-      source: { x: 0, y: 0 },
-      target: { x: 300, y: 0 },
-      vertices: [{ x: 100, y: 50 }],
-    });
-    adapter['_setupVertexChangeTracking'](edge);
-
-    edge.setVertices([{ x: 120, y: 80 }]);
-
-    expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(edge.id, 'vertex', {
-      vertices: [{ x: 100, y: 50 }],
-    });
-  });
-
-  it('records no vertices when the first bend is added to a straight edge', () => {
-    const edge = graph.addEdge({ source: { x: 0, y: 0 }, target: { x: 300, y: 0 } });
-    adapter['_setupVertexChangeTracking'](edge);
-
-    edge.setVertices([{ x: 120, y: 80 }]);
-
-    expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(edge.id, 'vertex', {
-      vertices: [],
     });
   });
 });

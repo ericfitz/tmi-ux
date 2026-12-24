@@ -39,9 +39,6 @@ describe('AppDfdFacade', () => {
   let infraNodeService: Record<string, Mock>;
   let appEdgeService: Record<string, Mock>;
   let appExportService: Record<string, Mock>;
-  let infraNodeConfigurationService: Record<string, Mock>;
-  let infraVisualEffectsService: Record<string, Mock>;
-  let infraX6CoreOperationsService: Record<string, Mock>;
   let historyCoordinator: Record<string, Mock>;
   let infraEmbeddingService: Record<string, Mock>;
   let graphOperationManager: Record<string, Mock>;
@@ -90,9 +87,6 @@ describe('AppDfdFacade', () => {
       removeNodeEdges: vi.fn(),
     };
     appExportService = {};
-    infraNodeConfigurationService = {};
-    infraVisualEffectsService = {};
-    infraX6CoreOperationsService = {};
     historyCoordinator = {};
     infraEmbeddingService = {
       validateEmbedding: vi.fn(() => ({ isValid: true })),
@@ -109,9 +103,6 @@ describe('AppDfdFacade', () => {
       infraNodeService as never,
       appEdgeService as never,
       appExportService as never,
-      infraNodeConfigurationService as never,
-      infraVisualEffectsService as never,
-      infraX6CoreOperationsService as never,
       historyCoordinator as never,
       infraEmbeddingService as never,
       graphOperationManager as never,

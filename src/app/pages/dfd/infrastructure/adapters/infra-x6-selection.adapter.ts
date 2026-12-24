@@ -27,7 +27,6 @@ export class InfraX6SelectionAdapter {
   private selectionPlugin: Selection | null = null;
   private transformPlugin: Transform | null = null;
   private selectedCells = new Set<string>();
-  private historyController: { disable: () => void; enable: () => void } | null = null;
   private portStateManager: any = null;
   private infraNodeService: any = null; // Set via setNodeService to avoid circular dependency
 
@@ -54,14 +53,6 @@ export class InfraX6SelectionAdapter {
   // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: register port state manager to coordinate port visibility during hover (mutates shared state)
   setPortStateManager(portStateManager: any): void {
     this.portStateManager = portStateManager;
-  }
-
-  /**
-   * Set history controller for managing visual effects without history interference
-   */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: register a history controller for suppressing visual-effect history entries (mutates shared state)
-  setHistoryController(controller: { disable: () => void; enable: () => void }): void {
-    this.historyController = controller;
   }
 
   /**

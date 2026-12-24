@@ -333,27 +333,6 @@ export class AppOperationRejectionHandler implements OnDestroy {
   }
 
   /**
-   * User-initiated resync from notification
-   */
-  // SEM@0016eca28248334bbfa1ef6a9471800cd54d3122: trigger a diagram resync on user request, blocking operations during sync (mutates shared state)
-  private _userInitiatedResync(): void {
-    this.logger.info('User initiated resync after rejection');
-
-    // Clear all history
-    this.historyService.clear();
-
-    // Block operations during resync
-    this.appStateService.setBlockOperations(true);
-
-    // Trigger resync (returns void, completion will be handled by resync service events)
-    this.resyncService.triggerResync();
-
-    // Note: Resync service triggers diagram reload which will unblock operations
-    // No need to subscribe - the service handles this internally
-    this.logger.info('Resync triggered');
-  }
-
-  /**
    * Force immediate resync (not user-initiated)
    */
   // SEM@0016eca28248334bbfa1ef6a9471800cd54d3122: force an immediate diagram resync, tripping circuit breaker if resync rate exceeded (mutates shared state)

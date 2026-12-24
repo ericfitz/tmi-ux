@@ -120,7 +120,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     // that setReadOnlyMode() actually uses
     adapter = new InfraX6GraphAdapter(
       mockLogger, // logger
-      partialMock({}), // _edgeQueryService
       partialMock({}), // _nodeConfigurationService
       partialMock({}), // _embeddingService
       partialMock<InfraPortStateService>({ setHistoryCoordinator: vi.fn() }), // _portStateManager

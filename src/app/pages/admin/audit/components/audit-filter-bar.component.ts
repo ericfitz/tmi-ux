@@ -26,7 +26,6 @@ import {
   FORM_MATERIAL_IMPORTS,
 } from '@app/shared/imports';
 import { UserAdminService } from '@app/core/services/user-admin.service';
-import { LoggerService } from '@app/core/services/logger.service';
 import { AdminUser } from '@app/types/user.types';
 import {
   AuditChangeType,
@@ -135,10 +134,7 @@ export class AuditFilterBarComponent implements OnInit {
   private threatModelIdSubject$ = new Subject<string>();
 
   // SEM@d368370d5de391e14b74abc17cfad02c02f1a4c0: inject user admin and logger service dependencies (pure)
-  constructor(
-    private userAdminService: UserAdminService,
-    private logger: LoggerService,
-  ) {}
+  constructor(private userAdminService: UserAdminService) {}
 
   /** True when the component is operating in the system-audit stream. */
   get isSystemStream(): boolean {

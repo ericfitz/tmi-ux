@@ -18,7 +18,7 @@ import {
   FEEDBACK_MATERIAL_IMPORTS,
 } from '@app/shared/imports';
 import { LoggerService } from '../../services/logger.service';
-import { ThemeService, ThemeMode } from '../../services/theme.service';
+import { ThemeMode } from '../../services/theme.service';
 import {
   AutoLayoutOrientation,
   UserPreferencesService,
@@ -1028,7 +1028,6 @@ export class UserPreferencesDialogComponent implements OnInit, AfterViewInit {
     @Inject(AUTH_SERVICE) private authService: IAuthService,
     private logger: LoggerService,
     private dialog: MatDialog,
-    private themeService: ThemeService,
     private userPreferencesService: UserPreferencesService,
     private threatModelAuthService: ThreatModelAuthorizationService,
     private clientCredentialService: ClientCredentialService,

@@ -7,7 +7,6 @@ import { AppStateService } from './app-state.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { AppWebSocketEventProcessor } from './app-websocket-event-processor.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
-import { ThreatModelService } from '../../../tm/services/threat-model.service';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { DfdStateStore } from '../../state/dfd.state';
 import { partialMock } from '@testing/partial-mock';
@@ -344,12 +343,11 @@ describe('AppRemoteOperationHandler', () => {
 
     it('sets isApplyingRemoteChange while the refresh runs (real state services)', () => {
       const stateEvents$ = new Subject<never>();
-      const stateManager = new AppOperationStateManager(mockLogger);
+      const stateManager = new AppOperationStateManager();
       const appState = new AppStateService(
         mockLogger,
         partialMock<InfraDfdWebsocketAdapter>({ domainEvents$: new Subject() }),
         partialMock<DfdCollaborationService>({}),
-        partialMock<ThreatModelService>({}),
         partialMock<DfdStateStore>({ updateVector: 0, updateState: vi.fn() }),
         stateManager,
         partialMock<AppWebSocketEventProcessor>({

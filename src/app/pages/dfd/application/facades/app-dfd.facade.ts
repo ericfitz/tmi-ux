@@ -33,9 +33,6 @@ import { InfraNodeService } from '../../infrastructure/services/infra-node.servi
 import { AppEdgeService } from '../services/app-edge.service';
 import { AppExportService } from '../services/app-export.service';
 import { AppStateService } from '../services/app-state.service';
-import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
-import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
-import { InfraX6CoreOperationsService } from '../../infrastructure/services/infra-x6-core-operations.service';
 import { AppOperationStateManager } from '../services/app-operation-state-manager.service';
 import { InfraEmbeddingService } from '../../infrastructure/services/infra-embedding.service';
 import { AppGraphOperationManager } from '../services/app-graph-operation-manager.service';
@@ -62,9 +59,6 @@ export class AppDfdFacade {
     private readonly infraNodeService: InfraNodeService,
     private readonly appEdgeService: AppEdgeService,
     private readonly appExportService: AppExportService,
-    private readonly infraNodeConfigurationService: InfraNodeConfigurationService,
-    private readonly infraVisualEffectsService: InfraVisualEffectsService,
-    private readonly infraX6CoreOperationsService: InfraX6CoreOperationsService,
     private readonly historyCoordinator: AppOperationStateManager,
     private readonly infraEmbeddingService: InfraEmbeddingService,
     private readonly graphOperationManager: AppGraphOperationManager,

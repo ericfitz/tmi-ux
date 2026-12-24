@@ -102,42 +102,6 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
     });
   }
 
-  /**
-   * Convert diagram data to cell operations
-   */
-  // SEM@34c4f50e937666974ea302cc280f9d9cc6d6d294: convert diagram node and edge data to update cell operations (pure)
-  private _convertDiagramDataToCellOperations(data: any): CellOperation[] {
-    if (!data) {
-      return [];
-    }
-
-    const operations: CellOperation[] = [];
-
-    // Add operations for all nodes
-    if (data.nodes && Array.isArray(data.nodes)) {
-      for (const node of data.nodes) {
-        operations.push({
-          id: node.id,
-          operation: 'update', // All cells in save operation are updates
-          data: node,
-        });
-      }
-    }
-
-    // Add operations for all edges
-    if (data.edges && Array.isArray(data.edges)) {
-      for (const edge of data.edges) {
-        operations.push({
-          id: edge.id,
-          operation: 'update',
-          data: edge,
-        });
-      }
-    }
-
-    return operations;
-  }
-
   // SEM@5363e7c4d0b545fa288ba6d19aab2853773b39dc: reject a load request; WebSocket strategy does not support loading diagrams (pure)
   load(operation: LoadOperation): Observable<LoadResult> {
     this.logger.debugComponent('WebSocketPersistenceStrategy', 'WebSocket load operation started', {

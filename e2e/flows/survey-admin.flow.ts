@@ -1,19 +1,16 @@
 import { Page, expect } from '@playwright/test';
 import { AdminSurveysPage } from '../pages/admin-surveys.page';
 import { CreateSurveyDialog } from '../dialogs/create-survey.dialog';
-import { DeleteConfirmDialog } from '../dialogs/delete-confirm.dialog';
 
 // SEM@a2b11c7450c617ac1ba0c8f95c47efc49d0635c3: E2E page-object flow for survey admin CRUD and lifecycle actions (pure)
 export class SurveyAdminFlow {
   private adminSurveysPage: AdminSurveysPage;
   private createSurveyDialog: CreateSurveyDialog;
-  private deleteConfirmDialog: DeleteConfirmDialog;
 
   // SEM@8f4bc8b208830c08587730fd41c0e3df7e687005: initialize admin surveys page and dialog objects for the flow (pure)
   constructor(private page: Page) {
     this.adminSurveysPage = new AdminSurveysPage(page);
     this.createSurveyDialog = new CreateSurveyDialog(page);
-    this.deleteConfirmDialog = new DeleteConfirmDialog(page);
   }
 
   // SEM@bb65e02191d3f75c13fdb0a10b75f2837d573933: build a new survey via dialog and await redirect to the builder

@@ -2,7 +2,6 @@ import { Injectable } from '@angular/core';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { ApiService } from './api.service';
-import { LoggerService } from './logger.service';
 import {
   UserAPIQuota,
   WebhookQuota,
@@ -27,10 +26,7 @@ import { AdminUser, AdminUserFilter, ListAdminUsersResponse } from '@app/types/u
 // SEM@e7dd6955882ba4be469447e879cf0576655cd710: manage API and webhook quota CRUD and enriched listings for admin users
 export class QuotaService {
   // SEM@65afaf0b87a37250bf4e27116c95afdfd3ffc43f: inject API and logger dependencies (pure)
-  constructor(
-    private apiService: ApiService,
-    private logger: LoggerService,
-  ) {}
+  constructor(private apiService: ApiService) {}
 
   /**
    * Get user API quota for a specific user

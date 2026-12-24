@@ -10,7 +10,6 @@ import '@angular/compiler';
 import { of, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-import { HttpClient } from '@angular/common/http';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AppDiagramService } from '../../application/services/app-diagram.service';
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
@@ -24,7 +23,6 @@ import { createMockLoggerService } from '@testing/mocks';
 describe('InfraRestPersistenceStrategy', () => {
   let strategy: InfraRestPersistenceStrategy;
   let loggerService: LoggerService;
-  let mockHttpClient: { get: ReturnType<typeof vi.fn>; patch: ReturnType<typeof vi.fn> };
   let mockDiagramService: { loadDiagram: ReturnType<typeof vi.fn> };
   let mockThreatModelService: {
     patchDiagramCells: ReturnType<typeof vi.fn>;
@@ -33,11 +31,6 @@ describe('InfraRestPersistenceStrategy', () => {
 
   beforeEach(() => {
     loggerService = createMockLoggerService();
-
-    mockHttpClient = {
-      get: vi.fn(),
-      patch: vi.fn(),
-    };
 
     mockDiagramService = {
       loadDiagram: vi.fn(),
@@ -49,7 +42,6 @@ describe('InfraRestPersistenceStrategy', () => {
     };
 
     strategy = new InfraRestPersistenceStrategy(
-      mockHttpClient as unknown as HttpClient,
       loggerService,
       mockDiagramService as unknown as AppDiagramService,
       mockThreatModelService as unknown as ThreatModelService,

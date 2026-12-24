@@ -42,7 +42,7 @@ describe('InfraEdgeService - X6 Integration Tests', () => {
     queryService = new InfraEdgeQueryService(mockLogger);
     portStateManager = new InfraPortStateService(queryService, mockLogger);
     x6CoreOps = new InfraX6CoreOperationsService(mockLogger);
-    historyCoordinator = new AppOperationStateManager(mockLogger);
+    historyCoordinator = new AppOperationStateManager();
     // Create InfraEdgeService with real port management services
     service = new InfraEdgeService(mockLogger, portStateManager, x6CoreOps, historyCoordinator);
 

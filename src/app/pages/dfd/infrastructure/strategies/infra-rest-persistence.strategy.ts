@@ -4,7 +4,6 @@
  */
 
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 
@@ -25,7 +24,6 @@ export class InfraRestPersistenceStrategy {
 
   // SEM@b9478a782fe203a4c5d4c0b9c744a0fb140c1b68: inject HTTP, logger, diagram service, and threat model service dependencies
   constructor(
-    private readonly http: HttpClient,
     private readonly logger: LoggerService,
     private readonly diagramService: AppDiagramService,
     private readonly threatModelService: ThreatModelService,

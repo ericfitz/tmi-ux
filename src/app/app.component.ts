@@ -51,8 +51,9 @@ export class AppComponent {
 
   // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: register the DI injector and initialize the session manager (mutates shared state)
   constructor(
-    private injector: Injector,
-    private sessionManager: SessionManagerService,
+    injector: Injector,
+    // Injected only to construct it: its constructor starts session monitoring.
+    _sessionManager: SessionManagerService,
     router: Router,
   ) {
     // Set the injector for dynamic material loading

@@ -12,7 +12,6 @@
 import { Injectable } from '@angular/core';
 import { v4 as uuidv4 } from 'uuid';
 
-import { LoggerService } from '../../../../core/services/logger.service';
 import { Cell } from '../../../../core/types/websocket-message.types';
 import {
   GraphOperation,
@@ -29,9 +28,6 @@ import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 @Injectable()
 // SEM@18b5b056436f5b56f58815b0bb5bfe9b18b41346: convert diagram cells to typed graph operations for node and edge CRUD (pure)
 export class AppCellOperationConverterService {
-  // SEM@2d78ad378264ee3df3e83048ffd58a6b775adbbe: inject the logger dependency (pure)
-  constructor(private logger: LoggerService) {}
-
   /**
    * Convert array of cells to graph operations by comparing with previous state
    * @param cells - Current cells

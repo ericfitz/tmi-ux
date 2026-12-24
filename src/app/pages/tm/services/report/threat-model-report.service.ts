@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { PDFDocument } from 'pdf-lib';
 import { TranslocoService } from '@jsverse/transloco';
 import { LoggerService } from '../../../../core/services/logger.service';
-import { LanguageService } from '../../../../i18n/language.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { BrandingConfigService } from '../../../../core/services/branding-config.service';
 import { ThreatModel } from '../../models/threat-model.model';
@@ -64,7 +63,6 @@ export class ThreatModelReportService {
   constructor(
     private logger: LoggerService,
     private transloco: TranslocoService,
-    private languageService: LanguageService,
     private brandingConfig: BrandingConfigService,
   ) {}
 

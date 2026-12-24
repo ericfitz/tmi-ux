@@ -460,42 +460,6 @@ export class InfraX6EmbeddingAdapter {
   }
 
   /**
-   * Find potential parent for embedding
-   */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: search for the first graph node whose bounds fully contain the given node (pure)
-  private findEmbeddingParent(graph: Graph, node: Node): Node | null {
-    const nodePosition = node.getPosition();
-    const nodeSize = node.getSize();
-    const nodeBounds = {
-      x: nodePosition.x,
-      y: nodePosition.y,
-      width: nodeSize.width,
-      height: nodeSize.height,
-    };
-
-    // Get all nodes except the current one
-    const allNodes = graph.getNodes().filter(n => n.id !== node.id);
-
-    // Simple implementation for finding potential parents
-    // This will be enhanced when we implement the full embedding service
-    const potentialParents = allNodes.filter(potentialParent => {
-      const parentPosition = potentialParent.getPosition();
-      const parentSize = potentialParent.getSize();
-
-      // Check if node is within parent bounds
-      return (
-        nodeBounds.x >= parentPosition.x &&
-        nodeBounds.y >= parentPosition.y &&
-        nodeBounds.x + nodeBounds.width <= parentPosition.x + parentSize.width &&
-        nodeBounds.y + nodeBounds.height <= parentPosition.y + parentSize.height
-      );
-    });
-
-    // Return the best parent (first in the list)
-    return potentialParents.length > 0 ? potentialParents[0] : null;
-  }
-
-  /**
    * Validate if embedding is allowed
    */
   // SEM@0c4b0e63a2f170695121de276aae1d8887c94516: validate that a child node may be embedded in a candidate parent (pure)

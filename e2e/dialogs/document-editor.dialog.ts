@@ -6,7 +6,7 @@ export class DocumentEditorDialog {
   private dialog: Locator;
 
   // SEM@bece9afbb4283fefea5c408379d798698a5459d8: bind page and locate dialog container locator (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

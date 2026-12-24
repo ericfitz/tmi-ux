@@ -95,18 +95,6 @@ abstract class BaseDiagramValidator extends BaseValidator implements DiagramVali
  */
 // SEM@5e8dcdb8812ff7af6f749c95d9d665a4931de86f: validate DFD-1.0.x diagrams including cells, positions, sizes, and edge references
 export class DfdDiagramValidator extends BaseDiagramValidator {
-  /**
-   * Valid cell shapes for DFD diagrams
-   */
-  private static readonly VALID_DFD_SHAPES = [
-    'actor',
-    'process',
-    'store',
-    'security-boundary',
-    'text-box',
-    'flow',
-  ];
-
   diagramType = 'DFD-1.0.0';
   versionPattern = /^DFD-1\.0\.\d+$/;
 

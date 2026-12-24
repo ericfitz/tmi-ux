@@ -101,7 +101,7 @@ describe('InfraX6ZOrderAdapter', () => {
     // Create mock logger and real services
     mockLogger = createTypedMockLoggerService();
     zOrderService = new ZOrderService(mockLogger);
-    historyCoordinator = new AppOperationStateManager(mockLogger);
+    historyCoordinator = new AppOperationStateManager();
     adapter = new InfraX6ZOrderAdapter(mockLogger, zOrderService, historyCoordinator);
   });
 

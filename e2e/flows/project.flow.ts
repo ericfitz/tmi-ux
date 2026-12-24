@@ -5,7 +5,6 @@ import { EditProjectDialog } from '../dialogs/edit-project.dialog';
 import { ResponsiblePartiesDialog } from '../dialogs/responsible-parties.dialog';
 import { RelatedProjectsDialog } from '../dialogs/related-projects.dialog';
 import { DeleteConfirmDialog } from '../dialogs/delete-confirm.dialog';
-import { MetadataDialog } from '../dialogs/metadata.dialog';
 import { UserPickerDialog } from '../dialogs/user-picker.dialog';
 
 // SEM@bb65e02191d3f75c13fdb0a10b75f2837d573933: E2E flow helper for CRUD and relationship actions on projects
@@ -16,7 +15,6 @@ export class ProjectFlow {
   private responsiblePartiesDialog: ResponsiblePartiesDialog;
   private relatedProjectsDialog: RelatedProjectsDialog;
   private deleteConfirmDialog: DeleteConfirmDialog;
-  private metadataDialog: MetadataDialog;
 
   // SEM@d7c4da22330e2aa1eb04b7b122520ad2b0596635: build ProjectFlow and initialize all project page and dialog wrappers (pure)
   constructor(private page: Page) {
@@ -26,7 +24,6 @@ export class ProjectFlow {
     this.responsiblePartiesDialog = new ResponsiblePartiesDialog(page);
     this.relatedProjectsDialog = new RelatedProjectsDialog(page);
     this.deleteConfirmDialog = new DeleteConfirmDialog(page);
-    this.metadataDialog = new MetadataDialog(page);
   }
 
   // SEM@d7c4da22330e2aa1eb04b7b122520ad2b0596635: create a project via the create dialog and wait for the API POST

@@ -39,7 +39,6 @@ import {
   CredentialSecretDialogComponent,
   CredentialSecretDialogData,
 } from '@app/core/components/user-preferences-dialog/credential-secret-dialog/credential-secret-dialog.component';
-import { UserAdminService } from '@app/core/services/user-admin.service';
 import { CreateAutomationAccountResponse } from '@app/types/user.types';
 import { PaginatorIntlService } from '@app/shared/services/paginator-intl.service';
 import {
@@ -104,7 +103,6 @@ export class AdminWebhooksComponent implements OnInit {
     private logger: LoggerService,
     private authService: AuthService,
     private clipboard: Clipboard,
-    private userAdminService: UserAdminService,
   ) {}
 
   // SEM@bfb60b51b1f44fb69eb7f7fbac7656849e9750be: initialize pagination state from URL params and subscribe to filter changes (mutates shared state)

@@ -6,7 +6,7 @@ export class AddWebhookDialog {
   private dialog: Locator;
 
   // SEM@b337814923ae2be9b7706ea2a73bf1e72dbc7de4: bind the Playwright page and locate the dialog container (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

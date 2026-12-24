@@ -8,7 +8,6 @@
 import { Injectable, OnDestroy, Inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
-import { Directionality } from '@angular/cdk/bidi';
 import { LanguageService } from '../../i18n/language.service';
 import { Subscription, pairwise, startWith } from 'rxjs';
 
@@ -22,7 +21,6 @@ export class DialogDirectionService implements OnDestroy {
   // SEM@5f21322946cee8531992ab77eb4473eea155981c: subscribe to language direction changes and close open dialogs when direction flips (mutates shared state)
   constructor(
     private languageService: LanguageService,
-    private directionality: Directionality,
     private dialog: MatDialog,
     @Inject(DOCUMENT) private document: Document,
   ) {

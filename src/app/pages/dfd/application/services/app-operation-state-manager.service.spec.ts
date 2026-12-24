@@ -8,21 +8,18 @@
 import '@angular/compiler';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
-import { createMockLogger, createMockGraph } from './test-helpers/mock-services';
+import { createMockGraph } from './test-helpers/mock-services';
 
 describe('AppOperationStateManager', () => {
   let service: AppOperationStateManager;
-  let mockLogger: ReturnType<typeof createMockLogger>;
   let mockGraph: ReturnType<typeof createMockGraph>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
-
-    mockLogger = createMockLogger();
     mockGraph = createMockGraph();
 
-    service = new AppOperationStateManager(mockLogger);
+    service = new AppOperationStateManager();
   });
 
   afterEach(() => {
@@ -36,7 +33,7 @@ describe('AppOperationStateManager', () => {
     });
 
     it('should expose stateEvents$ observable', () => {
-      const newService = new AppOperationStateManager(mockLogger);
+      const newService = new AppOperationStateManager();
       expect(newService.stateEvents$).toBeDefined();
       newService.dispose();
     });
@@ -439,7 +436,7 @@ describe('AppOperationStateManager', () => {
 
   describe('Edge Cases', () => {
     it('should handle drag tracking without AppStateService', () => {
-      const newService = new AppOperationStateManager(mockLogger);
+      const newService = new AppOperationStateManager();
 
       newService.startDragTracking('cell-1', 'move', { position: { x: 100, y: 200 } });
 
@@ -447,7 +444,7 @@ describe('AppOperationStateManager', () => {
     });
 
     it('should handle executeRemoteOperation without AppStateService', () => {
-      const newService = new AppOperationStateManager(mockLogger);
+      const newService = new AppOperationStateManager();
 
       const result = newService.executeRemoteOperation(mockGraph, () => 'result');
 

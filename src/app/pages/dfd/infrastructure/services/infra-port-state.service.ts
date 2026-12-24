@@ -67,23 +67,6 @@ export class InfraPortStateService {
   }
 
   /**
-   * Safely set port visibility with history suppression
-   * This ensures ALL port visibility changes go through proper history management
-   */
-  // SEM@60a5d6c9a7aa5e7316c4f81f4222ad8ae5e332bd: set a port's visibility, wrapped in history suppression (mutates shared state)
-  private _setPortVisibility(
-    graph: Graph,
-    node: any,
-    portId: string,
-    visibility: 'visible' | 'hidden',
-    operationName: string,
-  ): void {
-    this._executePortOperation(graph, operationName, () => {
-      this._setPortElementVisibility(node, portId, visibility);
-    });
-  }
-
-  /**
    * Set visibility on both the port circle and port label text elements.
    * This must be called inside an executePortOperation wrapper.
    */

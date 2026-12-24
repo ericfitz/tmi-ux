@@ -110,7 +110,7 @@ describe('InfraX6SelectionAdapter', () => {
     // Create services
     mockLogger = createTypedMockLoggerService();
     selectionService = new SelectionService(mockLogger);
-    historyCoordinator = new AppOperationStateManager(mockLogger);
+    historyCoordinator = new AppOperationStateManager();
     x6CoreOps = new InfraX6CoreOperationsService(mockLogger);
 
     // Create mock services for InfraEdgeService

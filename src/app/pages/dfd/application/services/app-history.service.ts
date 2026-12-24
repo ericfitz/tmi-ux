@@ -14,7 +14,6 @@ import { Observable, Subject, BehaviorSubject, throwError, of, forkJoin } from '
 import { map, catchError, tap, finalize } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
-import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppStateService } from './app-state.service';
 import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
@@ -51,8 +50,6 @@ export class AppHistoryService implements OnDestroy {
 
   // Operation context (set during initialization)
   private _operationContext: OperationContext | null = null;
-  private _diagramId: string | null = null;
-  private _threatModelId: string | null = null;
 
   // Statistics
   private _stats = {
@@ -64,7 +61,6 @@ export class AppHistoryService implements OnDestroy {
   // SEM@2d78ad378264ee3df3e83048ffd58a6b775adbbe: initialize history state and configuration with injected dependencies (mutates shared state)
   constructor(
     private readonly logger: LoggerService,
-    private readonly collaborationService: DfdCollaborationService,
     private readonly graphOperationManager: AppGraphOperationManager,
     private readonly appStateService: AppStateService,
     private readonly cellOperationConverter: AppCellOperationConverterService,
@@ -86,8 +82,6 @@ export class AppHistoryService implements OnDestroy {
     config?: Partial<HistoryConfig>,
   ): void {
     this._operationContext = operationContext;
-    this._diagramId = diagramId;
-    this._threatModelId = threatModelId;
 
     if (config) {
       this._config = { ...this._config, ...config };

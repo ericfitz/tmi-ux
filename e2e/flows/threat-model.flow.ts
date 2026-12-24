@@ -1,6 +1,5 @@
 import { Page } from '@playwright/test';
 import { DashboardPage } from '../pages/dashboard.page';
-import { TmEditPage } from '../pages/tm-edit.page';
 import { CreateTmDialog } from '../dialogs/create-tm.dialog';
 import { DeleteConfirmDialog } from '../dialogs/delete-confirm.dialog';
 import { testConfig } from '../config/test.config';
@@ -8,14 +7,12 @@ import { testConfig } from '../config/test.config';
 // SEM@13b76c5ab4901ec8f70a703f94076e186a33c951: E2E page-object facade orchestrating threat model CRUD flows
 export class ThreatModelFlow {
   private dashboardPage: DashboardPage;
-  private tmEditPage: TmEditPage;
   private createTmDialog: CreateTmDialog;
   private deleteConfirmDialog: DeleteConfirmDialog;
 
   // SEM@24593ac1fd9e4021fa8762c985f77832560c8ebb: build all page-object and dialog handles for the threat model flow (pure)
   constructor(private page: Page) {
     this.dashboardPage = new DashboardPage(page);
-    this.tmEditPage = new TmEditPage(page);
     this.createTmDialog = new CreateTmDialog(page);
     this.deleteConfirmDialog = new DeleteConfirmDialog(page);
   }

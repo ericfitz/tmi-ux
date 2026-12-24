@@ -1,17 +1,10 @@
 import { SvgCacheService } from './svg-cache.service';
-import { vi } from 'vitest';
 
 describe('SvgCacheService', () => {
   let service: SvgCacheService;
-  let mockLogger: any;
 
   beforeEach(() => {
-    mockLogger = {
-      debug: vi.fn(),
-      debugComponent: vi.fn(),
-    };
-
-    service = new SvgCacheService(mockLogger);
+    service = new SvgCacheService();
   });
 
   it('should be created', () => {

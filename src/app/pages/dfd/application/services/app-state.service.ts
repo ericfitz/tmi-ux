@@ -12,7 +12,6 @@ import { filter, map, takeUntil } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
-import { ThreatModelService } from '../../../tm/services/threat-model.service';
 import {
   CellOperation,
   CellPatchOperation,
@@ -134,7 +133,6 @@ export class AppStateService implements OnDestroy {
     private _logger: LoggerService,
     private _webSocketService: InfraDfdWebsocketAdapter,
     private _collaborationService: DfdCollaborationService,
-    private _threatModelService: ThreatModelService,
     private _dfdStateStore: DfdStateStore,
     private _historyCoordinator: AppOperationStateManager,
     private _eventProcessor: AppWebSocketEventProcessor,
