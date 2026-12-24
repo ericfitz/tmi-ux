@@ -501,26 +501,6 @@ export class AppDfdFacade {
   }
 
   /**
-   * Handle edge vertices changed
-   */
-  // SEM@4bb91c7e90f5fe785639bc0673bd800dcfb4628b: delegate edge vertex change recording to the edge service (mutates shared state)
-  handleEdgeVerticesChanged(
-    edgeId: string,
-    vertices: Array<{ x: number; y: number }>,
-    diagramId: string,
-    isInitialized: boolean,
-  ): Observable<void> {
-    const graph = this.infraX6GraphAdapter.getGraph();
-    return this.appEdgeService.handleEdgeVerticesChanged(
-      edgeId,
-      vertices,
-      graph,
-      diagramId,
-      isInitialized,
-    );
-  }
-
-  /**
    * Add an inverse connection for the specified edge
    */
   // SEM@4bb91c7e90f5fe785639bc0673bd800dcfb4628b: register a reverse edge for an existing diagram connection (mutates shared state)

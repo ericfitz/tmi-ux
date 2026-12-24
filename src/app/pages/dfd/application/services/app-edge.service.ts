@@ -219,44 +219,6 @@ export class AppEdgeService {
   }
 
   /**
-   * Handle edge vertices changes from the graph adapter
-   * Now simplified to just log the change without domain model sync
-   */
-  // SEM@19c70fdb173818dda68c02efbfeac2d382411f98: handle edge vertex change events and log the updated vertex positions (mutates shared state)
-  handleEdgeVerticesChanged(
-    edgeId: string,
-    vertices: Array<{ x: number; y: number }>,
-    graph: Graph,
-    diagramId: string,
-    isInitialized: boolean,
-  ): Observable<void> {
-    if (!isInitialized) {
-      this.logger.warn('Cannot handle edge vertices changed: Graph is not initialized');
-      throw new Error('Graph is not initialized');
-    }
-
-    this.logger.info('Edge vertices changed', {
-      edgeId,
-      vertexCount: vertices.length,
-      vertices,
-    });
-
-    // Verify the edge still exists
-    const edge = graph.getCellById(edgeId) as Edge;
-    if (!edge || !edge.isEdge()) {
-      this.logger.warn('Edge not found for vertices update', { edgeId });
-      throw new Error('Edge not found for vertices update');
-    }
-
-    this.logger.info('Edge vertices updated successfully', {
-      edgeId,
-      vertexCount: vertices.length,
-    });
-
-    return of(void 0);
-  }
-
-  /**
    * Add an inverse connection for the specified edge
    * Now works directly with X6 without domain model sync
    * All operations are batched into a single history command

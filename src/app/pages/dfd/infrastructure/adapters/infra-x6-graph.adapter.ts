@@ -107,10 +107,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   private readonly _edgeRemoved$ = new Subject<{ edgeId: string; edge: Edge }>();
   private readonly _selectionChanged$ = new Subject<{ selected: string[]; deselected: string[] }>();
   private readonly _cellContextMenu$ = new Subject<{ cell: Cell; x: number; y: number }>();
-  private readonly _edgeVerticesChanged$ = new Subject<{
-    edgeId: string;
-    vertices: Array<{ x: number; y: number }>;
-  }>();
   private readonly _cellLabelChanged$ = new Subject<{
     cellId: string;
     cellType: 'node' | 'edge';
@@ -254,16 +250,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
   get cellContextMenu$(): Observable<{ cell: Cell; x: number; y: number }> {
     return this._cellContextMenu$.asObservable();
-  }
-
-  /**
-   * Observable for edge vertex changes (immediate, non-debounced)
-   */
-  get edgeVerticesChanged$(): Observable<{
-    edgeId: string;
-    vertices: Array<{ x: number; y: number }>;
-  }> {
-    return this._edgeVerticesChanged$.asObservable();
   }
 
   /**
