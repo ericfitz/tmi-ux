@@ -33,9 +33,6 @@ import { InfraNodeService } from '../../infrastructure/services/infra-node.servi
 import { AppEdgeService } from '../services/app-edge.service';
 import { AppExportService } from '../services/app-export.service';
 import { AppStateService } from '../services/app-state.service';
-import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
-import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
-import { InfraX6CoreOperationsService } from '../../infrastructure/services/infra-x6-core-operations.service';
 import { AppOperationStateManager } from '../services/app-operation-state-manager.service';
 import { InfraEmbeddingService } from '../../infrastructure/services/infra-embedding.service';
 import { AppGraphOperationManager } from '../services/app-graph-operation-manager.service';
@@ -62,9 +59,6 @@ export class AppDfdFacade {
     private readonly infraNodeService: InfraNodeService,
     private readonly appEdgeService: AppEdgeService,
     private readonly appExportService: AppExportService,
-    private readonly infraNodeConfigurationService: InfraNodeConfigurationService,
-    private readonly infraVisualEffectsService: InfraVisualEffectsService,
-    private readonly infraX6CoreOperationsService: InfraX6CoreOperationsService,
     private readonly historyCoordinator: AppOperationStateManager,
     private readonly infraEmbeddingService: InfraEmbeddingService,
     private readonly graphOperationManager: AppGraphOperationManager,
@@ -504,26 +498,6 @@ export class AppDfdFacade {
   handleEdgeAdded(edge: any, diagramId: string, isInitialized: boolean): Observable<void> {
     const graph = this.infraX6GraphAdapter.getGraph();
     return this.appEdgeService.handleEdgeAdded(edge, graph, diagramId, isInitialized);
-  }
-
-  /**
-   * Handle edge vertices changed
-   */
-  // SEM@4bb91c7e90f5fe785639bc0673bd800dcfb4628b: delegate edge vertex change recording to the edge service (mutates shared state)
-  handleEdgeVerticesChanged(
-    edgeId: string,
-    vertices: Array<{ x: number; y: number }>,
-    diagramId: string,
-    isInitialized: boolean,
-  ): Observable<void> {
-    const graph = this.infraX6GraphAdapter.getGraph();
-    return this.appEdgeService.handleEdgeVerticesChanged(
-      edgeId,
-      vertices,
-      graph,
-      diagramId,
-      isInitialized,
-    );
   }
 
   /**

@@ -310,17 +310,6 @@ export class ServerConnectionService implements OnDestroy {
   }
 
   /**
-   * Stop health check monitoring
-   */
-  // SEM@081dc985eee8ff7d9105cf1c4b26b11dec05c4bc: cancel the active health check subscription (mutates shared state)
-  private stopHealthChecks(): void {
-    if (this._healthCheckSubscription) {
-      this._healthCheckSubscription.unsubscribe();
-      this._healthCheckSubscription = null;
-    }
-  }
-
-  /**
    * Check if server is configured based on environment
    */
   // SEM@081dc985eee8ff7d9105cf1c4b26b11dec05c4bc: determine whether the API URL is configured in the environment (pure)

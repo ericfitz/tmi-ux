@@ -101,7 +101,7 @@ describe('InfraX6EmbeddingAdapter', () => {
     mockLogger = createTypedMockLoggerService();
     infraEmbeddingService = new InfraEmbeddingService(mockLogger);
     zOrderService = new ZOrderService(mockLogger);
-    historyCoordinator = new AppOperationStateManager(mockLogger);
+    historyCoordinator = new AppOperationStateManager();
     infraX6ZOrderAdapter = new InfraX6ZOrderAdapter(mockLogger, zOrderService, historyCoordinator);
     adapter = new InfraX6EmbeddingAdapter(
       mockLogger,

@@ -1,17 +1,14 @@
 import { Page } from '@playwright/test';
-import { TmEditPage } from '../pages/tm-edit.page';
 import { AssetEditorDialog } from '../dialogs/asset-editor.dialog';
 import { DeleteConfirmDialog } from '../dialogs/delete-confirm.dialog';
 
 // SEM@b040dc0c1400a4a5bfc238295aa021aa0a18c4a7: E2E flow for creating, editing, and deleting assets from the TM edit page
 export class AssetFlow {
-  private tmEditPage: TmEditPage;
   private assetEditorDialog: AssetEditorDialog;
   private deleteConfirmDialog: DeleteConfirmDialog;
 
   // SEM@b8199819fceead93915fadf869c3a2ed425e042b: initialize page object references for asset flow interactions
   constructor(private page: Page) {
-    this.tmEditPage = new TmEditPage(page);
     this.assetEditorDialog = new AssetEditorDialog(page);
     this.deleteConfirmDialog = new DeleteConfirmDialog(page);
   }

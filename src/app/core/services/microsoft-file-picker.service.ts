@@ -102,8 +102,6 @@ type PickerEventEmitter = {
 class MicrosoftPickerSession {
   private overlay: HTMLDivElement | null = null;
   private iframe: HTMLIFrameElement | null = null;
-  private form: HTMLFormElement | null = null;
-  private channel: MessageChannel | null = null;
   private port: MessagePort | null = null;
   private pickerOrigin = '';
   private accessToken = '';
@@ -206,7 +204,6 @@ class MicrosoftPickerSession {
 
     this.overlay = overlay;
     this.iframe = iframe;
-    this.form = form;
 
     this.windowMessageListener = (evt: MessageEvent): void => this._onWindowMessage(evt, channelId);
     window.addEventListener('message', this.windowMessageListener);
@@ -275,7 +272,6 @@ class MicrosoftPickerSession {
   // SEM@338c179e5efb196ff54ba21d43c47c6330789216: establish the MessageChannel port and connect it to the picker iframe (mutates shared state)
   private _installPort(evt: MessageEvent): void {
     const channel = new MessageChannel();
-    this.channel = channel;
     this.port = channel.port1;
     this.port.addEventListener('message', e => this._onPortMessage(e));
     this.port.start();
@@ -438,13 +434,11 @@ class MicrosoftPickerSession {
       }
       this.port = null;
     }
-    this.channel = null;
     if (this.overlay && this.overlay.parentNode) {
       this.overlay.parentNode.removeChild(this.overlay);
     }
     this.overlay = null;
     this.iframe = null;
-    this.form = null;
     this.accessToken = '';
   }
 }

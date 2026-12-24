@@ -151,7 +151,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
 
   // Simplified form tracking
   private _subscriptions: Subscription = new Subscription();
-  private _originalThreat: Threat | null = null;
 
   // SEM@77253a3829b48ef313d35aaf87fe4e4f489d18b2: initialize the threat editor reactive form with all field controls (mutates shared state)
   constructor(
@@ -364,9 +363,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
       // Force translation update when direction changes
       this.forceTranslationUpdate();
     });
-
-    // Initialize enhanced save behavior
-    this.initializeEnhancedSaveBehavior();
   }
 
   /**
@@ -587,15 +583,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   }
 
   /**
-   * Initialize enhanced save behavior services
-   */
-  // SEM@0b80acf835f1ad7f9fc0e5cbaf2bc4f125615152: snapshot the original threat for change detection on save (mutates shared state)
-  private initializeEnhancedSaveBehavior(): void {
-    // Store original threat for change detection
-    this._originalThreat = this.data.threat ? { ...this.data.threat } : null;
-  }
-
-  /**
    * After view initialization, force translation update
    */
   // SEM@5363e7c4d0b545fa288ba6d19aab2853773b39dc: force translation update and log form field state after view initialization (mutates shared state)
@@ -737,25 +724,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
 
     // Clean up subscriptions
     this._subscriptions.unsubscribe();
-  }
-
-  /**
-   * Get validation rules for threat fields
-   */
-  // SEM@105f247a2ed33bcaaf1812a1fda2e3b366669528: return field validator functions for name, description, and threat type (pure)
-  private getThreatValidationRules(): Record<string, unknown[]> {
-    return {
-      name: [(value: string) => (value && value.trim().length > 0 ? null : { required: true })],
-      description: [
-        (value: string) =>
-          value && value.length <= 500
-            ? null
-            : { maxLength: { max: 500, actual: value?.length || 0 } },
-      ],
-      threat_type: [
-        (value: string) => (value && value.trim().length > 0 ? null : { required: true }),
-      ],
-    };
   }
 
   /**

@@ -5,10 +5,9 @@
  * in the DFD editor. It handles connection management and message routing.
  *
  * Key functionality:
- * - Manages WebSocket connection lifecycle (connect, disconnect, reconnect)
+ * - Manages WebSocket connection lifecycle (connect, disconnect)
  * - Provides connection state monitoring with reactive observables
  * - Handles message serialization and deserialization for collaboration events
- * - Implements automatic reconnection with exponential backoff
  * - Provides type-safe message routing for different collaboration events
  * - Manages session joining and leaving for collaborative editing
  * - Handles user presence updates and cursor position synchronization
@@ -122,9 +121,6 @@ export interface WebSocketMessage {
 export class WebSocketAdapter {
   private _socket: WebSocket | null = null;
   private _url: string | null = null;
-  private _reconnectAttempts = 0;
-  private readonly _maxReconnectAttempts = 5;
-  private readonly _reconnectDelay = 1000;
   private readonly _destroy$ = new Subject<void>();
 
   // Shared subjects for TMI messages to avoid duplicate handlers
@@ -263,7 +259,6 @@ export class WebSocketAdapter {
         // SEM@91aa3dc8d6a025eb3f597622966132a070135e6f: handle WebSocket open event, updating connection state and resetting retry count (mutates shared state)
         const openHandler = (): void => {
           this._connectionState$.next(WebSocketState.CONNECTED);
-          this._reconnectAttempts = 0;
 
           // Log successful WebSocket connection with component debug logging
           this.logger.debugComponent('websocket-api', 'WebSocket connection established:', {
@@ -773,24 +768,6 @@ export class WebSocketAdapter {
         reason: event.reason,
         wasClean: event.wasClean,
       });
-
-      // Attempt reconnection if not a clean close and connection is recoverable
-      // AUTOMATIC RECONNECTION LOGIC COMMENTED OUT
-      // if (event.code !== 1000 && this._shouldAttemptReconnection()) {
-      //   this._attemptReconnection();
-      // } else if (event.code !== 1000) {
-      //   // Max reconnect attempts reached
-      //   this._connectionState$.next(WebSocketState.FAILED);
-      //   const wsError: WebSocketError = {
-      //     type: WebSocketErrorType.CONNECTION_FAILED,
-      //     message: `Connection lost and max reconnection attempts (${this._maxReconnectAttempts}) reached`,
-      //     originalError: event,
-      //     isRecoverable: false,
-      //     retryable: false,
-      //   };
-      //   this._lastError = wsError;
-      //   this._errors$.next(wsError);
-      // }
     });
 
     this._socket.addEventListener('error', event => {
@@ -808,65 +785,6 @@ export class WebSocketAdapter {
       this._errors$.next(wsError);
     });
   }
-
-  /**
-   * Check if reconnection should be attempted
-   */
-  // private _shouldAttemptReconnection(): boolean {
-  //   return (
-  //     this._reconnectAttempts < this._maxReconnectAttempts &&
-  //     this._connectionHealth > 0 &&
-  //     (!this._lastError || this._lastError.retryable)
-  //   );
-  // }
-
-  /**
-   * Attempt to reconnect to WebSocket server
-   */
-  // AUTOMATIC RECONNECTION METHOD COMMENTED OUT
-  // private _attemptReconnection(): void {
-  //   if (!this._url || !this._shouldAttemptReconnection()) {
-  //     this.logger.warn('Reconnection not attempted', {
-  //       hasUrl: !!this._url,
-  //       attempts: this._reconnectAttempts,
-  //       maxAttempts: this._maxReconnectAttempts,
-  //       // health: this._connectionHealth, // COMMENTED OUT
-  //       lastErrorRetryable: this._lastError?.retryable,
-  //     });
-  //     return;
-  //   }
-
-  //   this._reconnectAttempts++;
-  //   this._connectionState$.next(WebSocketState.RECONNECTING);
-  //   const delay = this._reconnectDelay * Math.pow(2, this._reconnectAttempts - 1);
-
-  //   this.logger.info('WebSocket attempting reconnection', {
-  //     attempt: this._reconnectAttempts,
-  //     maxAttempts: this._maxReconnectAttempts,
-  //     delay,
-  //     // health: this._connectionHealth, // COMMENTED OUT
-  //     url: this._url.replace(/\?.*$/, ''), // Don't log query params
-  //   });
-
-  //   setTimeout(() => {
-  //     if (this._url && this._shouldAttemptReconnection()) {
-  //       this.connect(this._url).subscribe({
-  //         next: () => {
-  //           this.logger.info('WebSocket reconnection successful');
-  //           // this._updateConnectionHealth(30); // Health boost on successful reconnection - COMMENTED OUT
-  //         },
-  //         error: (error: unknown) => {
-  //           this.logger.warn('WebSocket reconnection failed', {
-  //             error,
-  //             attempt: this._reconnectAttempts,
-  //           });
-  //           // this._updateConnectionHealth(-10); // Health decrease on failed reconnection - COMMENTED OUT
-  //           this._attemptReconnection();
-  //         },
-  //       });
-  //     }
-  //   }, delay);
-  // }
 
   /**
    * Wait for message acknowledgment
@@ -1077,28 +995,6 @@ export class WebSocketAdapter {
       !errorMessage.includes('401') && !errorMessage.includes('403') // && this._connectionHealth > 0 // COMMENTED OUT
     );
   }
-
-  /**
-   * Force reconnection with health reset
-   */
-  // MANUAL RECONNECTION METHOD COMMENTED OUT
-  // forceReconnect(): Observable<void> {
-  //   this.logger.info('Forcing WebSocket reconnection');
-
-  //   // Reset health and error state
-  //   // this._connectionHealth = 100; // COMMENTED OUT
-  //   this._lastError = null;
-  //   this._reconnectAttempts = 0;
-
-  //   // Disconnect and reconnect
-  //   this.disconnect();
-
-  //   if (this._url) {
-  //     return this.connect(this._url);
-  //   } else {
-  //     return throwError(() => new Error('No URL available for reconnection'));
-  //   }
-  // }
 
   /**
    * Validate WebSocket message structure

@@ -6,7 +6,7 @@ export class AddGroupDialog {
   private dialog: Locator;
 
   // SEM@8b364d8d1d4a8b0c8c877c426018225ce1a7ad74: bind the Playwright page and locate the dialog container (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

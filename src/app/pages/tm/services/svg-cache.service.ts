@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { LoggerService } from '@app/core/services/logger.service';
 
 /**
  * Service to manage SVG-related caches across threat model components
@@ -15,9 +14,6 @@ export class SvgCacheService {
 
   // Cache for SVG data URLs to prevent recalculation
   private svgDataUrlCache = new Map<string, string>();
-
-  // SEM@fa838e60ffa1932bc800ea6767510da97633c1e8: inject logger dependency
-  constructor(private logger: LoggerService) {}
 
   /**
    * Check if SVG validation is cached
@@ -85,16 +81,8 @@ export class SvgCacheService {
    */
   // SEM@c8dee1abe874e5b85fe25e7d3bbe1d4f26759478: clear all SVG validation and data URL caches (mutates shared state)
   clearAllCaches(): void {
-    // const validationCount = this.svgValidationCache.size;
-    // const dataUrlCount = this.svgDataUrlCache.size;
-
     this.svgValidationCache.clear();
     this.svgDataUrlCache.clear();
-
-    // this.logger.debugComponent('SvgCacheService', 'SVG caches cleared', {
-    //   validationCacheCleared: validationCount,
-    //   dataUrlCacheCleared: dataUrlCount,
-    // });
   }
 
   /**

@@ -82,10 +82,7 @@ describe('BrandingConfigService', () => {
       createObjectURL: vi.fn().mockReturnValue('blob:mock-url'),
     });
 
-    service = new BrandingConfigService(
-      {} as never, // HttpClient not used (service uses fetch)
-      mockLoggerService as unknown as LoggerService,
-    );
+    service = new BrandingConfigService(mockLoggerService as unknown as LoggerService);
   });
 
   afterEach(() => {

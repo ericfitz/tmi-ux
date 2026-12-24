@@ -13,7 +13,6 @@
  */
 
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -89,10 +88,7 @@ export class BrandingConfigService {
   );
 
   // SEM@2cad9c89b8647548286ab1163fbaa90811eafce6: inject HTTP and logger dependencies (pure)
-  constructor(
-    private http: HttpClient,
-    private logger: LoggerService,
-  ) {}
+  constructor(private logger: LoggerService) {}
 
   // Synchronous getters for procedural code (e.g., report service)
   get organizationName(): string | null {

@@ -2,7 +2,6 @@ import { Injectable } from '@angular/core';
 import { Graph, Node, Edge, Cell } from '@antv/x6';
 import { Subject } from 'rxjs';
 import { LoggerService } from '../../../../core/services/logger.service';
-import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
 import { InfraEdgeService } from '../services/infra-edge.service';
 
 /**
@@ -44,7 +43,6 @@ export class X6EventHandlers {
   // SEM@0c4b0e63a2f170695121de276aae1d8887c94516: inject logger, core operations, and edge service dependencies
   constructor(
     private logger: LoggerService,
-    private x6CoreOps: InfraX6CoreOperationsService,
     private infraEdgeService: InfraEdgeService,
   ) {}
 

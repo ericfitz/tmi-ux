@@ -11,7 +11,6 @@ import { vi, expect, beforeEach, describe, it } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { QuotaService } from './quota.service';
 import { ApiService } from './api.service';
-import { LoggerService } from './logger.service';
 import { UserAPIQuota, WebhookQuota } from '@app/types/quota.types';
 import { AdminUser, AdminUserFilter, ListAdminUsersResponse } from '@app/types/user.types';
 
@@ -21,11 +20,6 @@ describe('QuotaService', () => {
     get: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
-  };
-  let mockLoggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    info: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
   };
 
   // Test data
@@ -81,17 +75,8 @@ describe('QuotaService', () => {
       delete: vi.fn(),
     };
 
-    mockLoggerService = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      error: vi.fn(),
-    };
-
     // Create service with mocked dependencies
-    service = new QuotaService(
-      mockApiService as unknown as ApiService,
-      mockLoggerService as unknown as LoggerService,
-    );
+    service = new QuotaService(mockApiService as unknown as ApiService);
   });
 
   describe('Service Initialization', () => {

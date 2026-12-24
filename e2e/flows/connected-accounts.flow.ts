@@ -12,7 +12,7 @@ export class ConnectedAccountsFlow {
   private prefs: UserPreferencesDialog;
 
   // SEM@b3ead44cf22347220a308a3b5d954272ebc12eb5: initialize navbar and preferences dialog references for connected accounts flow
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.navbar = new NavbarPage(page);
     this.prefs = new UserPreferencesDialog(page);
   }

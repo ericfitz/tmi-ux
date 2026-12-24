@@ -176,7 +176,6 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
 
   // Framework data
   private framework: FrameworkModel | null = null;
-  private frameworks: FrameworkModel[] = [];
 
   // Subscriptions
   private diagramChangeSubscription: Subscription | null = null;
@@ -334,7 +333,6 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       .pipe(this.untilDestroyed())
       .subscribe({
         next: (frameworks: FrameworkModel[]) => {
-          this.frameworks = frameworks;
           this.framework =
             frameworks.find(f => f.name === this.threatModel?.threat_model_framework) || null;
 

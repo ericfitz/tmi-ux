@@ -30,8 +30,8 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuTrigger } from '@angular/material/menu';
-import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { ActivatedRoute, Router } from '@angular/router';
+import { TranslocoModule } from '@jsverse/transloco';
+import { ActivatedRoute } from '@angular/router';
 import { Observable, of, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Cell } from '@antv/x6';
@@ -291,12 +291,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     private logger: LoggerService,
     private cdr: ChangeDetectorRef,
     private route: ActivatedRoute,
-    private router: Router,
     private appDfdOrchestrator: AppDfdOrchestrator,
     private appPersistenceCoordinator: AppPersistenceCoordinator,
     private threatModelService: ThreatModelService,
     private dialog: MatDialog,
-    private translocoService: TranslocoService,
     private collaborationService: DfdCollaborationService,
     private authorizationService: ThreatModelAuthorizationService,
     private cellDataExtractionService: CellDataExtractionService,
@@ -966,33 +964,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         this.logger.error('Error handling node parent change', { error, change });
       },
     });
-  }
-
-  // SEM@5363e7c4d0b545fa288ba6d19aab2853773b39dc: dispatch edge vertex geometry updates to infrastructure for persistence (mutates shared state)
-  private handleEdgeVerticesChanged(edge: any): void {
-    if (!edge || !this.dfdId) {
-      this.logger.warn('Cannot handle edge vertices changed - missing edge or diagram ID');
-      return;
-    }
-
-    const vertices = edge.getVertices();
-    this.logger.debugComponent('DfdComponent', 'Handling edge vertices changed', {
-      edgeId: edge.id,
-      vertices,
-    });
-
-    this.dfdInfrastructure
-      .handleEdgeVerticesChanged(edge.id, vertices, this.dfdId, this.isSystemInitialized)
-      .subscribe({
-        next: () => {
-          this.logger.debugComponent('DfdComponent', 'Edge vertices changed successfully', {
-            edgeId: edge.id,
-          });
-        },
-        error: error => {
-          this.logger.error('Error handling edge vertices changed', { error, edgeId: edge.id });
-        },
-      });
   }
 
   // SEM@01f9ff2e5d302f59de9518564209654d345d9b8d: fetch and render a diagram, then clear selection and apply icons (mutates shared state)

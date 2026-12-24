@@ -30,7 +30,6 @@ import { DiagramNode } from '../../domain/value-objects/diagram-node';
 import { DiagramEdge } from '../../domain/value-objects/diagram-edge';
 import { Point } from '../../domain/value-objects/point';
 import { LoggerService } from '../../../../core/services/logger.service';
-import { InfraEdgeQueryService } from '../services/infra-edge-query.service';
 import { InfraNodeConfigurationService } from '../services/infra-node-configuration.service';
 import { InfraNodeService } from '../services/infra-node.service';
 import { InfraEmbeddingService } from '../services/infra-embedding.service';
@@ -56,12 +55,7 @@ import { AppNotificationService } from '../../application/services/app-notificat
 
 // Import the extracted shape definitions
 import { registerCustomShapes } from './infra-x6-shape-definitions';
-import {
-  getCellLabel,
-  getNodeTypeInfo,
-  setApplicationMetadata,
-  setCellLabel,
-} from '../../utils/x6-cell-extensions';
+import { getCellLabel, setApplicationMetadata, setCellLabel } from '../../utils/x6-cell-extensions';
 import { Metadata } from '../../domain/value-objects/metadata';
 
 /**
@@ -77,7 +71,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
   private _graph: Graph | null = null;
   private readonly _destroy$ = new Subject<void>();
-  private _isConnecting = false;
   private _readOnly = false;
   private _currentEditor: HTMLInputElement | HTMLTextAreaElement | null = null;
 
@@ -114,10 +107,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   private readonly _edgeRemoved$ = new Subject<{ edgeId: string; edge: Edge }>();
   private readonly _selectionChanged$ = new Subject<{ selected: string[]; deselected: string[] }>();
   private readonly _cellContextMenu$ = new Subject<{ cell: Cell; x: number; y: number }>();
-  private readonly _edgeVerticesChanged$ = new Subject<{
-    edgeId: string;
-    vertices: Array<{ x: number; y: number }>;
-  }>();
   private readonly _cellLabelChanged$ = new Subject<{
     cellId: string;
     cellType: 'node' | 'edge';
@@ -149,10 +138,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     y: number;
   }>();
 
-  // Private properties to track previous undo/redo states
-  private _previousCanUndo = false;
-  private _previousCanRedo = false;
-
   // Track edge state for reconnection history (full cell state for accurate history tracking)
   private readonly _edgePreviousStates = new Map<string, WebSocketCell>();
 
@@ -162,7 +147,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   // SEM@6774bae2f845efae6c7636f13727d462e9fb9e6d: inject infrastructure dependencies and register X6 custom shapes and cell extensions (mutates shared state)
   constructor(
     private logger: LoggerService,
-    private readonly _edgeQueryService: InfraEdgeQueryService,
     private readonly _nodeConfigurationService: InfraNodeConfigurationService,
     private readonly _embeddingService: InfraEmbeddingService,
     private readonly _portStateManager: InfraPortStateService,
@@ -266,16 +250,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
   get cellContextMenu$(): Observable<{ cell: Cell; x: number; y: number }> {
     return this._cellContextMenu$.asObservable();
-  }
-
-  /**
-   * Observable for edge vertex changes (immediate, non-debounced)
-   */
-  get edgeVerticesChanged$(): Observable<{
-    edgeId: string;
-    vertices: Array<{ x: number; y: number }>;
-  }> {
-    return this._edgeVerticesChanged$.asObservable();
   }
 
   /**
@@ -1417,9 +1391,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         target: edge.getTarget(),
       });
 
-      // Reset connecting state and update port visibility (consolidated from port visibility setup)
-      this._isConnecting = false;
-
       // Only emit for edges with valid source and target
       const sourceId = edge.getSourceCellId();
       const targetId = edge.getTargetCellId();
@@ -1478,9 +1449,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       this.logger.debugComponent('X6Graph', 'edge:disconnected event', {
         edgeId: edge.id,
       });
-
-      // Reset connecting state and update port visibility using port manager (with history suppression)
-      this._isConnecting = false;
       this._historyCoordinator.executeVisualEffect(this._graph!, () => {
         this._portStateManager.hideUnconnectedPorts(this._graph!);
 
@@ -1507,7 +1475,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       // If edge is being created (has source but no target yet), show all ports for connection
       if (sourceId && !targetId) {
         this.logger.debugComponent('X6Graph', 'Edge creation started - showing all ports');
-        this._isConnecting = true;
         this._historyCoordinator.executeVisualEffect(this._graph!, () => {
           this._portStateManager.showAllPorts(this._graph!);
         });
@@ -1617,64 +1584,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Debug method to check CSS rules affecting edges
-   */
-  // SEM@cd1e8083a933e71b69d89d729371e93ca3104dcd: log CSS rules and SVG styles affecting edge rendering to the debug console (reads DOM)
-  private _debugEdgeStyles(): void {
-    if (!this._graph) return;
-
-    // Check for any CSS rules that might affect edges
-    const styleSheets = Array.from(document.styleSheets);
-    const edgeRules: string[] = [];
-
-    styleSheets.forEach(sheet => {
-      try {
-        const rules = Array.from(sheet.cssRules || []);
-        rules.forEach(rule => {
-          if (rule instanceof CSSStyleRule) {
-            const selector = rule.selectorText;
-            // Check for rules that might affect edges
-            if (
-              selector.includes('edge') ||
-              selector.includes('line') ||
-              selector.includes('path') ||
-              selector.includes('x6-edge') ||
-              selector.includes('svg')
-            ) {
-              const style = rule.style;
-              if (
-                style.stroke !== '' ||
-                style.strokeWidth !== '' ||
-                style.opacity !== '' ||
-                style.visibility !== '' ||
-                style.display !== ''
-              ) {
-                edgeRules.push(`${selector}: ${rule.cssText}`);
-              }
-            }
-          }
-        });
-      } catch {
-        // Ignore cross-origin stylesheets
-      }
-    });
-
-    if (edgeRules.length > 0) {
-      this.logger.debugComponent('X6Graph', 'CSS rules affecting edges:', edgeRules);
-    }
-
-    // Also check inline styles on the graph container
-    const graphContainer = this._graph.container;
-    const svgElement = graphContainer.querySelector('svg');
-    if (svgElement) {
-      this.logger.debugComponent('X6Graph', 'SVG element styles:', {
-        style: svgElement.getAttribute('style'),
-        className: svgElement.getAttribute('class'),
-      });
-    }
-  }
-
-  /**
    * Setup X6 plugins for enhanced functionality
    */
   // SEM@6465757ffb4bb55e54153b12a4bb58e0ca0d9a05: register X6 plugins for snapline, resize, export, and clipboard on the graph (mutates shared state)
@@ -1755,18 +1664,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     this._selectionAdapter.setupSelectionEvents(this._graph, (cell: Cell) => {
       this._handleCellDeletion(cell);
     });
-  }
-
-  /**
-   * Helper function to safely extract node type from node data
-   */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: fetch the domain type string from a graph node's metadata (pure)
-  private _getNodeType(node: Node | null | undefined): string | undefined {
-    if (!node) return undefined;
-
-    // Use getNodeTypeInfo for reliable node type detection
-    const nodeTypeInfo = getNodeTypeInfo(node);
-    return nodeTypeInfo?.type || 'unknown';
   }
 
   /**
@@ -1869,69 +1766,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     this.logger.info(`[DFD] ${cellType} removed with proper cleanup`, {
       cellId: cell.id,
     });
-  }
-
-  /**
-   * Set up tracking for vertex changes on an edge
-   */
-  // SEM@e20ef0678046778c0115f405eebd065716672b88: register an edge vertex-change listener to track drag history and emit vertex events (mutates shared state)
-  private _setupVertexChangeTracking(edge: Edge): void {
-    if (!this._graph) return;
-
-    // Listen for vertex changes on this specific edge
-    // SEM@e20ef0678046778c0115f405eebd065716672b88: handle edge vertex changes by updating drag tracking and emitting the vertices-changed event (mutates shared state)
-    const vertexChangeHandler = ({
-      edge: changedEdge,
-      previous,
-    }: {
-      edge: Edge;
-      previous?: Array<{ x: number; y: number }>;
-    }): void => {
-      if (changedEdge.id === edge.id) {
-        const vertices = changedEdge.getVertices();
-        this.logger.info('[DFD] Edge vertices changed', {
-          edgeId: edge.id,
-          vertexCount: vertices.length,
-          vertices,
-        });
-
-        // Check if this is a vertex drag operation
-        if (this._historyCoordinator.isDragInProgress(edge.id)) {
-          // This is part of a vertex drag operation - update tracking
-          this._historyCoordinator.updateDragTracking(edge.id);
-          this.logger.debugComponent('X6Graph', 'Updated drag tracking for edge vertices', {
-            edgeId: edge.id,
-            vertexCount: vertices.length,
-          });
-        } else {
-          // This might be the start of a vertex drag or a programmatic change
-          // Start tracking in case this becomes a drag operation
-          // The event's previous vertices are the state before this drag; an
-          // edge drawn without bends has no vertices prop, so none is [].
-          this._historyCoordinator.startDragTracking(edge.id, 'vertex', {
-            vertices: (previous ?? []).map(v => ({ x: v.x, y: v.y })),
-          });
-        }
-
-        // Update the edge metadata with new vertices
-        setApplicationMetadata(
-          edge,
-          'vertices',
-          JSON.stringify(vertices.map((v: { x: number; y: number }) => ({ x: v.x, y: v.y }))),
-        );
-
-        // Always emit immediate vertex change event for UI responsiveness
-        this._edgeVerticesChanged$.next({
-          edgeId: edge.id,
-          vertices: vertices.map((v: { x: number; y: number }) => ({ x: v.x, y: v.y })),
-        });
-      }
-    };
-
-    // Add the event listener
-    this._graph.on('edge:change:vertices', vertexChangeHandler);
-
-    // No need to store handler references in metadata
   }
 
   /**
@@ -2258,44 +2092,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Check if port data changes are only visibility-related (should be excluded from history)
-   */
-  // SEM@f670c0df72840778e6cd2e4f9a51583bcbd5e036: check whether port attribute changes are visibility-only and should be excluded from history (pure)
-  private _isOnlyPortVisibilityChanges(portData: any): boolean {
-    // Navigate through the nested structure: attrs -> circle -> style -> visibility
-    if (portData.attrs && typeof portData.attrs === 'object') {
-      const attrsKeys = Object.keys(portData.attrs);
-      return attrsKeys.every(attrKey => {
-        if (
-          attrKey === 'circle' &&
-          portData.attrs[attrKey] &&
-          typeof portData.attrs[attrKey] === 'object'
-        ) {
-          const circleData = portData.attrs[attrKey];
-          const circleKeys = Object.keys(circleData);
-          return circleKeys.every(circleKey => {
-            if (
-              circleKey === 'style' &&
-              circleData[circleKey] &&
-              typeof circleData[circleKey] === 'object'
-            ) {
-              const styleData = circleData[circleKey];
-              const styleKeys = Object.keys(styleData);
-              // Only allow visibility changes
-              return styleKeys.every(styleKey => styleKey === 'visibility');
-            }
-            return false; // Other circle attributes are not allowed
-          });
-        }
-        return false; // Other attrs are not allowed
-      });
-    }
-    // If no attrs, check if there are any other properties that would make this non-visual
-    const portKeys = Object.keys(portData);
-    return portKeys.length === 0 || portKeys.every(key => key === 'attrs');
-  }
-
-  /**
    * Schedule initial resize to ensure graph fits container properly
    */
   // SEM@3d6e88ab6055c2e5493011c1bdff43e1f3bb8e24: schedule a deferred resize of the graph to fit its container (mutates shared state)
@@ -2400,56 +2196,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       };
     }
     return {};
-  }
-
-  /**
-   * Find the actual paths of attributes that changed between current and previous
-   */
-  // SEM@f670c0df72840778e6cd2e4f9a51583bcbd5e036: compute the attribute paths that differ between two cell state objects (pure)
-  private _findActualAttributeChanges(current: any, previous: any): string[] {
-    const changes: string[] = [];
-
-    // SEM@f670c0df72840778e6cd2e4f9a51583bcbd5e036: recursively collect changed key paths between two objects (pure)
-    const findChangesInObject = (curr: any, prev: any, path = '') => {
-      if (!curr || !prev || typeof curr !== 'object' || typeof prev !== 'object') {
-        // If either is not an object, compare directly
-        if (curr !== prev) {
-          changes.push(path || 'root');
-        }
-        return;
-      }
-
-      // Check all keys in current object
-      for (const key of Object.keys(curr)) {
-        const currentPath = path ? `${path}/${key}` : key;
-        const currentValue = curr[key];
-        const previousValue = prev[key];
-
-        if (
-          typeof currentValue === 'object' &&
-          currentValue !== null &&
-          typeof previousValue === 'object' &&
-          previousValue !== null
-        ) {
-          // Recurse into nested objects
-          findChangesInObject(currentValue, previousValue, currentPath);
-        } else if (currentValue !== previousValue) {
-          // Value changed
-          changes.push(currentPath);
-        }
-      }
-
-      // Check for keys that were removed (exist in previous but not current)
-      for (const key of Object.keys(prev)) {
-        if (!(key in curr)) {
-          const currentPath = path ? `${path}/${key}` : key;
-          changes.push(currentPath);
-        }
-      }
-    };
-
-    findChangesInObject(current, previous);
-    return changes;
   }
 
   /**

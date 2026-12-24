@@ -81,7 +81,6 @@ describe('AppDfdOrchestrator', () => {
   let mockAppHistoryService: any;
   let mockAppOperationRejectionHandler: any;
   let mockAppOperationStateManager: any;
-  let mockMatDialog: any;
 
   beforeEach(() => {
     // Create all required mocks
@@ -296,11 +295,6 @@ describe('AppDfdOrchestrator', () => {
       executeVisualEffect: vi.fn((graph: any, operation: () => any) => operation()),
     };
 
-    mockMatDialog = {
-      open: vi.fn(),
-      closeAll: vi.fn(),
-    };
-
     // Create mock container element
     mockContainerElement = document.createElement('div');
     mockContainerElement.style.width = '800px';
@@ -328,7 +322,6 @@ describe('AppDfdOrchestrator', () => {
       mockDfdStateStore,
       mockAppDiagramResyncService,
       mockAppOperationRejectionHandler,
-      mockMatDialog,
     );
   });
 
@@ -582,7 +575,6 @@ describe('AppDfdOrchestrator', () => {
         mockDfdStateStore,
         mockAppDiagramResyncService,
         mockAppOperationRejectionHandler,
-        mockMatDialog,
       );
 
       return new Promise<void>((resolve, reject) => {

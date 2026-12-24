@@ -41,7 +41,6 @@ import { extractHttpErrorDetails } from '@app/shared/utils/http-error.utils';
 // SEM@ba5d0e1d381b7e38396c9091df6b2e69266a7a1d: HTTP client wrapper with retry, timeout, and error handling for all API calls
 export class ApiService {
   private apiUrl = environment.apiUrl;
-  private readonly DEFAULT_TIMEOUT = 30000; // 30 seconds
   private readonly SAVE_TIMEOUT = 45000; // 45 seconds for save operations
   private readonly DEFAULT_RETRY_DELAY = 1000; // 1 second fallback for 429 without Retry-After
   private readonly MAX_RETRY_DELAY = 30000; // Cap Retry-After at 30 seconds

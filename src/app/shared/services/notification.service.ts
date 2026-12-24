@@ -26,8 +26,6 @@ interface SaveErrorNotification {
 })
 // SEM@9bbddd20c1a355788e020707ed179a55cd0de167: dispatch user-visible error and connection snackbar notifications with spam prevention
 export class NotificationService {
-  // Track shown notifications to prevent spam
-  private _shownNotifications = new Set<string>();
   private _lastConnectionErrorTime?: Date;
   private _connectionErrorCooldown = 30000; // 30 seconds
 

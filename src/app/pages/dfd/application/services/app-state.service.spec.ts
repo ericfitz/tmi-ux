@@ -10,7 +10,6 @@ import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { AppStateService, DfdDiagramState, SyncState } from './app-state.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
-import { ThreatModelService } from '../../../tm/services/threat-model.service';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { DfdStateStore } from '../../state/dfd.state';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
@@ -26,9 +25,6 @@ describe('AppStateService', () => {
   };
   let mockCollaborationService: {
     updateAllParticipants: ReturnType<typeof vi.fn>;
-  };
-  let mockThreatModelService: {
-    getDiagramById: ReturnType<typeof vi.fn>;
   };
   let mockHistoryCoordinator: {
     stateEvents$: Subject<any>;
@@ -58,10 +54,6 @@ describe('AppStateService', () => {
       updateAllParticipants: vi.fn(),
     };
 
-    mockThreatModelService = {
-      getDiagramById: vi.fn(),
-    };
-
     mockHistoryCoordinator = {
       stateEvents$: new Subject(),
     };
@@ -84,7 +76,6 @@ describe('AppStateService', () => {
       // Partial collaborators: only the members under test are stubbed
       partialMock<InfraDfdWebsocketAdapter>(mockWebSocketService),
       partialMock<DfdCollaborationService>(mockCollaborationService),
-      partialMock<ThreatModelService>(mockThreatModelService),
       partialMock<DfdStateStore>(mockDfdStateStore),
       partialMock<AppOperationStateManager>(mockHistoryCoordinator),
       partialMock<AppWebSocketEventProcessor>(mockEventProcessor),

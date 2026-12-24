@@ -12,7 +12,6 @@
 import { Injectable } from '@angular/core';
 import { Observable, Subject, BehaviorSubject, of, throwError, combineLatest } from 'rxjs';
 import { map, catchError, tap, switchMap, filter } from 'rxjs/operators';
-import { MatDialog } from '@angular/material/dialog';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AuthService } from '../../../../auth/services/auth.service';
@@ -146,7 +145,6 @@ export class AppDfdOrchestrator {
     private readonly dfdStateStore: DfdStateStore,
     private readonly appDiagramResyncService: AppDiagramResyncService,
     private readonly appOperationRejectionHandler: AppOperationRejectionHandler,
-    private readonly dialog: MatDialog,
   ) {
     // this.logger.debugComponent('AppDfdOrchestrator', 'AppDfdOrchestrator initialized (simplified autosave)');
     this._setupEventIntegration();

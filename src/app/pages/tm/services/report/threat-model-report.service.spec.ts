@@ -18,7 +18,6 @@ import {
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import type { LoggerService } from '../../../../core/services/logger.service';
 import type { TranslocoService } from '@jsverse/transloco';
-import type { LanguageService } from '../../../../i18n/language.service';
 import type { BrandingConfigService } from '../../../../core/services/branding-config.service';
 import type { ThreatModel } from '../../models/threat-model.model';
 
@@ -54,7 +53,6 @@ describe('ThreatModelReportService', () => {
     getAvailableLangs: ReturnType<typeof vi.fn>;
     getTranslation: ReturnType<typeof vi.fn>;
   };
-  let mockLanguageService: Record<string, never>;
   let mockBrandingConfig: {
     dataClassification: string | null;
     confidentialityWarning: string | null;
@@ -80,8 +78,6 @@ describe('ThreatModelReportService', () => {
       getTranslation: vi.fn().mockReturnValue({}),
     };
 
-    mockLanguageService = {};
-
     mockBrandingConfig = {
       dataClassification: null,
       confidentialityWarning: null,
@@ -103,7 +99,6 @@ describe('ThreatModelReportService', () => {
       service = new ThreatModelReportService(
         mockLogger as unknown as LoggerService,
         mockTransloco as unknown as TranslocoService,
-        mockLanguageService as unknown as LanguageService,
         mockBrandingConfig as unknown as BrandingConfigService,
       );
     });

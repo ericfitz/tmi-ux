@@ -6,7 +6,6 @@ import { TeamMembersDialog } from '../dialogs/team-members.dialog';
 import { ResponsiblePartiesDialog } from '../dialogs/responsible-parties.dialog';
 import { RelatedTeamsDialog } from '../dialogs/related-teams.dialog';
 import { DeleteConfirmDialog } from '../dialogs/delete-confirm.dialog';
-import { MetadataDialog } from '../dialogs/metadata.dialog';
 import { UserPickerDialog } from '../dialogs/user-picker.dialog';
 
 // SEM@bb65e02191d3f75c13fdb0a10b75f2837d573933: E2E page-object facade orchestrating team CRUD and sub-dialog flows
@@ -18,7 +17,6 @@ export class TeamFlow {
   private responsiblePartiesDialog: ResponsiblePartiesDialog;
   private relatedTeamsDialog: RelatedTeamsDialog;
   private deleteConfirmDialog: DeleteConfirmDialog;
-  private metadataDialog: MetadataDialog;
 
   // SEM@d7c4da22330e2aa1eb04b7b122520ad2b0596635: build all page-object and dialog handles for the team flow (pure)
   constructor(private page: Page) {
@@ -29,7 +27,6 @@ export class TeamFlow {
     this.responsiblePartiesDialog = new ResponsiblePartiesDialog(page);
     this.relatedTeamsDialog = new RelatedTeamsDialog(page);
     this.deleteConfirmDialog = new DeleteConfirmDialog(page);
-    this.metadataDialog = new MetadataDialog(page);
   }
 
   // SEM@d7c4da22330e2aa1eb04b7b122520ad2b0596635: build a team via the create dialog and await the POST response

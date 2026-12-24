@@ -5,7 +5,7 @@ export class TeamMembersDialog {
   private dialog: Locator;
 
   // SEM@59474862db1ccee537e9baf62e9f21022290763f: bind the team members page object to the Playwright page (pure)
-  constructor(private page: Page) {
+  constructor(page: Page) {
     this.dialog = page.locator('mat-dialog-container');
   }
 

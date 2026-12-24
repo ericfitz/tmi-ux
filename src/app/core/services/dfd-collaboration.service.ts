@@ -266,58 +266,6 @@ export class DfdCollaborationService implements OnDestroy {
   }
 
   /**
-   * Maps AuthService user profile to AsyncAPI User object
-   * @param userProfile User profile from AuthService
-   * @returns AsyncAPI-compliant User object
-   */
-  // SEM@6139f6cfb7b219f0caf748fc0d1464fc55587fd1: convert an auth user profile to an AsyncAPI-compliant user object (pure)
-  private _mapToAsyncApiUser(userProfile: {
-    provider: string;
-    provider_id: string;
-    email: string;
-    display_name: string;
-  }): User {
-    return {
-      principal_type: 'user',
-      provider: userProfile.provider,
-      provider_id: userProfile.provider_id,
-      email: userProfile.email,
-      display_name: userProfile.display_name,
-    };
-  }
-
-  /**
-   * Matches a User object from server with current user
-   * Uses provider + provider_id first, falls back to email
-   * @param user User object from server
-   * @returns true if user matches current authenticated user
-   */
-  // SEM@6139f6cfb7b219f0caf748fc0d1464fc55587fd1: match a server user against the authenticated user by provider identity or email (pure)
-  private _isCurrentUser(user: User): boolean {
-    const currentProfile = this._authService.userProfile;
-    if (!currentProfile) {
-      return false;
-    }
-
-    // Primary: match by provider + provider_id
-    if (
-      user.provider &&
-      user.provider_id &&
-      user.provider === currentProfile.provider &&
-      user.provider_id === currentProfile.provider_id
-    ) {
-      return true;
-    }
-
-    // Fallback: match by email
-    if (user.email && user.email === currentProfile.email) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
    * Extracts identifier for user (provider_id with email fallback)
    * @param user User object from server
    * @returns User identifier string

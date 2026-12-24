@@ -14,7 +14,6 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslocoService } from '@jsverse/transloco';
 import { ThreatModelAuthorizationService } from '@app/pages/tm/services/threat-model-authorization.service';
-import { ThemeService } from '../../services/theme.service';
 import { ClientCredentialService } from '../../services/client-credential.service';
 import { UserPreferencesService } from '../../services/user-preferences.service';
 import { UserService } from '../../services/user.service';
@@ -48,11 +47,6 @@ describe('UserPreferencesDialogComponent', () => {
       logout: vi.fn(),
     };
     const dialog = { open: vi.fn() };
-    const themeService = {
-      getCurrentTheme: vi.fn(),
-      observeTheme: vi.fn(),
-      setThemeMode: vi.fn(),
-    };
     const userPreferencesService = {
       getPreferences: vi.fn().mockReturnValue({
         animations: true,
@@ -85,7 +79,6 @@ describe('UserPreferencesDialogComponent', () => {
         partialMock<IAuthService>(authService),
         loggerService,
         partialMock<MatDialog>(dialog),
-        partialMock<ThemeService>(themeService),
         partialMock<UserPreferencesService>(userPreferencesService),
         partialMock<ThreatModelAuthorizationService>(threatModelAuthService),
         partialMock<ClientCredentialService>(clientCredentialService),

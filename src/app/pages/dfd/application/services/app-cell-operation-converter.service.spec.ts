@@ -10,7 +10,6 @@ import '@angular/compiler';
 import { vi, expect, beforeEach, describe, it } from 'vitest';
 import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
 import { Cell } from '../../../../core/types/websocket-message.types';
-import { type MockLoggerService, createTypedMockLoggerService } from '../../../../../testing/mocks';
 import {
   CreateNodeOperation,
   UpdateNodeOperation,
@@ -22,14 +21,11 @@ import {
 
 describe('AppCellOperationConverterService', () => {
   let service: AppCellOperationConverterService;
-  let mockLogger: MockLoggerService;
 
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockLogger = createTypedMockLoggerService();
-
-    service = new AppCellOperationConverterService(mockLogger);
+    service = new AppCellOperationConverterService();
   });
 
   describe('convertCellsToOperations', () => {

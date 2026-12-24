@@ -15,7 +15,6 @@ import { Cell } from '../../../../core/types/websocket-message.types';
 import { OperationContext } from '../../types/graph-operation.types';
 import { type MockLoggerService, createTypedMockLoggerService } from '../../../../../testing/mocks';
 import type { AppStateService } from './app-state.service';
-import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
@@ -24,10 +23,6 @@ import { partialMock } from '@testing/partial-mock';
 describe('AppHistoryService', () => {
   let service: AppHistoryService;
   let mockLogger: MockLoggerService;
-  let mockCollaborationService: {
-    getCurrentUserEmail: ReturnType<typeof vi.fn>;
-    isCollaborating: ReturnType<typeof vi.fn>;
-  };
   let mockGraphOperationManager: {
     execute: ReturnType<typeof vi.fn>;
   };
@@ -90,11 +85,6 @@ describe('AppHistoryService', () => {
 
     mockLogger = createTypedMockLoggerService();
 
-    mockCollaborationService = {
-      getCurrentUserEmail: vi.fn(() => 'test@example.com'),
-      isCollaborating: vi.fn(() => false),
-    };
-
     mockGraphOperationManager = {
       execute: vi.fn(() =>
         of({ success: true, operationType: 'add-node' as const, affectedCellIds: ['cell-1'] }),
@@ -144,8 +134,6 @@ describe('AppHistoryService', () => {
 
     service = new AppHistoryService(
       mockLogger,
-      // Partial collaborators: only the members under test are stubbed
-      partialMock<DfdCollaborationService>(mockCollaborationService),
       partialMock<AppGraphOperationManager>(mockGraphOperationManager),
       mockAppStateService,
       partialMock<AppCellOperationConverterService>(mockCellOperationConverter),
@@ -355,8 +343,6 @@ describe('AppHistoryService', () => {
     it('should fail if not initialized', async () => {
       const uninitializedService = new AppHistoryService(
         mockLogger,
-        // Partial collaborators: only the members under test are stubbed
-        partialMock<DfdCollaborationService>(mockCollaborationService),
         partialMock<AppGraphOperationManager>(mockGraphOperationManager),
         mockAppStateService,
         partialMock<AppCellOperationConverterService>(mockCellOperationConverter),

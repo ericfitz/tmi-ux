@@ -648,9 +648,6 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
   /** Rows that failed validation on the last save attempt, keyed by row index */
   validationIssues = new Map<number, AuthorizationIssueCode>();
 
-  /** Index of the row currently being edited (for autocomplete context) */
-  private _activeRowIndex = -1;
-
   // SEM@168dbc74d5ae125f3c4201fe5d17c3334874b6bf: inject dialog, auth, provider adapter, and autocomplete dependencies
   constructor(
     public dialogRef: MatDialogRef<PermissionsDialogComponent>,
@@ -1162,8 +1159,6 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
       this.autocompleteSuggestions = [];
       return;
     }
-
-    this._activeRowIndex = index;
     this.autocompleteTrigger$.next({
       term: input.value,
       principalType: auth.principal_type,

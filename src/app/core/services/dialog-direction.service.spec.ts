@@ -12,7 +12,6 @@ import { BehaviorSubject, Subscription } from 'rxjs';
 import { DialogDirectionService } from './dialog-direction.service';
 import { LanguageService } from '../../i18n/language.service';
 import { MatDialog } from '@angular/material/dialog';
-import { Directionality } from '@angular/cdk/bidi';
 import { partialMock } from '@testing/partial-mock';
 
 describe('DialogDirectionService', () => {
@@ -20,7 +19,6 @@ describe('DialogDirectionService', () => {
   let mockLanguageService: {
     direction$: BehaviorSubject<'ltr' | 'rtl'>;
   };
-  let mockDirectionality: Partial<Directionality>;
   let mockDialog: {
     closeAll: ReturnType<typeof vi.fn>;
   };
@@ -41,11 +39,6 @@ describe('DialogDirectionService', () => {
       direction$: new BehaviorSubject<'ltr' | 'rtl'>('ltr'),
     };
 
-    // Create mock for Directionality
-    mockDirectionality = {
-      value: 'ltr',
-    };
-
     // Create mock for MatDialog
     mockDialog = {
       closeAll: vi.fn(),
@@ -64,7 +57,6 @@ describe('DialogDirectionService', () => {
     // Create service with mocks
     service = new DialogDirectionService(
       partialMock<LanguageService>(mockLanguageService),
-      mockDirectionality as Directionality,
       partialMock<MatDialog>(mockDialog),
       mockDocument as unknown as Document,
     );
