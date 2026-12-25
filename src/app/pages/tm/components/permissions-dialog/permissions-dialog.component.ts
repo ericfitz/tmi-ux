@@ -52,6 +52,8 @@ import { LoggerService } from '@app/core/services/logger.service';
  */
 export interface AuthorizationWithSubject extends Authorization {
   _subject?: string;
+  /** The stored provider_id belongs to the row's previous provider or principal type */
+  _providerIdStale?: boolean;
 }
 
 export interface PermissionsDialogData {
@@ -792,7 +794,11 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
   updatePermissionPrincipalType(index: number, event: { value: 'user' | 'group' }): void {
     if (index >= 0 && index < this.permissionsDataSource.data.length) {
       this.clearRowIssue(index);
-      this.permissionsDataSource.data[index].principal_type = event.value;
+      const auth = this.permissionsDataSource.data[index] as AuthorizationWithSubject;
+      if (auth.email && auth.principal_type !== event.value) {
+        auth._providerIdStale = true;
+      }
+      auth.principal_type = event.value;
       this.permissionsTable.renderRows();
     }
   }
@@ -806,6 +812,9 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
     if (index >= 0 && index < this.permissionsDataSource.data.length) {
       this.clearRowIssue(index);
       const auth = this.permissionsDataSource.data[index];
+      if (auth.email && auth.provider !== event.value) {
+        (auth as AuthorizationWithSubject)._providerIdStale = true;
+      }
       auth.provider = event.value;
 
       // Auto-constrain principal type if current type is invalid for this provider

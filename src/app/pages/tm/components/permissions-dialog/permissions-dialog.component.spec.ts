@@ -799,6 +799,25 @@ describe('PermissionsDialogComponent', () => {
 
       expect(component.permissionsDataSource.data[0].principal_type).toBe('user');
     });
+
+    it.each([
+      ['provider', () => component.updatePermissionProvider(0, { value: 'google' })],
+      ['principal type', () => component.updatePermissionPrincipalType(0, { value: 'group' })],
+    ])('should not submit the stored provider_id after the %s changes', (_what, change) => {
+      component.permissionsTable = { renderRows: vi.fn() } as never;
+      component.ngOnInit();
+      const row = component.permissionsDataSource.data[0] as AuthorizationWithSubject;
+      row.provider = 'github';
+      row.provider_id = '1234567890';
+      row.email = 'user@example.com';
+      row._subject = 'user@example.com';
+
+      change();
+
+      const [prepared] = authorizationPrepare.prepareForApi([row]);
+      expect(prepared.provider_id).not.toBe('1234567890');
+      expect(prepared).not.toHaveProperty('_providerIdStale');
+    });
   });
 
   describe('autocomplete', () => {

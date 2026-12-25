@@ -96,30 +96,60 @@ export class AuthorizationPrepareService {
     // Extract subject from temporary field if it exists
     interface AuthorizationWithSubject extends Authorization {
       _subject?: string;
+      _providerIdStale?: boolean;
       display_name?: string;
     }
     const authWithSubject = auth as AuthorizationWithSubject;
     const subject = authWithSubject._subject || auth.email || auth.provider_id || '';
 
-    // Parse subject into provider_id and email based on rules
-    const parsed = this.parseSubject(subject, auth.provider, auth.principal_type);
+    const identity = this.resolveIdentity(auth, subject);
 
     // Create prepared authorization with transformed values
     const prepared: Authorization = {
       ...auth,
       provider: this.providerAdapter.transformProviderForApi(auth.provider),
-      provider_id: parsed.provider_id,
-      email: parsed.email,
+      provider_id: identity.provider_id,
+      email: identity.email,
     };
 
     // Remove temporary _subject field if it exists
     const preparedWithSubject = prepared as AuthorizationWithSubject;
     delete preparedWithSubject._subject;
+    delete preparedWithSubject._providerIdStale;
 
     // Remove read-only display_name field (server-managed response-only field)
     delete preparedWithSubject.display_name;
 
     return prepared;
+  }
+
+  /**
+   * Resolve the identity a row names, in submission shape.
+   *
+   * A saved row carries the identity the server assigned it (provider_id is the
+   * provider's own id, not necessarily the email the subject field displays), so
+   * that identity is kept while the subject still names it. Otherwise the subject
+   * is parsed; a typed email is submitted with an empty provider_id, because
+   * email resolution awaits ericfitz/tmi#1375.
+   *
+   * @param auth - The authorization row as it was loaded or last edited
+   * @param subject - The value shown in the row's subject field
+   * @returns provider_id and email
+   */
+  private resolveIdentity(
+    auth: Authorization & { _providerIdStale?: boolean },
+    subject: string,
+  ): { provider_id: string; email: string | undefined } {
+    const trimmed = subject.trim();
+    const parsed = this.parseSubject(trimmed, auth.provider, auth.principal_type);
+    const unchanged =
+      trimmed === (auth.email ?? '').trim() || trimmed === (auth.provider_id ?? '').trim();
+    const storedId = auth._providerIdStale ? '' : auth.provider_id?.trim();
+
+    if (unchanged && storedId) {
+      return { provider_id: storedId, email: auth.email?.trim() || parsed.email };
+    }
+    return parsed;
   }
 
   /**
