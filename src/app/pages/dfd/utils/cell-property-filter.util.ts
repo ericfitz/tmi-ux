@@ -707,27 +707,6 @@ function filterEdgeAttrs(
   return filtered;
 }
 
-/**
- * Allowed keys within an EdgeLabel's attrs.text per OpenAPI schema.
- * The editor also writes textAnchor, dominantBaseline and textVerticalAnchor for X6
- * rendering; those are not part of the schema and are removed for the API (X6's default
- * edge label supplies centered anchors when a diagram is reloaded).
- */
-const EDGE_LABEL_TEXT_ALLOWED = ['text', 'fontSize', 'fill', 'fontFamily'] as const;
-
-/**
- * Allowed keys within an EdgeLabel position object (LabelPositionObject) per OpenAPI schema.
- */
-const EDGE_LABEL_POSITION_ALLOWED = ['distance', 'offset', 'angle', 'options'] as const;
-const EDGE_LABEL_OFFSET_ALLOWED = ['x', 'y'] as const;
-const EDGE_LABEL_POSITION_OPTIONS_ALLOWED = [
-  'absoluteDistance',
-  'reverseDistance',
-  'absoluteOffset',
-  'keepGradient',
-  'ensureLegibility',
-] as const;
-
 function pickKeys(
   source: Record<string, unknown>,
   allowed: readonly string[],
@@ -752,12 +731,15 @@ function filterEdgeLabelPosition(position: unknown): unknown {
   if (!isPlainObject(position)) {
     return position;
   }
-  const filtered = pickKeys(position, EDGE_LABEL_POSITION_ALLOWED);
+  const filtered = pickKeys(position, Object.keys(EDGE_LABEL_POSITION_KEYS));
   if (isPlainObject(filtered['offset'])) {
-    filtered['offset'] = pickKeys(filtered['offset'], EDGE_LABEL_OFFSET_ALLOWED);
+    filtered['offset'] = pickKeys(filtered['offset'], Object.keys(EDGE_LABEL_OFFSET_KEYS));
   }
   if (isPlainObject(filtered['options'])) {
-    filtered['options'] = pickKeys(filtered['options'], EDGE_LABEL_POSITION_OPTIONS_ALLOWED);
+    filtered['options'] = pickKeys(
+      filtered['options'],
+      Object.keys(EDGE_LABEL_POSITION_OPTIONS_KEYS),
+    );
   }
   return filtered;
 }
@@ -774,7 +756,7 @@ function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown
   if (isPlainObject(attrs)) {
     const filteredAttrs: Record<string, unknown> = {};
     if (isPlainObject(attrs['text'])) {
-      filteredAttrs['text'] = pickKeys(attrs['text'], EDGE_LABEL_TEXT_ALLOWED);
+      filteredAttrs['text'] = pickKeys(attrs['text'], Object.keys(EDGE_LABEL_TEXT_KEYS));
     }
     filtered['attrs'] = filteredAttrs;
   }
@@ -787,6 +769,11 @@ type ApiEdgeTerminal = components['schemas']['EdgeTerminal'];
 type ApiPortConfiguration = components['schemas']['PortConfiguration'];
 type ApiNodePosition = NonNullable<components['schemas']['Node']['position']>;
 type ApiNodeSize = NonNullable<components['schemas']['Node']['size']>;
+type ApiEdgeLabel = components['schemas']['EdgeLabel'];
+type ApiEdgeLabelAttrs = NonNullable<ApiEdgeLabel['attrs']>;
+type ApiEdgeLabelPosition = Extract<NonNullable<ApiEdgeLabel['position']>, object>;
+type ApiEdgeRouter = Extract<components['schemas']['EdgeRouter'], object>;
+type ApiEdgeConnector = Extract<components['schemas']['EdgeConnector'], object>;
 
 /**
  * Key sets of the closed (additionalProperties: false) nested cell objects. Each is checked
@@ -811,7 +798,39 @@ const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies
   true
 >;
 /** EdgeRouter and EdgeConnector objects are {name, args}; args is open (additionalProperties: true). */
-const NAME_ARGS_KEYS = { name: true, args: true } as const;
+const NAME_ARGS_KEYS = { name: true, args: true } as const satisfies Record<
+  keyof (ApiEdgeRouter & ApiEdgeConnector),
+  true
+>;
+/**
+ * Keys within an EdgeLabel (additionalProperties: false at every level). The editor also
+ * writes textAnchor, dominantBaseline and textVerticalAnchor in attrs.text for X6
+ * rendering; those are not part of the schema and are removed for the API (X6's default
+ * edge label supplies centered anchors when a diagram is reloaded).
+ */
+const EDGE_LABEL_TEXT_KEYS = {
+  text: true,
+  fontSize: true,
+  fill: true,
+  fontFamily: true,
+} as const satisfies Record<keyof NonNullable<ApiEdgeLabelAttrs['text']>, true>;
+const EDGE_LABEL_POSITION_KEYS = {
+  distance: true,
+  offset: true,
+  angle: true,
+  options: true,
+} as const satisfies Record<keyof ApiEdgeLabelPosition, true>;
+const EDGE_LABEL_OFFSET_KEYS = { x: true, y: true } as const satisfies Record<
+  keyof Extract<NonNullable<ApiEdgeLabelPosition['offset']>, object>,
+  true
+>;
+const EDGE_LABEL_POSITION_OPTIONS_KEYS = {
+  absoluteDistance: true,
+  reverseDistance: true,
+  absoluteOffset: true,
+  keepGradient: true,
+  ensureLegibility: true,
+} as const satisfies Record<keyof NonNullable<ApiEdgeLabelPosition['options']>, true>;
 
 /**
  * Filter a closed nested cell object (position, size, source, target, ports, router,
