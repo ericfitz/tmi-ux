@@ -14,6 +14,7 @@ import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
+import { AppStateService, DfdDiagramState } from '../../application/services/app-state.service';
 
 import { createTypedMockLoggerService } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
@@ -76,6 +77,7 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
   let adapter: InfraX6GraphAdapter;
   let graph: Graph;
   let container: HTMLElement;
+  let diagramState: { isApplyingUndoRedo: boolean; isApplyingRemoteChange: boolean };
   let historyCoordinator: {
     dragCompletions$: Subject<unknown>;
     isDragInProgress: ReturnType<typeof vi.fn>;
@@ -96,6 +98,7 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       startDragTracking: vi.fn((id: string) => active.add(id)),
       updateDragTracking: vi.fn(),
     };
+    diagramState = { isApplyingUndoRedo: false, isApplyingRemoteChange: false };
 
     adapter = new InfraX6GraphAdapter(
       createTypedMockLoggerService(),
@@ -113,6 +116,9 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       partialMock<AppOperationStateManager>(historyCoordinator),
       partialMock({}),
       partialMock({}),
+      partialMock<AppStateService>({
+        getCurrentState: () => partialMock<DfdDiagramState>(diagramState),
+      }),
     );
     adapter['_graph'] = graph;
   });
@@ -146,6 +152,22 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       position: { x: 100, y: 100 },
     });
   });
+
+  // #1103: the completion would fire after these flags are reset and record the
+  // change as a new drag, clearing the redo stack.
+  it.each(['isApplyingUndoRedo', 'isApplyingRemoteChange'] as const)(
+    'does not start tracking a move or resize while %s',
+    flag => {
+      adapter['_setupEventListeners']();
+      const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 140, height: 60 });
+      diagramState[flag] = true;
+
+      node.setPosition(50, 60);
+      node.resize(180, 90, { direction: 'top-left' });
+
+      expect(historyCoordinator.startDragTracking).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // #1091: the drag history entry is sent as WebSocket `update` data, which the

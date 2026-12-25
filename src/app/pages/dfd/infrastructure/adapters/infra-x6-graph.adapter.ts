@@ -52,6 +52,7 @@ import {
 } from '../../application/services/app-operation-state-manager.service';
 import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
 import { AppNotificationService } from '../../application/services/app-notification.service';
+import { AppStateService } from '../../application/services/app-state.service';
 
 // Import the extracted shape definitions
 import { registerCustomShapes } from './infra-x6-shape-definitions';
@@ -159,6 +160,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     private readonly _historyCoordinator: AppOperationStateManager,
     private readonly _x6CoreOps: InfraX6CoreOperationsService,
     private readonly _injector: Injector,
+    private readonly _appStateService: AppStateService,
   ) {
     // Register custom shapes for DFD diagrams
     registerCustomShapes();
@@ -1246,7 +1248,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
               nodeId: node.id,
               position: currentPos,
             });
-          } else {
+          } else if (!this._isApplyingHistoryOrRemoteChange()) {
             // This might be the start of a drag or a programmatic move
             // Start tracking in case this becomes a drag operation
             // Record the size too: a resize from the top or left handle can
@@ -1288,7 +1290,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
               nodeId: node.id,
               size: current,
             });
-          } else {
+          } else if (!this._isApplyingHistoryOrRemoteChange()) {
             // This might be the start of a resize or a programmatic size change
             // Start tracking in case this becomes a resize operation
             // Record the position too: a resize from the top or left handle
@@ -2049,6 +2051,16 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         });
       }
     }, 0);
+  }
+
+  /**
+   * Whether a geometry change comes from undo/redo or a collaborator rather
+   * than the user. Such a change must not start drag tracking: the completion
+   * fires after these flags are reset and would record it as a new drag.
+   */
+  private _isApplyingHistoryOrRemoteChange(): boolean {
+    const state = this._appStateService.getCurrentState();
+    return state.isApplyingUndoRedo || state.isApplyingRemoteChange;
   }
 
   /**

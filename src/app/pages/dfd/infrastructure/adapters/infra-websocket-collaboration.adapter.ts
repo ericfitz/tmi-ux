@@ -188,19 +188,6 @@ export class InfraWebsocketCollaborationAdapter {
   }
 
   /**
-   * Send a single cell update operation
-   */
-  updateCell(cellId: string, updates: Partial<Cell>): Observable<void> {
-    const cellOperation: CellOperation = {
-      id: cellId,
-      operation: 'update',
-      data: updates as Cell,
-    };
-
-    return this.sendDiagramOperation([cellOperation]);
-  }
-
-  /**
    * Send a single cell remove operation
    */
   removeCell(cellId: string): Observable<void> {
