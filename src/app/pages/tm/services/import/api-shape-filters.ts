@@ -62,9 +62,13 @@ function pickObjectList(value: unknown, allowed: object): Record<string, unknown
   return value.filter(isPlainObject).map(item => pick(item, allowed));
 }
 
-/** Filter metadata entries to {key, value}; a non-array yields undefined. */
+/**
+ * Filter metadata entries to {key, value}; a non-array yields undefined. Entries with an
+ * empty value are dropped: the schema requires minLength 1 and one rejects the request.
+ */
 export function filterMetadataList(value: unknown): ApiMetadata[] | undefined {
-  return pickObjectList(value, METADATA_KEYS) as ApiMetadata[] | undefined;
+  return pickObjectList(value, METADATA_KEYS)?.filter(item => item['value'] !== '') as
+    ApiMetadata[] | undefined;
 }
 
 /** Filter CVSS entries to {vector, score}; a non-array yields undefined. */

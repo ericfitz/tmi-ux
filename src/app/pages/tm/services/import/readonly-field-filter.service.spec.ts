@@ -301,6 +301,21 @@ describe('ReadonlyFieldFilterService', () => {
     });
   });
 
+  describe('metadata with an empty value (#1039)', () => {
+    it('should drop the entry', () => {
+      const { metadata } = service.filterNote({
+        name: 'n',
+        content: 'c',
+        metadata: [
+          { key: 'a', value: '' },
+          { key: 'b', value: '1' },
+        ],
+      });
+
+      expect(metadata).toEqual([{ key: 'b', value: '1' }]);
+    });
+  });
+
   describe('filterAsset()', () => {
     it('should construct typed output with only allowed fields', () => {
       const data = {

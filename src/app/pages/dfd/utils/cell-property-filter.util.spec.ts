@@ -1473,6 +1473,22 @@ describe('Cell Property Filter Utility', () => {
         });
       });
 
+      // #1039: an empty value fails minLength 1 and rejects the whole diagram
+      it('drops _metadata items with an empty value', () => {
+        const sanitized = sanitizeCellForApi({
+          id: nodeId,
+          shape: 'process',
+          data: {
+            _metadata: [
+              { key: 'a', value: '' },
+              { key: 'b', value: '1' },
+            ],
+          },
+        });
+
+        expect(sanitized['data']).toEqual({ _metadata: [{ key: 'b', value: '1' }] });
+      });
+
       it('drops a non-array _metadata with a warning', () => {
         const warn = vi.fn();
         const sanitized = sanitizeCellForApi(

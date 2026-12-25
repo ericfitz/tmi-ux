@@ -868,8 +868,9 @@ const NESTED_CELL_KEYS = [
 
 /**
  * Filter cell data. CellData is open (additionalProperties: true), but its declared
- * _metadata property is a list of closed Metadata objects, so those items are filtered
- * and a non-array _metadata is dropped.
+ * _metadata property is a list of closed Metadata objects, so those items are filtered,
+ * items with an empty value (schema minLength 1) are dropped, and a non-array _metadata
+ * is dropped.
  */
 function filterCellData(
   data: Record<string, unknown>,
@@ -885,7 +886,8 @@ function filterCellData(
       ...rest,
       _metadata: _metadata
         .filter(isPlainObject)
-        .map(item => pickKeys(item, Object.keys(METADATA_KEYS))),
+        .map(item => pickKeys(item, Object.keys(METADATA_KEYS)))
+        .filter(item => item['value'] !== ''),
     };
   }
   if (logger) {
