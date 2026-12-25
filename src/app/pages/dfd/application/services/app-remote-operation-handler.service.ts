@@ -19,6 +19,7 @@ import { AppGraphOperationManager } from './app-graph-operation-manager.service'
 import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { DfdIconService } from '../../presentation/services/dfd-icon.service';
+import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { CellOperation, Cell as WSCell } from '../../../../core/types/websocket-message.types';
@@ -59,6 +60,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
     private readonly historyCoordinator: AppOperationStateManager,
     private readonly visualEffectsService: InfraVisualEffectsService,
     private readonly dfdIcon: DfdIconService,
+    private readonly embeddingAdapter: InfraX6EmbeddingAdapter,
   ) {
     // this.logger.debugComponent('AppRemoteOperationHandler', 'constructed');
   }
@@ -97,6 +99,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
       this.appStateService.applyOperationEvents$.pipe(takeUntil(this._destroy$)).subscribe({
         next: event => {
           this._handleRemoteOperation(event.operation, event.email, event.email, event.operationId);
+          this._refreshRemoteEmbedding([event.operation]);
         },
         error: error => {
           this.logger.error('Error in remote operation event stream', { error });
@@ -165,6 +168,52 @@ export class AppRemoteOperationHandler implements OnDestroy {
         `${operationId}-${cellOperation.id}`,
       );
     }
+
+    // Once per batch, after every cell exists (a parent may follow its child).
+    this._refreshRemoteEmbedding(cellOperations);
+  }
+
+  /**
+   * Apply the parent of each remotely added or updated node, then reapply
+   * nesting shades. Runs as a remote change, so nothing is broadcast, and the
+   * appearance update is excluded from history.
+   */
+  private _refreshRemoteEmbedding(cellOperations: CellOperation[]): void {
+    const graph = this._graph;
+    if (!graph) return;
+
+    try {
+      this.historyCoordinator.executeRemoteOperation(graph, () => {
+        for (const cellOperation of cellOperations) {
+          this._applyRemoteParent(graph, cellOperation);
+        }
+        this.embeddingAdapter.updateAllEmbeddingAppearances(graph);
+      });
+    } catch (error) {
+      this.logger.error('Failed to refresh embedding after remote operations', { error });
+    }
+  }
+
+  /**
+   * Make a node's parent match the remote cell data, which is the full cell
+   * state: no `parent` means the node is top-level.
+   */
+  private _applyRemoteParent(graph: Graph, { id, operation, data }: CellOperation): void {
+    if (operation === 'remove' || !data || data.shape === CANONICAL_EDGE_SHAPE) return;
+    const node = graph.getCellById(id);
+    if (!node?.isNode()) return;
+
+    const parentId = (data as { parent?: string | null }).parent ?? null;
+    const current = node.getParent();
+    if ((current?.id ?? null) === parentId) return;
+
+    const parent = parentId ? graph.getCellById(parentId) : null;
+    if (parentId && (!parent?.isNode() || parent === node || parent.isDescendantOf(node))) {
+      this.logger.warn('Ignoring invalid remote parent', { cellId: id, parentId });
+      return;
+    }
+    current?.unembed(node);
+    parent?.embed(node);
   }
 
   /**
