@@ -55,6 +55,15 @@ const SENSITIVE_URL_PARAMS = ['access_token', 'token', 'refresh_token', 'api_key
  */
 const REDACTION_VISIBLE_CHARS = 4;
 
+/** Strings mentioning these belong to an OAuth authorization-code exchange or its callback. */
+const OAUTH_EXCHANGE_MARKERS = /code_verifier|grant_type|oauth2\/(?:token|callback)/;
+
+/** `code=` / `code_verifier=` in a query string, fragment or urlencoded body. */
+const OAUTH_PARAM_PATTERN = /((?:^|[?&#])(?:code|code_verifier)=)[^&#\s"']*/g;
+
+/** `"code": "..."` / `"code_verifier": "..."` in a serialized JSON body. */
+const OAUTH_JSON_PATTERN = /("(?:code|code_verifier)"\s*:\s*")(?:\\.|[^"\\])*/g;
+
 /**
  * Structured log entry stored in the ring buffer
  */
@@ -231,7 +240,7 @@ export class LoggerService {
     const entry: LogEntry = {
       timestamp: new Date().toISOString(),
       level,
-      message,
+      message: this.redactOAuthSecrets(message),
     };
     if (params.length > 0) {
       entry.params = params;
@@ -340,12 +349,25 @@ export class LoggerService {
   }
 
   /**
+   * Fully replace OAuth authorization codes and PKCE verifiers embedded in a string.
+   * Unlike other secrets, no prefix or suffix is kept.
+   */
+  private redactOAuthSecrets(value: string): string {
+    if (!OAUTH_EXCHANGE_MARKERS.test(value)) {
+      return value;
+    }
+    return value
+      .replace(OAUTH_PARAM_PATTERN, '$1[REDACTED]')
+      .replace(OAUTH_JSON_PATTERN, '$1[REDACTED]');
+  }
+
+  /**
    * Redact sensitive information from parameters before logging
    */
   private redactSensitiveData(param: unknown): unknown {
     if (typeof param === 'string') {
       // oxlint-disable-next-line no-control-regex
-      const sanitized = param.replace(/[\u0000-\u001F\u007F]/g, '');
+      const sanitized = this.redactOAuthSecrets(param.replace(/[\u0000-\u001F\u007F]/g, ''));
       if (sanitized.startsWith('http://') || sanitized.startsWith('https://')) {
         return this.redactUrl(sanitized);
       }
@@ -357,12 +379,17 @@ export class LoggerService {
     if (param !== null && typeof param === 'object') {
       // Use Object.create(null) to prevent prototype pollution via user-controlled keys
       const sanitized: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+      // `code` is only a secret next to these; API error codes stay visible.
+      const isTokenExchange = 'code_verifier' in param || 'grant_type' in param;
       for (const [key, value] of Object.entries(param)) {
         if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
           continue;
         }
         const sanitizedKey = this.sanitizeForLog(key);
-        sanitized[sanitizedKey] = this.redactSensitiveData(value);
+        sanitized[sanitizedKey] =
+          sanitizedKey === 'code_verifier' || (sanitizedKey === 'code' && isTokenExchange)
+            ? '[REDACTED]'
+            : this.redactSensitiveData(value);
       }
       return sanitized;
     }
