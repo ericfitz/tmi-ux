@@ -89,7 +89,6 @@ describe('undo/redo round trip', () => {
       logger,
       manager,
       partialMock<AppStateService>({ setApplyingUndoRedo: vi.fn() }),
-      stateManager,
     );
     context = {
       graph,

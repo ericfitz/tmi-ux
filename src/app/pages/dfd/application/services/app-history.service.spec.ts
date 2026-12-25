@@ -8,7 +8,7 @@
 import '@angular/compiler';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
 import { firstValueFrom, of, throwError } from 'rxjs';
-import type { Graph } from '@antv/x6';
+import { Graph, Node } from '@antv/x6';
 import { AppHistoryService } from './app-history.service';
 import { HistoryEntry } from '../../types/history.types';
 import { Cell } from '../../../../core/types/websocket-message.types';
@@ -16,8 +16,19 @@ import { OperationContext } from '../../types/graph-operation.types';
 import { type MockLoggerService, createTypedMockLoggerService } from '../../../../../testing/mocks';
 import type { AppStateService } from './app-state.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
-import { AppOperationStateManager } from './app-operation-state-manager.service';
+import { RestoreCellsExecutor } from '../executors/restore-cells-executor';
+import { registerCustomShapes } from '../../infrastructure/adapters/infra-x6-shape-definitions';
 import { partialMock } from '@testing/partial-mock';
+
+// jsdom has no SVG matrices, which X6 needs to re-render a moved node.
+const matrix: Record<string, unknown> = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+for (const method of ['rotate', 'translate', 'scale', 'multiply', 'inverse']) {
+  matrix[method] = (): unknown => matrix;
+}
+Object.defineProperty(SVGSVGElement.prototype, 'createSVGMatrix', {
+  configurable: true,
+  value: () => matrix,
+});
 
 describe('AppHistoryService', () => {
   let service: AppHistoryService;
@@ -30,19 +41,8 @@ describe('AppHistoryService', () => {
     getCurrentState: ReturnType<typeof vi.fn>;
     setApplyingUndoRedo: ReturnType<typeof vi.fn>;
   };
-  let mockOperationStateManager: { cancelDragTracking: ReturnType<typeof vi.fn> };
-
-  const mockOperationContext: OperationContext = {
-    // graphOperationManager.execute is mocked below, so `graph` is never dereferenced;
-    // this is a type-only stub for the X6 Graph class (matches this codebase's
-    // established Graph-stubbing pattern, e.g. base-operation-executor.spec.ts).
-    graph: {} as Graph,
-    diagramId: 'diagram-1',
-    threatModelId: 'tm-1',
-    providerId: 'test-provider',
-    isCollaborating: false,
-    permissions: ['read', 'write'],
-  };
+  let graph: Graph;
+  let mockOperationContext: OperationContext;
 
   const createMockCell = (id: string, x = 100, y = 100): Cell => ({
     id,
@@ -102,18 +102,27 @@ describe('AppHistoryService', () => {
       setApplyingUndoRedo: vi.fn(),
     });
 
-    mockOperationStateManager = { cancelDragTracking: vi.fn() };
+    registerCustomShapes();
+    graph = new Graph({ container: document.createElement('div') });
+    mockOperationContext = {
+      graph,
+      diagramId: 'diagram-1',
+      threatModelId: 'tm-1',
+      providerId: 'test-provider',
+      isCollaborating: false,
+      permissions: ['read', 'write'],
+    };
 
     service = new AppHistoryService(
       mockLogger,
       partialMock<AppGraphOperationManager>(mockGraphOperationManager),
       mockAppStateService,
-      partialMock<AppOperationStateManager>(mockOperationStateManager),
     );
   });
 
   afterEach(() => {
     service.ngOnDestroy();
+    graph.dispose();
   });
 
   describe('Service Initialization', () => {
@@ -316,7 +325,6 @@ describe('AppHistoryService', () => {
         mockLogger,
         partialMock<AppGraphOperationManager>(mockGraphOperationManager),
         mockAppStateService,
-        partialMock<AppOperationStateManager>(mockOperationStateManager),
       );
 
       const entry = createMockHistoryEntry('1', [createMockCell('cell-1')]);
@@ -521,40 +529,6 @@ describe('AppHistoryService', () => {
     });
   });
 
-  // Applying undo/redo geometry fires X6 change events that start drag
-  // tracking; a top/left resize fires two, which would arm the drag-completion
-  // timer and record a spurious drag entry that clears redo (#1091).
-  describe('drag tracking after undo/redo', () => {
-    beforeEach(() => {
-      service.initialize(mockOperationContext, 'diagram-1', 'tm-1');
-    });
-
-    it('cancels drag tracking for every cell an undo touched', async () => {
-      const entry = createMockHistoryEntry(
-        '1',
-        [createMockCell('cell-1'), createMockCell('cell-2')],
-        [createMockCell('cell-1')],
-      );
-      service.addHistoryEntry(entry);
-
-      await new Promise<void>(resolve => service.undo().subscribe(() => resolve()));
-
-      expect(mockOperationStateManager.cancelDragTracking).toHaveBeenCalledWith('cell-1');
-      expect(mockOperationStateManager.cancelDragTracking).toHaveBeenCalledWith('cell-2');
-    });
-
-    it('cancels drag tracking for every cell a redo touched', async () => {
-      const entry = createMockHistoryEntry('1', [createMockCell('cell-1')], []);
-      service.addHistoryEntry(entry);
-      await new Promise<void>(resolve => service.undo().subscribe(() => resolve()));
-      mockOperationStateManager.cancelDragTracking.mockClear();
-
-      await new Promise<void>(resolve => service.redo().subscribe(() => resolve()));
-
-      expect(mockOperationStateManager.cancelDragTracking).toHaveBeenCalledWith('cell-1');
-    });
-  });
-
   describe('redo()', () => {
     beforeEach(() => {
       service.initialize(mockOperationContext, 'diagram-1', 'tm-1');
@@ -690,6 +664,204 @@ describe('AppHistoryService', () => {
           error: reject,
         });
       });
+    });
+  });
+
+  describe('recording by comparing with the committed copy', () => {
+    let a: Node;
+    let b: Node;
+
+    const addNode = (id: string, x: number): Node =>
+      graph.addNode({ id, shape: 'process', x, y: 20, width: 80, height: 60 });
+    const move = (node: Node, x: number): void => void node.position(x, 20);
+    const entries = (): readonly HistoryEntry[] => service.getUndoStack();
+    /** Record an edit and let the deferred task run. */
+    const commit = (operationId?: string): void => {
+      service.record('move-node', 'Move', operationId);
+      vi.runAllTimers();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      a = addNode('a', 10);
+      b = addNode('b', 300);
+      const executor = new RestoreCellsExecutor(mockLogger, partialMock({}));
+      mockGraphOperationManager.execute.mockImplementation((op, context) =>
+        executor.execute(op, context),
+      );
+      service.initialize(mockOperationContext, 'diagram-1', 'tm-1');
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('records one entry per task, after it, with the first request', () => {
+      move(a, 50);
+      b.remove();
+      service.record('move-node', 'Move', 'op-1');
+      service.record('resize-node', 'Resize', 'op-2');
+      service.record('delete', 'Delete');
+      expect(entries()).toHaveLength(0);
+      vi.runAllTimers();
+
+      expect(entries()).toHaveLength(1);
+      expect(entries()[0]).toMatchObject({
+        operationType: 'move-node',
+        description: 'Move',
+        operationId: 'op-1',
+        providerId: 'test-provider',
+        metadata: { affectedCellIds: ['a', 'b'] },
+      });
+    });
+
+    it('records a gesture only when it ends', () => {
+      service.beginGesture();
+      move(a, 50);
+      service.record('move-node', 'Move');
+      service.flushPending();
+      vi.runAllTimers();
+      expect(entries()).toHaveLength(0);
+      expect(service.isGestureActive).toBe(true);
+
+      service.endGesture();
+      expect(service.isGestureActive).toBe(false);
+      vi.runAllTimers();
+      expect(entries()).toMatchObject([{ operationType: 'move-node' }]);
+    });
+
+    it('names a release after a request that follows it', () => {
+      move(a, 50);
+      service.endGesture();
+      service.record('add-edge', 'Add Edge');
+      vi.runAllTimers();
+
+      expect(entries()).toMatchObject([{ operationType: 'add-edge', description: 'Add Edge' }]);
+    });
+
+    it('records a release with no press and no request under the fallback name', () => {
+      move(a, 50);
+      service.endGesture();
+      vi.runAllTimers();
+
+      expect(entries()).toMatchObject([
+        { operationType: 'change-properties', description: 'Edit Diagram' },
+      ]);
+    });
+
+    it('records a finished gesture before the next one begins', () => {
+      service.beginGesture();
+      move(a, 50);
+      service.endGesture();
+      service.beginGesture();
+      expect(entries()).toHaveLength(1);
+
+      move(a, 90);
+      service.endGesture();
+      vi.runAllTimers();
+      expect(entries()).toHaveLength(2);
+    });
+
+    it('does not record, later, a change made while history was disabled', () => {
+      service.updateConfig({ enabled: false });
+      move(a, 50);
+      commit();
+      service.updateConfig({ enabled: true });
+      commit();
+
+      expect(entries()).toHaveLength(0);
+    });
+
+    it('undoes an edit still waiting to be recorded, and undo and redo add no entry', async () => {
+      move(a, 50);
+      service.record('move-node', 'Move');
+
+      await firstValueFrom(service.undo());
+      expect(a.getPosition().x).toBe(10);
+      commit();
+      expect(entries()).toHaveLength(0);
+
+      await firstValueFrom(service.redo());
+      expect(a.getPosition().x).toBe(50);
+      commit();
+      expect(entries()).toHaveLength(1);
+    });
+
+    it('matches the copy to the graph after a failed undo', async () => {
+      move(a, 50);
+      commit();
+      mockGraphOperationManager.execute.mockImplementation(() => {
+        move(b, 500);
+        return of({ success: false, error: 'nope' });
+      });
+
+      await expect(firstValueFrom(service.undo())).rejects.toThrow('nope');
+      commit();
+      expect(entries()).toHaveLength(1);
+    });
+
+    it('keeps an unrecorded change out of the pending edit it follows', () => {
+      move(a, 50);
+      service.record('move-node', 'Move');
+      service.applyUnrecorded(() => move(b, 500));
+
+      expect(entries()).toMatchObject([{ metadata: { affectedCellIds: ['a'] } }]);
+      commit();
+      expect(entries()).toHaveLength(1);
+    });
+
+    it('rolls back a pending edit along with the rejected one', async () => {
+      move(a, 50);
+      commit('op-1');
+      move(b, 500);
+      service.record('move-node', 'Move', 'op-2');
+
+      const result = await firstValueFrom(service.undoUntilOperationId('op-1'));
+      expect(result.undoCount).toBe(2);
+      expect([a.getPosition().x, b.getPosition().x]).toEqual([10, 300]);
+    });
+
+    it('keeps the start of a drag when an edit is rolled back during it', async () => {
+      move(b, 500);
+      commit('op-1');
+      service.beginGesture();
+      move(a, 50);
+
+      await firstValueFrom(service.undoUntilOperationId('op-1'));
+      service.endGesture();
+      vi.runAllTimers();
+
+      expect(entries()).toMatchObject([
+        { previousCells: [{ id: 'a', position: { x: 10, y: 20 } }] },
+      ]);
+    });
+
+    it('drops a pending recording on clear()', () => {
+      move(a, 50);
+      service.record('move-node', 'Move');
+      service.clear();
+      vi.runAllTimers();
+      commit();
+
+      expect(entries()).toHaveLength(0);
+    });
+
+    it('only runs the unrecorded change before initialize', () => {
+      const uninitialized = new AppHistoryService(
+        mockLogger,
+        partialMock<AppGraphOperationManager>(mockGraphOperationManager),
+        mockAppStateService,
+      );
+      uninitialized.beginGesture();
+      uninitialized.applyUnrecorded(() => move(a, 50));
+      uninitialized.record('move-node', 'Move');
+      uninitialized.endGesture();
+      uninitialized.flushPending();
+      vi.runAllTimers();
+
+      expect(a.getPosition().x).toBe(50);
+      expect(uninitialized.isGestureActive).toBe(false);
+      expect(uninitialized.getUndoStack()).toHaveLength(0);
     });
   });
 
