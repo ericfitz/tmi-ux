@@ -186,41 +186,6 @@ describe('AppStateService', () => {
     });
   });
 
-  describe('setBlockOperations()', () => {
-    it('should block operations', () => {
-      service.setBlockOperations(true);
-
-      expect(service.areOperationsBlocked()).toBe(true);
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'AppStateService',
-        'Operations blocked',
-      );
-    });
-
-    it('should unblock operations', () => {
-      service.setBlockOperations(true);
-      service.setBlockOperations(false);
-
-      expect(service.areOperationsBlocked()).toBe(false);
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'AppStateService',
-        'Operations unblocked',
-      );
-    });
-  });
-
-  describe('areOperationsBlocked()', () => {
-    it('should return false by default', () => {
-      expect(service.areOperationsBlocked()).toBe(false);
-    });
-
-    it('should return true when blocked', () => {
-      service.setBlockOperations(true);
-
-      expect(service.areOperationsBlocked()).toBe(true);
-    });
-  });
-
   describe('setApplyingRemoteChange()', () => {
     it('should update isApplyingRemoteChange flag', () => {
       service.setApplyingRemoteChange(true);

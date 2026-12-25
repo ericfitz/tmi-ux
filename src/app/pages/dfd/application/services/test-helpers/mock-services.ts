@@ -37,16 +37,13 @@ export function createMockAppStateService() {
   const stub = {
     getCurrentState: vi.fn(() => ({
       isApplyingRemoteChange: false,
-      isBlockingOperations: false,
       isApplyingUndoRedo: false,
     })),
     setApplyingRemoteChange: vi.fn(),
-    setBlockOperations: vi.fn(),
     setApplyingUndoRedo: vi.fn(),
     resyncComplete: vi.fn(),
     state$: new BehaviorSubject({
       isApplyingRemoteChange: false,
-      isBlockingOperations: false,
       isApplyingUndoRedo: false,
     }),
   };
@@ -70,8 +67,6 @@ export function createMockHistoryService() {
     canRedo: vi.fn(() => false),
     undo: vi.fn(() => of({ success: true, operationType: 'undo' as const, affectedCellIds: [] })),
     redo: vi.fn(() => of({ success: true, operationType: 'redo' as const, affectedCellIds: [] })),
-    findEntryByOperationId: vi.fn(() => null),
-    undoUntilOperationId: vi.fn(() => of({ undoCount: 0, success: true })),
     getHistoryState: vi.fn(() => ({
       undoStack: [],
       redoStack: [],

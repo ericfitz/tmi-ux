@@ -9,14 +9,13 @@
 
 import '@angular/compiler';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
-import { Subject, Observable, of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AppOperationRejectionHandler } from './app-operation-rejection-handler.service';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppHistoryService } from './app-history.service';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
-import { AppStateService } from './app-state.service';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 
 describe('AppOperationRejectionHandler', () => {
@@ -28,22 +27,16 @@ describe('AppOperationRejectionHandler', () => {
     debugComponent: ReturnType<typeof vi.fn>;
   };
   let mockHistoryService: {
-    findEntryByOperationId: ReturnType<typeof vi.fn>;
-    undoUntilOperationId: ReturnType<typeof vi.fn>;
     clear: ReturnType<typeof vi.fn>;
   };
   let mockWebsocketAdapter: {
     operationRejected$: Subject<any>;
-    diagramOperations$: Subject<any>;
   };
   let mockResyncService: {
     triggerResync: ReturnType<typeof vi.fn>;
   };
   let mockCollaborationService: {
     endCollaboration: ReturnType<typeof vi.fn>;
-  };
-  let mockAppStateService: {
-    setBlockOperations: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -58,14 +51,11 @@ describe('AppOperationRejectionHandler', () => {
     };
 
     mockHistoryService = {
-      findEntryByOperationId: vi.fn(),
-      undoUntilOperationId: vi.fn(),
       clear: vi.fn(),
     };
 
     mockWebsocketAdapter = {
       operationRejected$: new Subject(),
-      diagramOperations$: new Subject(),
     };
 
     mockResyncService = {
@@ -76,17 +66,12 @@ describe('AppOperationRejectionHandler', () => {
       endCollaboration: vi.fn(() => of({})),
     };
 
-    mockAppStateService = {
-      setBlockOperations: vi.fn(),
-    };
-
     service = new AppOperationRejectionHandler(
       mockLogger as unknown as LoggerService,
       mockHistoryService as unknown as AppHistoryService,
       mockWebsocketAdapter as unknown as InfraDfdWebsocketAdapter,
       mockResyncService as unknown as AppDiagramResyncService,
       mockCollaborationService as unknown as DfdCollaborationService,
-      mockAppStateService as unknown as AppStateService,
     );
   });
 
@@ -127,11 +112,6 @@ describe('AppOperationRejectionHandler', () => {
       service.initialize();
 
       // Trigger a rejection to start notification timer
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
-
       mockWebsocketAdapter.operationRejected$.next({
         operation_id: 'op-1',
         reason: 'conflict_detected',
@@ -152,12 +132,7 @@ describe('AppOperationRejectionHandler', () => {
       service.initialize();
     });
 
-    it('should handle operation rejection with successful rollback', () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 2 }));
-
+    it('should clear history and trigger one resync', () => {
       mockWebsocketAdapter.operationRejected$.next({
         operation_id: 'op-1',
         reason: 'conflict_detected',
@@ -171,161 +146,8 @@ describe('AppOperationRejectionHandler', () => {
         reason: 'conflict_detected',
         requires_resync: false,
       });
-      expect(mockAppStateService.setBlockOperations).toHaveBeenCalledWith(true);
-      expect(mockHistoryService.undoUntilOperationId).toHaveBeenCalledWith('op-1');
-    });
-
-    it('should force resync when history entry not found', () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue(null);
-
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Cannot find history entry for rejected operation',
-        { operation_id: 'op-1' },
-      );
-      expect(mockResyncService.triggerResync).toHaveBeenCalled();
-    });
-
-    it('should force resync on rollback failure', () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: false, undoCount: 0 }));
-
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Failed to rollback operations',
-        expect.any(Object),
-      );
-      expect(mockResyncService.triggerResync).toHaveBeenCalled();
-    });
-
-    it('should unblock operations after successful rollback', () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
-
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      expect(mockAppStateService.setBlockOperations).toHaveBeenCalledWith(true);
-      expect(mockAppStateService.setBlockOperations).toHaveBeenCalledWith(false);
-    });
-  });
-
-  describe('Operation Queueing', () => {
-    beforeEach(() => {
-      service.initialize();
-    });
-
-    it('should queue operations during rollback', () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-
-      // Use a delayed observable to keep rollback in progress
-      let resolveRollback: any;
-      mockHistoryService.undoUntilOperationId.mockReturnValue(
-        new Observable(subscriber => {
-          resolveRollback = () => {
-            subscriber.next({ success: true, undoCount: 1 });
-            subscriber.complete();
-          };
-        }),
-      );
-
-      // Start a rejection (triggers rollback)
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      // Send operation during rollback (before completion)
-      mockWebsocketAdapter.diagramOperations$.next({
-        operation_id: 'op-2',
-        type: 'add_node',
-      });
-
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'AppOperationRejectionHandler',
-        'Queued operation during rollback',
-        expect.objectContaining({
-          operation_id: 'op-2',
-          queueLength: 1,
-        }),
-      );
-
-      // Complete rollback
-      resolveRollback();
-    });
-
-    it('should clear queued operations after rollback', () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-
-      // Use a delayed observable to keep rollback in progress
-      let resolveRollback: any;
-      mockHistoryService.undoUntilOperationId.mockReturnValue(
-        new Observable(subscriber => {
-          resolveRollback = () => {
-            subscriber.next({ success: true, undoCount: 1 });
-            subscriber.complete();
-          };
-        }),
-      );
-
-      // Start a rejection (triggers rollback)
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      // Send operations during rollback (before completion)
-      mockWebsocketAdapter.diagramOperations$.next({
-        operation_id: 'op-2',
-        type: 'add_node',
-      });
-      mockWebsocketAdapter.diagramOperations$.next({
-        operation_id: 'op-3',
-        type: 'add_edge',
-      });
-
-      // Complete rollback
-      resolveRollback();
-
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        'Clearing queued operations after rollback',
-        expect.objectContaining({
-          queueLength: 2,
-        }),
-      );
+      expect(mockHistoryService.clear).toHaveBeenCalledTimes(1);
+      expect(mockResyncService.triggerResync).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -335,11 +157,6 @@ describe('AppOperationRejectionHandler', () => {
     });
 
     it('should batch multiple rejections', async () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
-
       // Send two rejections
       mockWebsocketAdapter.operationRejected$.next({
         operation_id: 'op-1',
@@ -366,11 +183,6 @@ describe('AppOperationRejectionHandler', () => {
     });
 
     it('should clear pending notifications after showing', async () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
-
       mockWebsocketAdapter.operationRejected$.next({
         operation_id: 'op-1',
         reason: 'conflict_detected',
@@ -398,11 +210,6 @@ describe('AppOperationRejectionHandler', () => {
     });
 
     it('should reset timer when new rejection arrives', async () => {
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
-
       mockWebsocketAdapter.operationRejected$.next({
         operation_id: 'op-1',
         reason: 'conflict_detected',
@@ -436,10 +243,6 @@ describe('AppOperationRejectionHandler', () => {
   describe('Circuit Breaker', () => {
     beforeEach(() => {
       service.initialize();
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
     });
 
     it('should trip circuit breaker after too many rejections', () => {
@@ -496,11 +299,9 @@ describe('AppOperationRejectionHandler', () => {
       );
     });
 
-    it('should trip circuit breaker after too many resyncs', () => {
-      // Force resync 4 times (limit is 3)
+    it('should trip the breaker once on too many resyncs and resync no further', () => {
+      // 4 rejections: 3 resyncs are allowed, the 4th trips
       for (let i = 1; i <= 4; i++) {
-        mockHistoryService.findEntryByOperationId.mockReturnValue(null);
-
         mockWebsocketAdapter.operationRejected$.next({
           operation_id: `op-${i}`,
           reason: 'conflict_detected',
@@ -516,6 +317,8 @@ describe('AppOperationRejectionHandler', () => {
           resyncCount: 4,
         }),
       );
+      expect(mockCollaborationService.endCollaboration).toHaveBeenCalledTimes(1);
+      expect(mockResyncService.triggerResync).toHaveBeenCalledTimes(3);
     });
 
     it('should log collaboration end error on failure', () => {
@@ -546,10 +349,6 @@ describe('AppOperationRejectionHandler', () => {
   describe('Notification Severity and Titles', () => {
     beforeEach(() => {
       service.initialize();
-      mockHistoryService.findEntryByOperationId.mockReturnValue({
-        operation_id: 'op-1',
-      });
-      mockHistoryService.undoUntilOperationId.mockReturnValue(of({ success: true, undoCount: 1 }));
     });
 
     it('should use info severity for no_state_change', async () => {
@@ -624,6 +423,7 @@ describe('AppOperationRejectionHandler', () => {
         'Rejection notification',
         expect.objectContaining({
           title: 'Operation Conflict',
+          message: 'Conflict\n\nReloading the diagram from the server.',
         }),
       );
     });
@@ -676,19 +476,6 @@ describe('AppOperationRejectionHandler', () => {
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         'Error in operation rejected subscription',
-        expect.objectContaining({
-          error: expect.any(Error),
-        }),
-      );
-    });
-
-    it('should handle errors in diagram operations subscription', () => {
-      service.initialize();
-
-      mockWebsocketAdapter.diagramOperations$.error(new Error('Test error'));
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Error in diagram operations subscription',
         expect.objectContaining({
           error: expect.any(Error),
         }),

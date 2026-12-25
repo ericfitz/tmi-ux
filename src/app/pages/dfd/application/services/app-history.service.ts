@@ -11,8 +11,8 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, Subject, BehaviorSubject, throwError, of, concat, defer } from 'rxjs';
-import { map, catchError, tap, finalize, toArray } from 'rxjs/operators';
+import { Observable, Subject, BehaviorSubject, throwError } from 'rxjs';
+import { map, catchError, tap, finalize } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
@@ -336,7 +336,7 @@ export class AppHistoryService implements OnDestroy {
       finalize(() => {
         // Clear the flag whether success or failure
         this.appStateService.setApplyingUndoRedo(false);
-        this._syncAfterRestore();
+        this._committed?.sync();
       }),
       map(() => ({
         success: true,
@@ -416,7 +416,7 @@ export class AppHistoryService implements OnDestroy {
       finalize(() => {
         // Clear the flag whether success or failure
         this.appStateService.setApplyingUndoRedo(false);
-        this._syncAfterRestore();
+        this._committed?.sync();
       }),
       map(() => ({
         success: true,
@@ -460,78 +460,6 @@ export class AppHistoryService implements OnDestroy {
    */
   getStats() {
     return { ...this._stats };
-  }
-
-  /**
-   * Find history entry by WebSocket operation_id
-   * Searches the undo stack from most recent to oldest
-   */
-  findEntryByOperationId(operationId: string): HistoryEntry | null {
-    // Search undo stack from most recent to oldest
-    for (let i = this._historyState.undoStack.length - 1; i >= 0; i--) {
-      if (this._historyState.undoStack[i].operationId === operationId) {
-        return this._historyState.undoStack[i];
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Undo all operations from the most recent back to and including the specified operation_id
-   * Returns number of operations undone
-   */
-  undoUntilOperationId(operationId: string): Observable<{ undoCount: number; success: boolean }> {
-    // A pending edit is newer than the target, so outside a gesture it is undone too.
-    this.flushPending();
-
-    // First, scan to verify the operation exists
-    const targetEntry = this.findEntryByOperationId(operationId);
-    if (!targetEntry) {
-      return throwError(
-        () => new Error(`Cannot find history entry with operation_id: ${operationId}`),
-      );
-    }
-
-    // Count how many undos we need to perform
-    let undoCount = 0;
-    for (let i = this._historyState.undoStack.length - 1; i >= 0; i--) {
-      undoCount++;
-      if (this._historyState.undoStack[i].operationId === operationId) {
-        break;
-      }
-    }
-
-    this.logger.info(`Will undo ${undoCount} operations to reach operation_id: ${operationId}`);
-
-    // Perform the undos
-    return this._performMultipleUndos(undoCount);
-  }
-
-  /**
-   * Perform multiple undo operations sequentially
-   * @private
-   */
-  private _performMultipleUndos(
-    count: number,
-  ): Observable<{ undoCount: number; success: boolean }> {
-    if (count === 0) {
-      return of({ undoCount: 0, success: true });
-    }
-
-    // Each undo starts only when the previous one is complete.
-    const undos = Array.from({ length: count }, () => defer(() => this.undo()));
-
-    return concat(...undos).pipe(
-      toArray(),
-      map(results => ({
-        undoCount: results.length,
-        success: results.every(r => r.success),
-      })),
-      catchError(error => {
-        this.logger.error('Failed to undo operations', { error, attemptedCount: count });
-        return throwError(() => error);
-      }),
-    );
   }
 
   /**
@@ -614,11 +542,6 @@ export class AppHistoryService implements OnDestroy {
     });
   }
 
-  /** During a gesture the restore is applied to the copy itself, see `_restoreCells`. */
-  private _syncAfterRestore(): void {
-    if (!this._isGestureActive) this._committed?.sync();
-  }
-
   /** Move the graph from the `replacedCells` snapshots to the `cells` snapshots. */
   private _restoreCells(cells: Cell[], replacedCells: Cell[]): Observable<OperationResult> {
     if (!this._operationContext) {
@@ -634,21 +557,11 @@ export class AppHistoryService implements OnDestroy {
       cells,
       replacedCells,
     };
-    const context = this._operationContext;
-    const restore = (): Observable<OperationResult> =>
-      this.graphOperationManager.execute(operation, context).pipe(
-        tap(result => {
-          // Thrown so the caller puts the entry back on its stack.
-          if (!result.success) throw new Error(result.error ?? 'Failed to restore cells');
-        }),
-      );
-    if (!this._isGestureActive) return restore();
-
-    // A sync now would make the half-finished drag the starting point, so only
-    // the restore's own changes go into the copy. The restore is synchronous, and
-    // `execute` changes the graph as soon as it is called.
-    return new Observable(subscriber =>
-      this.applyUnrecorded(() => restore().subscribe(subscriber)),
+    return this.graphOperationManager.execute(operation, this._operationContext).pipe(
+      tap(result => {
+        // Thrown so the caller puts the entry back on its stack.
+        if (!result.success) throw new Error(result.error ?? 'Failed to restore cells');
+      }),
     );
   }
 }

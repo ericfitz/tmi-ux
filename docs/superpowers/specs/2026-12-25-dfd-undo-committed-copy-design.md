@@ -62,7 +62,8 @@ Goal: a new kind of edit cannot bring this class of bug back, because no edit si
   applying icons, colors and layout, where the history is cleared today.
 - **Undo and redo:** record anything pending first, then restore, then run the cleanup that re-shades
   nested nodes, then the copy becomes the graph's state. A failed undo also refreshes the copy. The undo and redo commands are ignored during a
-  gesture; the check is on the command, because rolling back a rejected operation also calls `undo()`.
+  gesture; the check is on the command. A rejected operation does not undo anything, it reloads the
+  diagram ([ADR 0009](../../adr/0009-rejected-edit-reloads-diagram.md)).
 - **A collaborator's change:** record anything pending first (nothing is, during a gesture), snapshot
   the graph, apply the change with its parent, shading and icon refresh, snapshot again, and make the
   same property changes to the copy. A half-finished drag is in both snapshots, so it is not taken for
