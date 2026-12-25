@@ -21,6 +21,7 @@ import {
   DeleteEdgeOperation,
 } from '../../types/graph-operation.types';
 import { Cell } from '../../../../core/types/websocket-message.types';
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { normalizeCell } from '../../utils/cell-normalization.util';
 
 @Injectable()
@@ -499,19 +500,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       return null;
     }
 
-    const typedEdge = edge;
-    const cellData: Cell = {
-      id: typedEdge.id,
-      shape: typedEdge.shape,
-      source: typedEdge.getSource(),
-      target: typedEdge.getTarget(),
-      vertices: typedEdge.getVertices?.() || [],
-      attrs: typedEdge.getAttrs(),
-      labels: typedEdge.getLabels?.() || [],
-      data: typedEdge.getData(),
-      zIndex: typedEdge.getZIndex(),
-    };
-
-    return normalizeCell(cellData);
+    return normalizeCell(captureCellForHistory(edge));
   }
 }

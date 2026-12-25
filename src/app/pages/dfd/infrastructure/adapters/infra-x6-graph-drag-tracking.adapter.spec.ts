@@ -14,7 +14,7 @@ import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { normalizeCells } from '../../utils/cell-normalization.util';
-import { AppCellOperationConverterService } from '../../application/services/app-cell-operation-converter.service';
+import { changedCellProperties, restoreCell } from '../../utils/cell-restore.util';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { AppStateService, DfdDiagramState } from '../../application/services/app-state.service';
 
@@ -204,14 +204,11 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       expect(completions).toHaveLength(1);
       expect(completions[0]).toMatchObject({ dragType: 'vertex', initialState: { vertices: [] } });
 
-      // Undo goes back to no vertices: the empty list must survive conversion.
+      // Undo goes back to no vertices: the empty list must be restored.
       const [current] = normalizeCells([captureCellForHistory(edge)]);
-      const undo = new AppCellOperationConverterService().createEdgeUpdateOperation(
-        { ...current, vertices: completions[0].initialState.vertices },
-        current,
-        {},
-      );
-      expect(undo.updates.vertices).toEqual([]);
+      const previous = { ...current, vertices: completions[0].initialState.vertices };
+      restoreCell(graph, changedCellProperties(previous, current));
+      expect(edge.getVertices()).toEqual([]);
     });
 
     it('completes a vertex removal on the timer', () => {

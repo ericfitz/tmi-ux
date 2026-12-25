@@ -50,7 +50,10 @@ function getByPath(target: Record<string, unknown>, path: string): unknown {
 }
 
 function fakeCell(overrides: FakeCellOptions = {}): FakeCell {
-  const cell: FakeCell = {
+  const cell: FakeCell & Record<'getProp' | 'getSource' | 'getTarget', () => unknown> = {
+    getProp: () => undefined,
+    getSource: () => ({ cell: 'a' }),
+    getTarget: () => ({ cell: 'b' }),
     id: overrides.id ?? 'cell-1',
     shape: overrides.shape ?? 'process',
     __data: overrides.data ?? {},
@@ -299,12 +302,6 @@ describe('DfdStylingService', () => {
       expect(op!.nodeId).toBe('n1');
       expect(op!.updates.style).toEqual({ fill: '#ff0000' });
       expect(op!.updates.properties).toEqual({ customStyles: true, customFill: true });
-      // previousState captures the unchanged body fields. (The `fill` field is
-      // re-read from the live body attrs after mutation — a verbatim-preserved
-      // quirk of the original component code.)
-      expect(op!.previousState!.style!['stroke']).toBe('#000');
-      expect(op!.previousState!.style!['fillOpacity']).toBe(1);
-      expect(op!.previousState!.properties).toEqual({ customStyles: false, customFill: false });
       expect(node.__data['customFill']).toBe(true);
     });
 
@@ -322,7 +319,6 @@ describe('DfdStylingService', () => {
 
       expect(node.__data['customFill']).toBe(true);
       expect(op.updates.properties).toEqual({ customStyles: true, customFill: true });
-      expect(op.previousState!.properties).toEqual({ customStyles: true, customFill: true });
     });
 
     it('does not set customFill for a stroke color change', () => {
@@ -340,7 +336,6 @@ describe('DfdStylingService', () => {
       expect(node.__data['customStyles']).toBe(true);
       expect(node.__data['customFill']).toBeUndefined();
       expect(op.updates.properties).toEqual({ customStyles: true });
-      expect(op.previousState!.properties).toEqual({ customStyles: false });
     });
 
     it('does not set customFill for a label position change', () => {
@@ -375,12 +370,6 @@ describe('DfdStylingService', () => {
       expect(op!.type).toBe('update-node');
       expect(op!.updates.style).toEqual({ stroke: '#123456' });
       expect(op!.updates.properties).toEqual({ customStyles: true });
-      // previousState captures the unchanged body fields. (The `stroke` field is
-      // re-read from the live body attrs after mutation — a verbatim-preserved
-      // quirk of the original component code.)
-      expect(op!.previousState!.style!['fill']).toBe('#fff');
-      expect(op!.previousState!.style!['fillOpacity']).toBe(1);
-      expect(op!.previousState!.properties).toEqual({ customStyles: false });
     });
 
     it('maps a numeric fillOpacity change to the body/fillOpacity attr path', () => {
@@ -403,12 +392,6 @@ describe('DfdStylingService', () => {
       expect(op!.type).toBe('update-node');
       expect(op!.updates.style).toEqual({ fillOpacity: 0.25 });
       expect(op!.updates.properties).toEqual({ customStyles: true, customFill: true });
-      // previousState captures the unchanged body fields. (The `fillOpacity`
-      // field is re-read from the live body attrs after mutation — a
-      // verbatim-preserved quirk of the original component code.)
-      expect(op!.previousState!.style!['stroke']).toBe('#000');
-      expect(op!.previousState!.style!['fill']).toBe('#fff');
-      expect(op!.previousState!.properties).toEqual({ customStyles: false, customFill: false });
     });
 
     it('applies a label position change and returns an update-node operation', () => {
@@ -472,13 +455,6 @@ describe('DfdStylingService', () => {
       expect(op.type).toBe('update-edge');
       expect(op.edgeId).toBe('e1');
       expect(op.updates.style).toEqual({ stroke: '#00ff00' });
-      // previousState.style.stroke is re-read from the live line attrs after
-      // mutation — a verbatim-preserved quirk of the original component code.
-      // The declared `Partial<EdgeInfo>` has no `style`; that mismatch is the known
-      // drift recorded on UpdateEdgeOperation and tracked by #707, so read what the
-      // service actually emits rather than what the type claims.
-      const edgePrevious = op.previousState as unknown as { style: Record<string, unknown> };
-      expect(edgePrevious.style).toHaveProperty('stroke');
     });
   });
 

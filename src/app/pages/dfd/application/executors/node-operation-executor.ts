@@ -27,7 +27,7 @@ import {
   NodeData,
 } from '../../types/graph-operation.types';
 import { Cell } from '../../../../core/types/websocket-message.types';
-import { extractPortsForSave } from '../../utils/cell-extraction.util';
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { normalizeCell } from '../../utils/cell-normalization.util';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
 
@@ -501,9 +501,6 @@ export class NodeOperationExecutor implements OperationExecutor {
         for (const [k, v] of Object.entries(updates.properties)) {
           if (v === null || v === undefined) {
             delete merged[k];
-          } else if (k === 'portLabels') {
-            // Keyed by port id, and an update carries only the port that changed.
-            merged[k] = { ...(currentData[k] as object | undefined), ...(v as object) };
           } else {
             merged[k] = v;
           }
@@ -581,24 +578,7 @@ export class NodeOperationExecutor implements OperationExecutor {
       return null;
     }
 
-    const typedNode = node;
-    const attrs = typedNode.getAttrs();
-
-    const parent = typedNode.getParent?.();
-    const cellData: Cell = {
-      id: typedNode.id,
-      shape: typedNode.shape,
-      position: typedNode.getPosition(),
-      size: typedNode.getSize(),
-      attrs: attrs,
-      ports: extractPortsForSave(typedNode),
-      data: typedNode.getData(),
-      visible: typedNode.isVisible?.(),
-      zIndex: typedNode.getZIndex(),
-      parent: parent?.isNode?.() ? parent.id : undefined,
-    };
-
-    return normalizeCell(cellData);
+    return normalizeCell(captureCellForHistory(node));
   }
 
   /**
@@ -620,18 +600,7 @@ export class NodeOperationExecutor implements OperationExecutor {
     if (node && node.isNode?.()) {
       const connectedEdges = graph.getConnectedEdges(node) || [];
       connectedEdges.forEach(edge => {
-        const edgeCellData: Cell = {
-          id: edge.id,
-          shape: edge.shape,
-          source: edge.getSource(),
-          target: edge.getTarget(),
-          vertices: edge.getVertices?.() || [],
-          attrs: edge.getAttrs(),
-          label: edge.getAttrByPath('label/text'),
-          zIndex: edge.getZIndex(),
-        };
-
-        states.push(normalizeCell(edgeCellData));
+        states.push(normalizeCell(captureCellForHistory(edge)));
       });
 
       // Capture direct children state (for undo to restore embeddings)

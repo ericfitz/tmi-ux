@@ -210,44 +210,40 @@ describe('AppRemoteOperationHandler', () => {
     });
   });
   describe('Remote whole-cell conversion', () => {
-    const convert = (data: Record<string, unknown>): any =>
-      service['_convertCellOperationToGraphOperation'](
+    const convert = (data: Record<string, unknown>): any => {
+      vi.spyOn(mockGraph, 'getCellById').mockReturnValue({} as never);
+      service.initialize(mockGraph, {} as OperationContext);
+      return service['_convertCellOperationToGraphOperation'](
         { id: data['id'] as string, operation: 'update', data: data as never },
         'a@b.c',
         'op-1',
       );
+    };
+    const edge = {
+      id: 'edge-1',
+      shape: CANONICAL_EDGE_SHAPE,
+      source: { cell: 'a', port: 'right' },
+      target: { cell: 'b', port: 'left' },
+    };
 
-    // #1056
-    it('carries the labels and data of a remote edge update', () => {
-      const labels = [{ position: 0.5, attrs: { text: { text: 'flow' } } }];
-      const data = { _metadata: [{ key: 'a', value: '1' }] };
-
-      const operation = convert({
-        id: 'edge-1',
-        shape: CANONICAL_EDGE_SHAPE,
-        source: { cell: 'a', port: 'right' },
-        target: { cell: 'b', port: 'left' },
-        labels,
-        data,
-      });
-
-      expect(operation.updates.labels).toEqual(labels);
-      expect(operation.updates.data).toEqual(data);
-    });
-
-    // #1092: the whole cell must not be written into node data.
-    it('updates node data from the cell data only', () => {
-      const node = {
+    it('passes the whole cell through, without the parent', () => {
+      const cell = {
         id: 'node-1',
         shape: 'process',
         position: { x: 10, y: 10 },
-        size: { width: 80, height: 40 },
-      };
-
-      expect(convert({ ...node, data: { _metadata: [] } }).updates.properties).toEqual({
+        attrs: { body: { fill: '#ff0000' } },
+        ports: { groups: {}, items: [] },
         data: { _metadata: [] },
+      };
+      expect(convert({ ...cell, parent: 'p' }).cells).toEqual([cell]);
+    });
+
+    it('clears the bends and labels a whole edge omits, but not for a partial edge', () => {
+      expect(convert({ ...edge, attrs: { line: {} } }).cells[0]).toMatchObject({
+        vertices: [],
+        labels: [],
       });
-      expect(convert(node).updates.properties).toBeUndefined();
+      expect(convert(edge).cells).toEqual([edge]);
     });
   });
 

@@ -23,20 +23,15 @@ import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { CellOperation, Cell as WSCell } from '../../../../core/types/websocket-message.types';
-import { normalizeCellFormat } from '../../utils/cell-format-normalization.util';
+import { restoreCellParent } from '../../utils/cell-restore.util';
 import {
   GraphOperation,
   OperationContext,
-  CreateNodeOperation,
-  UpdateNodeOperation,
   DeleteNodeOperation,
-  CreateEdgeOperation,
-  UpdateEdgeOperation,
   DeleteEdgeOperation,
-  NodeData,
+  RestoreCellsOperation,
 } from '../../types/graph-operation.types';
-import { EdgeInfo } from '../../domain/value-objects/edge-info';
-import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
+import { isEdgeShape } from '../../utils/cell-property-filter.util';
 
 @Injectable()
 export class AppRemoteOperationHandler implements OnDestroy {
@@ -186,21 +181,12 @@ export class AppRemoteOperationHandler implements OnDestroy {
    * state: no `parent` means the node is top-level.
    */
   private _applyRemoteParent(graph: Graph, { id, operation, data }: CellOperation): void {
-    if (operation === 'remove' || !data || data.shape === CANONICAL_EDGE_SHAPE) return;
-    const node = graph.getCellById(id);
-    if (!node?.isNode()) return;
+    if (operation === 'remove' || !data || isEdgeShape(data.shape)) return;
 
-    const parentId = (data as { parent?: string | null }).parent ?? null;
-    const current = node.getParent();
-    if ((current?.id ?? null) === parentId) return;
-
-    const parent = parentId ? graph.getCellById(parentId) : null;
-    if (parentId && (!parent?.isNode() || parent === node || parent.isDescendantOf(node))) {
+    const parentId = (data['parent'] as string | null | undefined) ?? null;
+    if (!restoreCellParent(graph, id, parentId)) {
       this.logger.warn('Ignoring invalid remote parent', { cellId: id, parentId });
-      return;
     }
-    current?.unembed(node);
-    parent?.embed(node);
   }
 
   /**
@@ -264,15 +250,18 @@ export class AppRemoteOperationHandler implements OnDestroy {
               // Re-derive icon, auto-layout attrs and lock badge from cell data: the
               // sanitized wire shape carries no icon or lockBadge attrs. Runs
               // synchronously inside executeRemoteOperation, so history and
-              // broadcast stay suppressed. Updates without cell data cannot
-              // change decorations.
-              if (this._mayChangeDecorations(graphOperation) && result.affectedCellIds) {
+              // broadcast stay suppressed. Updates without attrs or data
+              // cannot change decorations.
+              if (
+                (cellOperation.data?.['data'] || cellOperation.data?.attrs) &&
+                result.affectedCellIds
+              ) {
                 this._refreshRemoteNodeDecorations(graph, result.affectedCellIds);
               }
 
               // Apply creation visual effects for remote add operations
               if (
-                (graphOperation.type === 'create-node' || graphOperation.type === 'create-edge') &&
+                cellOperation.operation === 'add' &&
                 result.affectedCellIds &&
                 result.affectedCellIds.length > 0
               ) {
@@ -281,8 +270,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
 
               // Show user label for non-delete operations
               if (
-                graphOperation.type !== 'delete-node' &&
-                graphOperation.type !== 'delete-edge' &&
+                cellOperation.operation !== 'remove' &&
                 result.affectedCellIds &&
                 result.affectedCellIds.length > 0
               ) {
@@ -312,16 +300,6 @@ export class AppRemoteOperationHandler implements OnDestroy {
         error,
       });
     }
-  }
-
-  /**
-   * Whether a node operation can change icon, auto-layout or lock-badge
-   * decorations: every create, and updates that carry the cell's data.
-   */
-  private _mayChangeDecorations(operation: GraphOperation): boolean {
-    if (operation.type === 'create-node') return true;
-    if (operation.type !== 'update-node') return false;
-    return 'data' in ((operation as UpdateNodeOperation).updates.properties ?? {});
   }
 
   /**
@@ -358,177 +336,52 @@ export class AppRemoteOperationHandler implements OnDestroy {
       timestamp: Date.now(),
     };
 
-    // Determine if this is a node or edge based on cell data
-    if (!cellOp.data) {
-      // Deletion without data
-      if (cellOp.operation === 'remove') {
-        // We need to check the graph to determine if it's a node or edge
-        const cell = this._graph?.getCellById(cellOp.id);
-        if (cell?.isNode()) {
-          return {
-            ...baseOperation,
-            type: 'delete-node',
-            nodeId: cellOp.id,
-          } as DeleteNodeOperation;
-        } else if (cell?.isEdge()) {
-          return {
-            ...baseOperation,
-            type: 'delete-edge',
-            edgeId: cellOp.id,
-          } as DeleteEdgeOperation;
-        } else {
-          this.logger.warn('Cannot determine cell type for deletion', { cellId: cellOp.id });
-          return null;
-        }
+    if (cellOp.operation === 'remove') {
+      const cell = this._graph?.getCellById(cellOp.id);
+      if (cell?.isNode()) {
+        return { ...baseOperation, type: 'delete-node', nodeId: cell.id } as DeleteNodeOperation;
       }
-      this.logger.warn('Cell operation missing data', { cellOp });
+      if (cell?.isEdge()) {
+        return { ...baseOperation, type: 'delete-edge', edgeId: cell.id } as DeleteEdgeOperation;
+      }
+      this.logger.warn('Cannot determine cell type for deletion', { cellId: cellOp.id });
       return null;
     }
 
-    const cellData = cellOp.data;
-    const isNode = cellData.shape !== CANONICAL_EDGE_SHAPE;
-
-    if (isNode) {
-      return this._convertToCellNodeOperation(cellOp, cellData, baseOperation);
-    } else {
-      return this._convertToCellEdgeOperation(cellOp, cellData, baseOperation);
+    if (cellOp.operation !== 'add' && cellOp.operation !== 'update') {
+      this.logger.warn('Unknown cell operation type', { operation: cellOp.operation });
+      return null;
     }
+    if (!cellOp.data) {
+      this.logger.warn('Cell operation missing data', { cellOp });
+      return null;
+    }
+    // An update may be partial, which is not enough to create the cell.
+    if (cellOp.operation === 'update' && !this._graph?.getCellById(cellOp.id)) {
+      this.logger.warn('Cell to update not found', { cellId: cellOp.id });
+      return null;
+    }
+
+    return {
+      ...baseOperation,
+      type: 'restore-cells',
+      cells: [this._toSnapshot(cellOp.data)],
+      replacedCells: [],
+    } as RestoreCellsOperation;
   }
 
   /**
-   * Convert cell operation to node operation
+   * Make a remote cell a snapshot. The parent is applied after the whole batch,
+   * and senders omit empty vertices and labels from a whole edge.
    */
-  private _convertToCellNodeOperation(
-    cellOp: CellOperation,
-    cellData: WSCell,
-    baseOperation: Partial<GraphOperation>,
-  ): GraphOperation | null {
-    // Normalize cell data from flat (x,y,width,height) to nested (position,size) format
-    const normalizedCell = normalizeCellFormat(cellData);
-
-    // Extract label from X6 native attrs structure
-    const label =
-      normalizedCell.attrs &&
-      typeof normalizedCell.attrs === 'object' &&
-      'text' in normalizedCell.attrs
-        ? (normalizedCell.attrs as any).text?.text
-        : undefined;
-
-    const nodeData: NodeData = {
-      id: normalizedCell.id,
-      nodeType: normalizedCell.shape,
-      position: normalizedCell.position,
-      size: normalizedCell.size,
-      label: typeof label === 'string' ? label : undefined,
-      style: normalizedCell.attrs,
-      // Only the cell data: the other keys are geometry and attrs, not node data.
-      properties: normalizedCell['data'] ? { data: normalizedCell['data'] } : undefined,
-    };
-
-    switch (cellOp.operation) {
-      case 'add':
-        return {
-          ...baseOperation,
-          type: 'create-node',
-          nodeData,
-        } as CreateNodeOperation;
-
-      case 'update':
-        return {
-          ...baseOperation,
-          type: 'update-node',
-          nodeId: normalizedCell.id,
-          updates: nodeData,
-        } as UpdateNodeOperation;
-
-      case 'remove':
-        return {
-          ...baseOperation,
-          type: 'delete-node',
-          nodeId: normalizedCell.id,
-          nodeData,
-        } as DeleteNodeOperation;
-
-      default:
-        this.logger.warn('Unknown cell operation type', { operation: cellOp.operation });
-        return null;
+  private _toSnapshot(data: WSCell): WSCell {
+    const snapshot: WSCell = { ...data };
+    delete snapshot['parent'];
+    if (isEdgeShape(data.shape) && data.attrs) {
+      snapshot['vertices'] ??= [];
+      snapshot['labels'] ??= [];
     }
-  }
-
-  /**
-   * Convert cell operation to edge operation
-   */
-  private _convertToCellEdgeOperation(
-    cellOp: CellOperation,
-    cellData: WSCell,
-    baseOperation: Partial<GraphOperation>,
-  ): GraphOperation | null {
-    // Extract source and target node IDs for legacy field support
-    const sourceNodeId =
-      typeof cellData.source === 'object' && cellData.source !== null
-        ? (cellData.source as any).cell
-        : '';
-    const targetNodeId =
-      typeof cellData.target === 'object' && cellData.target !== null
-        ? (cellData.target as any).cell
-        : '';
-    const sourcePortId =
-      typeof cellData.source === 'object' && cellData.source !== null
-        ? (cellData.source as any).port
-        : undefined;
-    const targetPortId =
-      typeof cellData.target === 'object' && cellData.target !== null
-        ? (cellData.target as any).port
-        : undefined;
-
-    // Use EdgeInfo.fromJSON to handle both new and legacy format
-    const edgeInfo = EdgeInfo.fromJSON({
-      id: cellData.id,
-      source: cellData.source as any,
-      target: cellData.target as any,
-      sourceNodeId,
-      targetNodeId,
-      sourcePortId,
-      targetPortId,
-      vertices: (cellData as any).vertices || [],
-      attrs: cellData.attrs,
-      labels: (cellData as any).labels,
-      data: (cellData as any).data,
-    });
-
-    switch (cellOp.operation) {
-      case 'add':
-        return {
-          ...baseOperation,
-          type: 'create-edge',
-          edgeInfo,
-          sourceNodeId,
-          targetNodeId,
-          sourcePortId,
-          targetPortId,
-        } as CreateEdgeOperation;
-
-      case 'update':
-        return {
-          ...baseOperation,
-          type: 'update-edge',
-          edgeId: cellData.id,
-          // EdgeInfo fills in empty data; a cell without data must not wipe it.
-          updates: { ...edgeInfo, data: (cellData as any).data },
-        } as UpdateEdgeOperation;
-
-      case 'remove':
-        return {
-          ...baseOperation,
-          type: 'delete-edge',
-          edgeId: cellData.id,
-          edgeInfo,
-        } as DeleteEdgeOperation;
-
-      default:
-        this.logger.warn('Unknown cell operation type', { operation: cellOp.operation });
-        return null;
-    }
+    return snapshot;
   }
 
   /**

@@ -4,20 +4,20 @@
  * This service is responsible for:
  * - Maintaining undo/redo stacks for diagram operations
  * - Adding history entries for user operations
- * - Performing undo/redo by converting history entries back to operations
+ * - Performing undo/redo by restoring the cell snapshots of history entries
  * - Coordinating broadcast (collaboration) vs auto-save (solo mode)
  * - Providing observables for history state changes
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, Subject, BehaviorSubject, throwError, of, forkJoin } from 'rxjs';
-import { map, catchError, tap, finalize } from 'rxjs/operators';
+import { Observable, Subject, BehaviorSubject, throwError, of, concat, defer } from 'rxjs';
+import { map, catchError, tap, finalize, toArray } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppStateService } from './app-state.service';
-import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
+import { Cell } from '../../../../core/types/websocket-message.types';
 import {
   HistoryEntry,
   HistoryState,
@@ -28,9 +28,9 @@ import {
   createEmptyHistoryState,
 } from '../../types/history.types';
 import {
-  GraphOperation,
   OperationContext,
   OperationResult,
+  RestoreCellsOperation,
 } from '../../types/graph-operation.types';
 
 @Injectable()
@@ -61,7 +61,6 @@ export class AppHistoryService implements OnDestroy {
     private readonly logger: LoggerService,
     private readonly graphOperationManager: AppGraphOperationManager,
     private readonly appStateService: AppStateService,
-    private readonly cellOperationConverter: AppCellOperationConverterService,
     private readonly operationStateManager: AppOperationStateManager,
   ) {
     this._config = { ...DEFAULT_HISTORY_CONFIG };
@@ -236,20 +235,7 @@ export class AppHistoryService implements OnDestroy {
     // Set flag to prevent retroactive history recording during undo
     this.appStateService.setApplyingUndoRedo(true);
 
-    // Convert previous cells to operations
-    const operations = this.cellOperationConverter.convertCellsToOperations(
-      entry.previousCells,
-      entry.cells,
-      'undo-redo',
-    );
-
-    if (operations.length === 0) {
-      this.logger.warn('No operations generated for undo', { entry });
-      return throwError(() => new Error('Failed to generate undo operations'));
-    }
-
-    // Execute operations
-    return this._executeOperations(operations).pipe(
+    return this._restoreCells(entry.previousCells, entry.cells).pipe(
       tap(() => {
         // Push to redo stack
         this._historyState.redoStack.push(entry);
@@ -328,20 +314,7 @@ export class AppHistoryService implements OnDestroy {
     // Set flag to prevent retroactive history recording during redo
     this.appStateService.setApplyingUndoRedo(true);
 
-    // Convert cells to operations
-    const operations = this.cellOperationConverter.convertCellsToOperations(
-      entry.cells,
-      entry.previousCells,
-      'undo-redo',
-    );
-
-    if (operations.length === 0) {
-      this.logger.warn('No operations generated for redo', { entry });
-      return throwError(() => new Error('Failed to generate redo operations'));
-    }
-
-    // Execute operations
-    return this._executeOperations(operations).pipe(
+    return this._restoreCells(entry.cells, entry.previousCells).pipe(
       tap(() => {
         // Push back to undo stack
         this._historyState.undoStack.push(entry);
@@ -476,12 +449,11 @@ export class AppHistoryService implements OnDestroy {
       return of({ undoCount: 0, success: true });
     }
 
-    const undoObservables: Observable<OperationResult>[] = [];
-    for (let i = 0; i < count; i++) {
-      undoObservables.push(this.undo());
-    }
+    // Each undo starts only when the previous one is complete.
+    const undos = Array.from({ length: count }, () => defer(() => this.undo()));
 
-    return forkJoin(undoObservables).pipe(
+    return concat(...undos).pipe(
+      toArray(),
       map(results => ({
         undoCount: results.length,
         success: results.every(r => r.success),
@@ -547,50 +519,25 @@ export class AppHistoryService implements OnDestroy {
     cellIds.forEach(cellId => this.operationStateManager.cancelDragTracking(cellId));
   }
 
-  /**
-   * Execute multiple operations
-   */
-  private _executeOperations(operations: GraphOperation[]): Observable<OperationResult> {
+  /** Move the graph from the `replacedCells` snapshots to the `cells` snapshots. */
+  private _restoreCells(cells: Cell[], replacedCells: Cell[]): Observable<OperationResult> {
     if (!this._operationContext) {
       return throwError(() => new Error('Operation context not initialized'));
     }
 
-    if (operations.length === 0) {
-      return of({
-        success: true,
-        operationType: 'batch-operation' as const,
-        affectedCellIds: [],
-        timestamp: Date.now(),
-      });
-    }
-
-    if (operations.length === 1) {
-      return this.graphOperationManager.execute(operations[0], this._operationContext);
-    }
-
-    // Execute all operations in parallel
-    const executions = operations.map(op =>
-      this.graphOperationManager.execute(op, this._operationContext!),
-    );
-
-    return forkJoin(executions).pipe(
-      map(results => {
-        const allSuccessful = results.every(r => r.success);
-        const affectedCellIds = results.flatMap(r => r.affectedCellIds || []);
-
-        return {
-          success: allSuccessful,
-          operationType: 'batch-operation' as const,
-          affectedCellIds,
-          timestamp: Date.now(),
-          error: allSuccessful
-            ? undefined
-            : 'Some operations failed: ' +
-              results
-                .filter(r => !r.success)
-                .map(r => r.error)
-                .join(', '),
-        };
+    const operation: RestoreCellsOperation = {
+      id: `restore-cells-${Date.now()}`,
+      type: 'restore-cells',
+      source: 'undo-redo',
+      priority: 'normal',
+      timestamp: Date.now(),
+      cells,
+      replacedCells,
+    };
+    return this.graphOperationManager.execute(operation, this._operationContext).pipe(
+      tap(result => {
+        // Thrown so the caller puts the entry back on its stack.
+        if (!result.success) throw new Error(result.error ?? 'Failed to restore cells');
       }),
     );
   }

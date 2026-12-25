@@ -1350,6 +1350,13 @@ export class AppDfdOrchestrator {
       return false;
     }
 
+    // Restoring a snapshot fires the same graph events as an edit, and their
+    // handlers dispatch operations; those are not new edits.
+    const state = this.appStateService.getCurrentState();
+    if (state.isApplyingUndoRedo || state.isApplyingRemoteChange) {
+      return false;
+    }
+
     // Skip visual effects
     if (operation.metadata?.['isVisualEffect']) {
       return false;
@@ -1888,9 +1895,10 @@ export class AppDfdOrchestrator {
     return operation$.pipe(
       tap(result => {
         if (result.success) {
-          // Post-operation cleanup: clear visual effects, update embedding, update ports
+          // Post-operation cleanup: clear visual effects, update embedding, z-order and ports
           this.dfdInfrastructure.graphAdapter?.clearAllVisualEffects();
           this.dfdInfrastructure.graphAdapter?.updateAllEmbeddingAppearances();
+          this.dfdInfrastructure.graphAdapter?.recalculateZOrder();
           this.dfdInfrastructure.graphAdapter?.updateAllPortVisibility();
           this.logger.debugComponent('AppDfdOrchestrator', `Post-${direction} cleanup completed`);
         }
