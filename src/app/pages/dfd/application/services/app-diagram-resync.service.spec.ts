@@ -13,7 +13,7 @@
 
 import '@angular/compiler';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
 import {
   createMockLogger,
@@ -296,32 +296,24 @@ describe('AppDiagramResyncService', () => {
       expect(service.isResyncInProgress()).toBe(false);
     });
 
-    it('should skip duplicate resync when already in progress', async () => {
-      // Make the first resync slow
-      mockThreatModelService.getDiagramById.mockReturnValue(
-        new Promise(resolve =>
-          setTimeout(
-            () =>
-              resolve({
-                id: 'diagram-1',
-                name: 'Test',
-                cells: [],
-                update_vector: 1,
-              }),
-            5000,
-          ),
-        ),
-      );
+    it('should replace a reload in flight when a new one is triggered', async () => {
+      const first$ = new Subject<any>();
+      mockThreatModelService.getDiagramById.mockReturnValueOnce(first$);
+      const completed = vi.fn();
+      service.resyncCompleted$.subscribe(completed);
 
       service.triggerResync();
       await vi.advanceTimersByTimeAsync(1000);
-
-      // Try to trigger another resync while first is in progress
       service.triggerResync();
+      first$.next({ id: 'diagram-1', name: 'Stale', cells: [], update_vector: 1 });
+
+      expect(completed).not.toHaveBeenCalled();
+      expect(mockDiagramLoadingService.loadCellsIntoGraph).not.toHaveBeenCalled();
+
       await vi.advanceTimersByTimeAsync(1000);
 
-      // Should only call once
-      expect(mockThreatModelService.getDiagramById).toHaveBeenCalledTimes(1);
+      expect(completed).toHaveBeenCalledTimes(1);
+      expect(mockDiagramLoadingService.loadCellsIntoGraph).toHaveBeenCalledTimes(1);
     });
 
     it('should handle null update vector', async () => {
