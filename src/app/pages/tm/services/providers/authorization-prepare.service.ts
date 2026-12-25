@@ -27,7 +27,6 @@ export interface AuthorizationIssue {
 @Injectable({
   providedIn: 'root',
 })
-// SEM@265fc899a5fddc4756440804a488b1d550081e77: prepare authorization objects for API submission via subject parsing and validation (pure)
 export class AuthorizationPrepareService {
   /**
    * Simple email validation regex
@@ -35,7 +34,6 @@ export class AuthorizationPrepareService {
    */
   private readonly EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // SEM@4898e0c966e5d38f3e8cf220acb5b62397a33fee: inject provider adapter and logger dependencies (pure)
   constructor(
     private providerAdapter: ProviderAdapterService,
     private logger: LoggerService,
@@ -51,7 +49,6 @@ export class AuthorizationPrepareService {
    * @param authorizations - Array of authorizations from the UI
    * @returns Array of authorizations ready for API submission
    */
-  // SEM@265fc899a5fddc4756440804a488b1d550081e77: convert UI authorizations to API-ready form; parses subject, transforms provider, strips temp fields (pure)
   prepareForApi(authorizations: Authorization[]): Authorization[] {
     return authorizations.map(auth => {
       const prepared = this.toApiAuthorization(auth);
@@ -74,7 +71,6 @@ export class AuthorizationPrepareService {
    * @param authorizations - Array of authorizations from the UI
    * @returns One issue per offending entry, indexed against the input array
    */
-  // SEM@265fc899a5fddc4756440804a488b1d550081e77: report per-entry validation issues for UI authorizations without logging (pure)
   findIssues(authorizations: Authorization[]): AuthorizationIssue[] {
     const issues: AuthorizationIssue[] = [];
 
@@ -96,35 +92,64 @@ export class AuthorizationPrepareService {
    * @param auth - Authorization from the UI, possibly carrying a temporary _subject
    * @returns Authorization with subject parsed, provider transformed, temp fields stripped
    */
-  // SEM@265fc899a5fddc4756440804a488b1d550081e77: convert one UI authorization to API shape; parses subject, transforms provider, strips temp fields (pure)
   private toApiAuthorization(auth: Authorization): Authorization {
     // Extract subject from temporary field if it exists
     interface AuthorizationWithSubject extends Authorization {
       _subject?: string;
+      _providerIdStale?: boolean;
       display_name?: string;
     }
     const authWithSubject = auth as AuthorizationWithSubject;
     const subject = authWithSubject._subject || auth.email || auth.provider_id || '';
 
-    // Parse subject into provider_id and email based on rules
-    const parsed = this.parseSubject(subject, auth.provider, auth.principal_type);
+    const identity = this.resolveIdentity(auth, subject);
 
     // Create prepared authorization with transformed values
     const prepared: Authorization = {
       ...auth,
       provider: this.providerAdapter.transformProviderForApi(auth.provider),
-      provider_id: parsed.provider_id,
-      email: parsed.email,
+      provider_id: identity.provider_id,
+      email: identity.email,
     };
 
     // Remove temporary _subject field if it exists
     const preparedWithSubject = prepared as AuthorizationWithSubject;
     delete preparedWithSubject._subject;
+    delete preparedWithSubject._providerIdStale;
 
     // Remove read-only display_name field (server-managed response-only field)
     delete preparedWithSubject.display_name;
 
     return prepared;
+  }
+
+  /**
+   * Resolve the identity a row names, in submission shape.
+   *
+   * A saved row carries the identity the server assigned it (provider_id is the
+   * provider's own id, not necessarily the email the subject field displays), so
+   * that identity is kept while the subject still names it. Otherwise the subject
+   * is parsed; a typed email is submitted with an empty provider_id, because
+   * email resolution awaits ericfitz/tmi#1375.
+   *
+   * @param auth - The authorization row as it was loaded or last edited
+   * @param subject - The value shown in the row's subject field
+   * @returns provider_id and email
+   */
+  private resolveIdentity(
+    auth: Authorization & { _providerIdStale?: boolean },
+    subject: string,
+  ): { provider_id: string; email: string | undefined } {
+    const trimmed = subject.trim();
+    const parsed = this.parseSubject(trimmed, auth.provider, auth.principal_type);
+    const unchanged =
+      trimmed === (auth.email ?? '').trim() || trimmed === (auth.provider_id ?? '').trim();
+    const storedId = auth._providerIdStale ? '' : auth.provider_id?.trim();
+
+    if (unchanged && storedId) {
+      return { provider_id: storedId, email: auth.email?.trim() || parsed.email };
+    }
+    return parsed;
   }
 
   /**
@@ -140,7 +165,6 @@ export class AuthorizationPrepareService {
    * @param principalType - The principal type (user or group)
    * @returns Parsed provider_id and email fields
    */
-  // SEM@4898e0c966e5d38f3e8cf220acb5b62397a33fee: parse subject string into provider_id or email based on provider and principal type rules (pure)
   parseSubject(
     subject: string,
     provider: string,
@@ -171,7 +195,6 @@ export class AuthorizationPrepareService {
    * @param authorization - The authorization to validate
    * @returns Error message if invalid, null if valid
    */
-  // SEM@4898e0c966e5d38f3e8cf220acb5b62397a33fee: validate authorization has supported principal type and required identity field (pure)
   validate(authorization: Authorization): string | null {
     return this.check(authorization)?.message ?? null;
   }
@@ -185,7 +208,6 @@ export class AuthorizationPrepareService {
    *   Defaults to the authorization's own provider.
    * @returns Issue code and message if invalid, null if valid
    */
-  // SEM@4898e0c966e5d38f3e8cf220acb5b62397a33fee: classify why an authorization is invalid, or null when valid (pure)
   private check(
     authorization: Authorization,
     uiProvider: string = authorization.provider,

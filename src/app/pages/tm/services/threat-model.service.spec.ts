@@ -2145,6 +2145,35 @@ describe('ThreatModelService', () => {
           });
       }));
 
+    it.each([
+      { length: 102400, sent: true },
+      { length: 102401, sent: false },
+    ])(
+      'patchDiagramWithImage with a $length character svg sends the image: $sent',
+      ({ length, sent }) => {
+        vi.mocked(apiService.patch).mockReturnValue(of({ id: diagramId } as unknown as Diagram));
+        const cells = [] as unknown as Parameters<typeof service.patchDiagramWithImage>[2];
+        const svg = 'A'.repeat(length);
+
+        service.patchDiagramWithImage(tmId, diagramId, cells, { svg }).subscribe();
+
+        expect(vi.mocked(apiService.patch).mock.calls[0][1]).toEqual([
+          { op: 'replace', path: '/cells', value: cells },
+          ...(sent ? [{ op: 'replace', path: '/image', value: { svg } }] : []),
+        ]);
+      },
+    );
+
+    it('updateDiagram omits an image whose svg exceeds the server limit', () => {
+      vi.mocked(apiService.put).mockReturnValue(of({ id: diagramId } as unknown as Diagram));
+
+      service
+        .updateDiagram(tmId, diagramId, { name: 'x', image: { svg: 'A'.repeat(102401) } })
+        .subscribe();
+
+      expect(vi.mocked(apiService.put).mock.calls[0][1]).toEqual({ name: 'x' });
+    });
+
     it('patchDiagramProperties builds operations only for the provided fields', () =>
       new Promise<void>((resolve, reject) => {
         const diagram = { id: diagramId } as unknown as Diagram;
@@ -2522,7 +2551,8 @@ describe('ThreatModelService', () => {
 
     it('startOrJoinDiagramCollaborationSession creates a new session when none exists', () =>
       new Promise<void>((resolve, reject) => {
-        const newSession = { session_id: 's2' };
+        const newSession = { session_id: 's2', host: { provider: 'google', provider_id: 'me' } };
+        Object.assign(authService, { userIdp: 'google', providerId: 'me' });
         // GET resolves to {} (no session), POST creates one.
         vi.mocked(apiService.get).mockReturnValue(of({}));
         vi.mocked(apiService.post).mockReturnValue(of(newSession));
@@ -2535,6 +2565,26 @@ describe('ThreatModelService', () => {
                 `threat_models/${tmId}/diagrams/${diagramId}/collaborate`,
                 {},
               );
+              resolve();
+            } catch (e) {
+              reject(e instanceof Error ? e : new Error(String(e)));
+            }
+          },
+          error: err => reject(err instanceof Error ? err : new Error(String(err))),
+        });
+      }));
+
+    it('startOrJoinDiagramCollaborationSession reports a join when POST returns another host session', () =>
+      new Promise<void>((resolve, reject) => {
+        const session = { session_id: 's3', host: { provider: 'google', provider_id: 'them' } };
+        Object.assign(authService, { userIdp: 'google', providerId: 'me' });
+        vi.mocked(apiService.get).mockReturnValue(of({}));
+        vi.mocked(apiService.post).mockReturnValue(of(session));
+
+        service.startOrJoinDiagramCollaborationSession(tmId, diagramId).subscribe({
+          next: result => {
+            try {
+              expect(result).toEqual({ session, isNewSession: false });
               resolve();
             } catch (e) {
               reject(e instanceof Error ? e : new Error(String(e)));

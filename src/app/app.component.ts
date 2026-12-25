@@ -42,14 +42,12 @@ import { SessionManagerService } from './auth/services/session-manager.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.component.scss',
 })
-// SEM@4ed130a60616a970c685c78ff132b21800f7ae3b: root application shell; bootstraps injector and session manager (mutates shared state)
 export class AppComponent {
   title = 'TMI: Threat Modeling Improved';
 
   /** True while the active route asks for the full-bleed layout. */
   readonly fullBleed: Signal<boolean>;
 
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: register the DI injector and initialize the session manager (mutates shared state)
   constructor(
     injector: Injector,
     // Injected only to construct it: its constructor starts session monitoring.

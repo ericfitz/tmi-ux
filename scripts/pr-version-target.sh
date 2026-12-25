@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
-# Compute the PR's target package.json version for the Version Bump workflow
-# (.github/workflows/version-bump.yml). Shared by the `bump` and `check-bump`
-# jobs so their version math can never drift.
+# Compute the PR's target package.json version. Used by the check-bump job
+# (.github/workflows/version-bump.yml) and by hand, to find the version to set.
 #
 # Inputs (environment):
 #   BASE_REF  PR base branch, e.g. `main` (github.base_ref). Required.
@@ -19,9 +18,8 @@
 #   TARGET=<computed next version>
 #
 # Idempotency: TARGET for a plain bump is computed from BASE (the merge-base
-# version), never from HEAD_VER, so re-running on `synchronize` — including the
-# synchronize fired by the bump job's own push — resolves to the same TARGET and
-# no-ops. Human-owned versions (release/* finalization, manual major raise) are
+# version), never from HEAD_VER, so re-running after the bump resolves to the same
+# TARGET. Human-owned versions (release/* finalization, manual major raise) are
 # computed from HEAD_VER and preserved via durable signals that survive re-runs.
 set -euo pipefail
 

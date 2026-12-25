@@ -74,7 +74,6 @@ test.describe.serial('DFD Node Properties', () => {
   /**
    * Helper: add a process node, wait for it to appear, and return its ID.
    */
-  // SEM@44bd53efcecf91cbf0bb74fe65b4c58a42305808: add a process node to the DFD and return its ID (mutates shared state)
   async function addProcessAndGetId(): Promise<string> {
     const before = await dfdEditorPage.getNodeCount();
     const nodeId = await dfdEditorPage.addNodeViaOrchestrator('process');
@@ -87,7 +86,6 @@ test.describe.serial('DFD Node Properties', () => {
   /**
    * Helper: open the style panel if not already open.
    */
-  // SEM@d8c442ac6106fc939b9fc2079f3ace9a207277f5: open the style panel if not already visible (mutates shared state)
   async function ensureStylePanelOpen(): Promise<void> {
     const isVisible = await dfdEditorPage.stylePanel().isVisible();
     if (!isVisible) {
@@ -110,9 +108,9 @@ test.describe.serial('DFD Node Properties', () => {
     // against .x6-node is unreliable on freshly-rendered canvases, and the
     // graph handler is what we want to exercise.
     await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const cell = graph?.getCellById(id);
-      if (cell) {
+      if (graph && cell) {
         graph.trigger('cell:dblclick', {
           cell,
           e: new MouseEvent('dblclick'),
@@ -168,7 +166,7 @@ test.describe.serial('DFD Node Properties', () => {
 
     // Verify the stroke color was applied to the node's body/stroke attr
     const strokeColor = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       return node?.getAttrByPath('body/stroke') ?? null;
     }, nodeId);
@@ -205,7 +203,7 @@ test.describe.serial('DFD Node Properties', () => {
 
     // Verify the fill color
     const fillColor = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       return node?.getAttrByPath('body/fill') ?? null;
     }, nodeId);
@@ -238,7 +236,7 @@ test.describe.serial('DFD Node Properties', () => {
 
     // Verify fill opacity on the node (should be 0.5 = 50/100)
     const fillOpacity = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       return node?.getAttrByPath('body/fillOpacity') ?? null;
     }, nodeId);
@@ -272,13 +270,13 @@ test.describe.serial('DFD Node Properties', () => {
 
     // Verify via the graph model that text refX/refY changed
     const textAttrs = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       const textAttr = node?.getAttrs()?.['text'] ?? {};
       return {
-        refX: textAttr.refX ?? textAttr['ref-x'] ?? null,
-        refY: textAttr.refY ?? textAttr['ref-y'] ?? null,
-        textAnchor: textAttr.textAnchor ?? textAttr['text-anchor'] ?? null,
+        refX: textAttr['refX'] ?? textAttr['ref-x'] ?? null,
+        refY: textAttr['refY'] ?? textAttr['ref-y'] ?? null,
+        textAnchor: textAttr['textAnchor'] ?? textAttr['text-anchor'] ?? null,
       };
     }, nodeId);
 

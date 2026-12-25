@@ -4,10 +4,7 @@ import { ConnectedAccountsFlow } from '../../flows/connected-accounts.flow';
 import { ThreatModelFlow } from '../../flows/threat-model.flow';
 import { DocumentSourceFlow } from '../../flows/document-source.flow';
 import { DocumentEditorDialog } from '../../dialogs/document-editor.dialog';
-import {
-  GOOGLE_DRIVE_SKIP_REASON,
-  loadGoogleDriveConfig,
-} from '../../helpers/google-drive-config';
+import { GOOGLE_DRIVE_SKIP_REASON, loadGoogleDriveConfig } from '../../helpers/google-drive-config';
 import { testConfig } from '../../config/test.config';
 
 /**
@@ -38,7 +35,6 @@ userTest.describe('Google Drive — unlink clears picker metadata cascade', () =
     const tmFlow = new ThreatModelFlow(userPage);
     const tmName = `E2E Unlink Cascade ${Date.now()}`;
 
-    // SEM@b3ead44cf22347220a308a3b5d954272ebc12eb5: delete the user's Google Workspace OAuth token via the API (mutates shared state)
     const revokeToken = async () => {
       await userPage
         .evaluate(async (apiUrl: string) => {
@@ -110,10 +106,9 @@ userTest.describe('Google Drive — unlink clears picker metadata cascade', () =
       // 'unknown'. Use the browser fetch so cookies/bearer flow.
       const updated = await userPage.evaluate(
         async ({ tmId, docId, apiUrl }) => {
-          const resp = await fetch(
-            `${apiUrl}/threat_models/${tmId}/documents/${docId}`,
-            { credentials: 'include' },
-          );
+          const resp = await fetch(`${apiUrl}/threat_models/${tmId}/documents/${docId}`, {
+            credentials: 'include',
+          });
           if (!resp.ok) return { ok: false, status: resp.status };
           const body = (await resp.json()) as { access_status?: string };
           return { ok: true, access_status: body.access_status };

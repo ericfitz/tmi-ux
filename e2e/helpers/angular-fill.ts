@@ -16,7 +16,6 @@ import { Locator } from '@playwright/test';
  * @param options - Optional settings
  * @param options.clear - Whether to clear existing value first (default: true)
  */
-// SEM@b7f96ef4ba4c187527f5fb5c63fc22ef06eacff5: set an input value atomically bypassing Angular change-detection race conditions (mutates shared state)
 export async function angularFill(
   locator: Locator,
   value: string,
@@ -37,7 +36,9 @@ export async function angularFill(
   await locator.evaluate((el, val) => {
     // Use the correct prototype based on element type (input vs textarea)
     const proto =
-      el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      el instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
     const nativeSetter = Object.getOwnPropertyDescriptor(proto, 'value')!.set!;
     nativeSetter.call(el, val);
     el.dispatchEvent(new Event('input', { bubbles: true }));

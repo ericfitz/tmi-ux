@@ -1,7 +1,9 @@
 import '@angular/compiler';
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Graph } from '@antv/x6';
+import { Graph, Model, Node } from '@antv/x6';
+import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
+import { InfraEmbeddingService } from '../../infrastructure/services/infra-embedding.service';
 import { Subject, of, throwError } from 'rxjs';
 import { AppStateService } from './app-state.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
@@ -13,6 +15,7 @@ import { partialMock } from '@testing/partial-mock';
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
 import { CellOperation } from '../../../../core/types/websocket-message.types';
 import { OperationContext } from '../../types/graph-operation.types';
+import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 
 describe('AppRemoteOperationHandler', () => {
   let service: AppRemoteOperationHandler;
@@ -21,6 +24,7 @@ describe('AppRemoteOperationHandler', () => {
   let mockGraphOperationManager: any;
   let mockHistoryCoordinator: any;
   let mockVisualEffectsService: any;
+  let mockEmbeddingAdapter: any;
   let mockDfdIcon: any;
   let mockGraph: Graph;
 
@@ -36,7 +40,6 @@ describe('AppRemoteOperationHandler', () => {
 
     mockAppStateService = {
       applyBatchedOperationsEvents$: of(),
-      applyOperationEvents$: of(),
       getCurrentState: vi.fn().mockReturnValue({
         isApplyingRemoteChange: false,
         readOnly: false,
@@ -65,6 +68,7 @@ describe('AppRemoteOperationHandler', () => {
     };
 
     mockDfdIcon = { refreshCellDecorations: vi.fn() };
+    mockEmbeddingAdapter = { updateAllEmbeddingAppearances: vi.fn() };
 
     // Create mock graph
     mockGraph = new Graph({
@@ -81,6 +85,7 @@ describe('AppRemoteOperationHandler', () => {
       mockHistoryCoordinator,
       mockVisualEffectsService,
       mockDfdIcon,
+      mockEmbeddingAdapter,
     );
   });
 
@@ -204,6 +209,48 @@ describe('AppRemoteOperationHandler', () => {
       expect(mockHistoryCoordinator.executeRemoteOperation).toHaveBeenCalled();
     });
   });
+  describe('Remote whole-cell conversion', () => {
+    const convert = (data: Record<string, unknown>): any =>
+      service['_convertCellOperationToGraphOperation'](
+        { id: data['id'] as string, operation: 'update', data: data as never },
+        'a@b.c',
+        'op-1',
+      );
+
+    // #1056
+    it('carries the labels and data of a remote edge update', () => {
+      const labels = [{ position: 0.5, attrs: { text: { text: 'flow' } } }];
+      const data = { _metadata: [{ key: 'a', value: '1' }] };
+
+      const operation = convert({
+        id: 'edge-1',
+        shape: CANONICAL_EDGE_SHAPE,
+        source: { cell: 'a', port: 'right' },
+        target: { cell: 'b', port: 'left' },
+        labels,
+        data,
+      });
+
+      expect(operation.updates.labels).toEqual(labels);
+      expect(operation.updates.data).toEqual(data);
+    });
+
+    // #1092: the whole cell must not be written into node data.
+    it('updates node data from the cell data only', () => {
+      const node = {
+        id: 'node-1',
+        shape: 'process',
+        position: { x: 10, y: 10 },
+        size: { width: 80, height: 40 },
+      };
+
+      expect(convert({ ...node, data: { _metadata: [] } }).updates.properties).toEqual({
+        data: { _metadata: [] },
+      });
+      expect(convert(node).updates.properties).toBeUndefined();
+    });
+  });
+
   describe('Remote node decorations', () => {
     // Fakes avoid rendering real X6 views, which jsdom cannot lay out.
     let fakeNode: { id: string; isNode: () => boolean };
@@ -309,7 +356,7 @@ describe('AppRemoteOperationHandler', () => {
           operation: 'update',
           data: {
             id: 'edge-1',
-            shape: 'edge',
+            shape: CANONICAL_EDGE_SHAPE,
             source: { cell: 'a' },
             target: { cell: 'b' },
           },
@@ -366,6 +413,7 @@ describe('AppRemoteOperationHandler', () => {
         stateManager,
         mockVisualEffectsService,
         mockDfdIcon,
+        mockEmbeddingAdapter,
       );
       realHandler.initialize(mockGraph, operationContext());
       let flagDuringRefresh: boolean | undefined;
@@ -378,6 +426,90 @@ describe('AppRemoteOperationHandler', () => {
       realHandler['_handleRemoteOperation'](nodeOp('add', {}), 'a@b.c', 'A', 'op-8');
       expect(flagDuringRefresh).toBe(true);
       expect(appState.getCurrentState().isApplyingRemoteChange).toBe(false);
+    });
+  });
+
+  describe('Embedding refresh', () => {
+    // A bare model, not a rendered Graph: jsdom cannot lay out X6 node views.
+    beforeEach(() => {
+      const model = new Model();
+      mockGraph = {
+        addNode: model.addNode.bind(model),
+        getCellById: model.getCell.bind(model),
+        getNodes: model.getNodes.bind(model),
+      } as unknown as Graph;
+    });
+
+    /** Run a batch against a real graph and embedding adapter. */
+    function applyBatch(cellOperations: CellOperation[]): {
+      refresh: ReturnType<typeof vi.fn>;
+      flags: boolean[];
+    } {
+      const flags: boolean[] = [];
+      let applyingRemote = false;
+      mockHistoryCoordinator.executeRemoteOperation = vi.fn((_g: unknown, cb: () => void) => {
+        applyingRemote = true;
+        cb();
+        applyingRemote = false;
+      });
+      const adapter = new InfraX6EmbeddingAdapter(
+        mockLogger,
+        new InfraEmbeddingService(mockLogger),
+        {} as never,
+        { executeVisualEffect: (_g: unknown, cb: () => void) => cb() } as never,
+      );
+      const refresh = vi.fn((graph: Graph) => {
+        flags.push(applyingRemote);
+        adapter.updateAllEmbeddingAppearances(graph);
+      });
+      mockEmbeddingAdapter.updateAllEmbeddingAppearances = refresh;
+      mockGraphOperationManager.execute.mockReturnValue(of({ success: true }));
+      service.initialize(mockGraph, { graph: mockGraph } as unknown as OperationContext);
+      service['_handleBatchedRemoteOperations'](cellOperations, 'a@b.c', 'A', 'batch');
+      return { refresh, flags };
+    }
+
+    function update(id: string, parent?: string): CellOperation {
+      return {
+        id,
+        operation: 'update',
+        data: { id, shape: 'process', parent },
+      };
+    }
+
+    function addNode(id: string): Node {
+      return mockGraph.addNode({ id, shape: 'rect', width: 50, height: 50 });
+    }
+
+    it('applies remote embedding and unembedding and refreshes once per batch', () => {
+      const oldParent = addNode('old');
+      const newParent = addNode('new');
+      const embedded = addNode('a');
+      const unembedded = addNode('b');
+      oldParent.addChild(unembedded);
+      unembedded.setAttrByPath('body/fill', 'rgb(230, 240, 255)');
+
+      const { refresh, flags } = applyBatch([update('a', 'new'), update('b')]);
+
+      expect(embedded.getParent()?.id).toBe(newParent.id);
+      expect(embedded.getAttrByPath('body/fill')).toBe('rgb(230, 240, 255)');
+      expect(unembedded.getParent()).toBeNull();
+      expect(unembedded.getAttrByPath('body/fill')).toBe('#FFFFFF');
+      expect(mockGraph.getCellById('b')).toBeTruthy();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(flags).toEqual([true]);
+    });
+
+    it('rejects a remote parent that would create a cycle', () => {
+      const outer = addNode('outer');
+      const inner = addNode('inner');
+      outer.addChild(inner);
+
+      applyBatch([update('outer', 'inner')]);
+
+      expect(outer.getParent()).toBeNull();
+      expect(inner.getParent()?.id).toBe('outer');
+      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 });

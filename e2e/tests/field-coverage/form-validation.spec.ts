@@ -30,12 +30,10 @@ import { AdminWebhooksPage } from '../../pages/admin-webhooks.page';
 const DIALOG = 'mat-dialog-container';
 const SEEDED_TM = 'Seed TM - Full Fields';
 
-// SEM@6fa3fce219642a9c97f0bcdcc8277343b905edff: wait for a dialog to become visible (pure)
 async function waitDialog(page: Page): Promise<void> {
   await page.locator(DIALOG).waitFor({ state: 'visible', timeout: 5000 });
 }
 
-// SEM@6fa3fce219642a9c97f0bcdcc8277343b905edff: dismiss a dialog via Escape and wait for it to hide (mutates shared state)
 async function closeDialog(page: Page): Promise<void> {
   // Cancel via Escape — avoids depending on a specific cancel button testid
   await page.keyboard.press('Escape');
@@ -46,7 +44,6 @@ async function closeDialog(page: Page): Promise<void> {
  * Focus the input, then blur it by focusing a neighbour. Marks the form
  * control as touched so the default ErrorStateMatcher will show mat-error.
  */
-// SEM@6fa3fce219642a9c97f0bcdcc8277343b905edff: focus an input then blur it to trigger form validation error state (mutates shared state)
 async function focusThenBlur(page: Page, input: Locator): Promise<void> {
   await input.click();
   await input.evaluate((el: HTMLElement) => el.blur());
@@ -54,11 +51,7 @@ async function focusThenBlur(page: Page, input: Locator): Promise<void> {
   await page.waitForTimeout(100);
 }
 
-// SEM@6fa3fce219642a9c97f0bcdcc8277343b905edff: assert a visible mat-error matching a pattern exists in the dialog (pure)
-async function expectErrorContaining(
-  page: Page,
-  pattern: RegExp,
-): Promise<void> {
+async function expectErrorContaining(page: Page, pattern: RegExp): Promise<void> {
   const error = page.locator(DIALOG).locator('mat-error').filter({ hasText: pattern });
   await expect(error.first()).toBeVisible({ timeout: 5000 });
 }
@@ -82,53 +75,55 @@ userTest.describe('Form validation — user-scoped dialogs', () => {
 reviewerTest.describe('Form validation — reviewer-scoped dialogs', () => {
   reviewerTest.setTimeout(90000);
 
-  reviewerTest('create team — blank name and invalid email both show errors', async ({
-    reviewerPage,
-  }) => {
-    await reviewerPage.goto('/teams');
-    await reviewerPage.waitForLoadState('networkidle');
-    await new TeamsPage(reviewerPage).addButton().click();
-    await waitDialog(reviewerPage);
+  reviewerTest(
+    'create team — blank name and invalid email both show errors',
+    async ({ reviewerPage }) => {
+      await reviewerPage.goto('/teams');
+      await reviewerPage.waitForLoadState('networkidle');
+      await new TeamsPage(reviewerPage).addButton().click();
+      await waitDialog(reviewerPage);
 
-    const name = reviewerPage.getByTestId('create-team-name-input');
-    const email = reviewerPage.getByTestId('create-team-email-input');
+      const name = reviewerPage.getByTestId('create-team-name-input');
+      const email = reviewerPage.getByTestId('create-team-email-input');
 
-    await focusThenBlur(reviewerPage, name);
-    await expectErrorContaining(reviewerPage, /required/i);
+      await focusThenBlur(reviewerPage, name);
+      await expectErrorContaining(reviewerPage, /required/i);
 
-    await angularFill(email, 'not-a-valid-email');
-    await focusThenBlur(reviewerPage, email);
-    // common.validation.email is "Email address must be valid." -- the words
-    // never appear in the order /valid email/ matched. Match the whole
-    // message: a bare /must be valid/ would also match invalidUrl,
-    // "URL must be valid."
-    await expectErrorContaining(reviewerPage, /email address must be valid/i);
+      await angularFill(email, 'not-a-valid-email');
+      await focusThenBlur(reviewerPage, email);
+      // common.validation.email is "Email address must be valid." -- the words
+      // never appear in the order /valid email/ matched. Match the whole
+      // message: a bare /must be valid/ would also match invalidUrl,
+      // "URL must be valid."
+      await expectErrorContaining(reviewerPage, /email address must be valid/i);
 
-    await closeDialog(reviewerPage);
-  });
+      await closeDialog(reviewerPage);
+    },
+  );
 
-  reviewerTest('create project — blank name and missing team both show errors', async ({
-    reviewerPage,
-  }) => {
-    await reviewerPage.goto('/projects');
-    await reviewerPage.waitForLoadState('networkidle');
-    await new ProjectsPage(reviewerPage).addButton().click();
-    await waitDialog(reviewerPage);
+  reviewerTest(
+    'create project — blank name and missing team both show errors',
+    async ({ reviewerPage }) => {
+      await reviewerPage.goto('/projects');
+      await reviewerPage.waitForLoadState('networkidle');
+      await new ProjectsPage(reviewerPage).addButton().click();
+      await waitDialog(reviewerPage);
 
-    const name = reviewerPage.getByTestId('create-project-name-input');
-    const team = reviewerPage.getByTestId('create-project-team-select');
+      const name = reviewerPage.getByTestId('create-project-name-input');
+      const team = reviewerPage.getByTestId('create-project-team-select');
 
-    await focusThenBlur(reviewerPage, name);
-    await expectErrorContaining(reviewerPage, /required/i);
+      await focusThenBlur(reviewerPage, name);
+      await expectErrorContaining(reviewerPage, /required/i);
 
-    // Open and immediately close team select to mark touched without choosing
-    await team.click();
-    await reviewerPage.keyboard.press('Escape');
-    await reviewerPage.waitForTimeout(200);
-    await expectErrorContaining(reviewerPage, /team.*required|required.*team/i);
+      // Open and immediately close team select to mark touched without choosing
+      await team.click();
+      await reviewerPage.keyboard.press('Escape');
+      await reviewerPage.waitForTimeout(200);
+      await expectErrorContaining(reviewerPage, /team.*required|required.*team/i);
 
-    await closeDialog(reviewerPage);
-  });
+      await closeDialog(reviewerPage);
+    },
+  );
 
   reviewerTest('create diagram — blank name shows required error', async ({ reviewerPage }) => {
     await reviewerPage.goto('/dashboard');
@@ -174,30 +169,31 @@ reviewerTest.describe('Form validation — reviewer-scoped dialogs', () => {
 adminTest.describe('Form validation — admin-scoped dialogs', () => {
   adminTest.setTimeout(60000);
 
-  adminTest('add webhook — blank name, invalid URL, and no events all show errors', async ({
-    adminPage,
-  }) => {
-    await adminPage.goto('/admin/webhooks');
-    await adminPage.waitForLoadState('networkidle');
-    await new AdminWebhooksPage(adminPage).addButton().click();
-    await waitDialog(adminPage);
+  adminTest(
+    'add webhook — blank name, invalid URL, and no events all show errors',
+    async ({ adminPage }) => {
+      await adminPage.goto('/admin/webhooks');
+      await adminPage.waitForLoadState('networkidle');
+      await new AdminWebhooksPage(adminPage).addButton().click();
+      await waitDialog(adminPage);
 
-    const name = adminPage.getByTestId('add-webhook-name-input');
-    const url = adminPage.getByTestId('add-webhook-url-input');
-    const events = adminPage.getByTestId('add-webhook-events-select');
+      const name = adminPage.getByTestId('add-webhook-name-input');
+      const url = adminPage.getByTestId('add-webhook-url-input');
+      const events = adminPage.getByTestId('add-webhook-events-select');
 
-    await focusThenBlur(adminPage, name);
-    await expectErrorContaining(adminPage, /name.*required|required.*name/i);
+      await focusThenBlur(adminPage, name);
+      await expectErrorContaining(adminPage, /name.*required|required.*name/i);
 
-    await angularFill(url, 'not a valid url at all');
-    await focusThenBlur(adminPage, url);
-    await expectErrorContaining(adminPage, /valid url|invalid/i);
+      await angularFill(url, 'not a valid url at all');
+      await focusThenBlur(adminPage, url);
+      await expectErrorContaining(adminPage, /valid url|invalid/i);
 
-    await events.click();
-    await adminPage.keyboard.press('Escape');
-    await adminPage.waitForTimeout(200);
-    await expectErrorContaining(adminPage, /event.*required|at least one event/i);
+      await events.click();
+      await adminPage.keyboard.press('Escape');
+      await adminPage.waitForTimeout(200);
+      await expectErrorContaining(adminPage, /event.*required|at least one event/i);
 
-    await closeDialog(adminPage);
-  });
+      await closeDialog(adminPage);
+    },
+  );
 });

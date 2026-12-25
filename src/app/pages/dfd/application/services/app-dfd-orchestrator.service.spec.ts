@@ -9,7 +9,6 @@ import { of, throwError, Subject } from 'rxjs';
 
 // Mock X6 Graph before importing AppDfdOrchestrator
 vi.mock('@antv/x6', () => {
-  // SEM@faf26e51f9a4c3b94f330f513b6fedb73fc8b031: build a vitest mock of the X6 graph API for unit test use (pure)
   const createMockGraph = () => ({
     // Core graph methods
     dispose: vi.fn(),
@@ -1139,36 +1138,22 @@ describe('AppDfdOrchestrator', () => {
       await service.initialize(initParams).toPromise();
     });
 
-    it('resizes the graph to the outer graph container on window resize', () => {
+    it('resizes the graph to the given container size', () => {
       // X6's resize() without arguments reuses its stored size, so the graph
-      // must be given the current dimensions of the stable outer container.
-      const outer = document.createElement('div');
-      const x6Container = document.createElement('div');
-      outer.appendChild(x6Container);
-      Object.defineProperty(outer, 'clientWidth', { value: 1463 });
-      Object.defineProperty(outer, 'clientHeight', { value: 372 });
-      const mockGraph = {
-        container: x6Container,
-        resize: vi.fn(),
-      };
+      // must be given the current dimensions.
+      const mockGraph = { resize: vi.fn() };
       vi.spyOn(service, 'getGraph', 'get').mockReturnValue(mockGraph);
 
-      service.onWindowResize();
+      service.onWindowResize(1463, 372);
 
       expect(mockGraph.resize).toHaveBeenCalledWith(1463, 372);
     });
 
-    it('skips the resize while the outer container has no size', () => {
-      const outer = document.createElement('div');
-      const x6Container = document.createElement('div');
-      outer.appendChild(x6Container);
-      const mockGraph = {
-        container: x6Container,
-        resize: vi.fn(),
-      };
+    it('skips the resize while the container has no size', () => {
+      const mockGraph = { resize: vi.fn() };
       vi.spyOn(service, 'getGraph', 'get').mockReturnValue(mockGraph);
 
-      service.onWindowResize();
+      service.onWindowResize(0, 0);
 
       expect(mockGraph.resize).not.toHaveBeenCalled();
     });

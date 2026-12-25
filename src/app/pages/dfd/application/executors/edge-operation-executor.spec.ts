@@ -20,7 +20,6 @@ import {
 } from '../../types/graph-operation.types';
 
 /** A mock X6 node — only isNode/isEdge are needed by the executor. */
-// SEM@6c7c587ae74d8557ebdb352ebc28243df819dc5a: build a minimal mock graph node with the given id (pure)
 function createMockNode(id: string): Record<string, unknown> {
   return { id, isNode: () => true, isEdge: () => false };
 }
@@ -29,7 +28,6 @@ function createMockNode(id: string): Record<string, unknown> {
  * Recursive merge mirroring X6's `setAttrs` default (deep) merge behavior, so
  * the mock edge's attrs handling matches what the executor relies on.
  */
-// SEM@16e70871be30dfa1d3a516313196a38ca75845db: recursively merge two plain objects mirroring X6 setAttrs deep-merge semantics (pure)
 function deepMerge(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
@@ -94,7 +92,6 @@ type MockEdgeData = {
 };
 
 /** A mock X6 edge exposing the getters/setters the executor touches. */
-// SEM@16e70871be30dfa1d3a516313196a38ca75845db: build a stateful mock X6 edge exposing all getters and setters the executor touches (pure)
 function createMockEdge(id: string): Record<string, unknown> {
   let source: unknown = { cell: 'n1' };
   let target: unknown = { cell: 'n2' };
@@ -200,7 +197,6 @@ describe('EdgeOperationExecutor', () => {
   // create-edge
   // -------------------------------------------------------------------------
   describe('create-edge', () => {
-    // SEM@6c7c587ae74d8557ebdb352ebc28243df819dc5a: build a create-edge operation fixture with optional field overrides (pure)
     function makeCreateOp(overrides: Partial<CreateEdgeOperation> = {}): CreateEdgeOperation {
       return {
         id: 'op-create',
@@ -353,7 +349,6 @@ describe('EdgeOperationExecutor', () => {
   // update-edge
   // -------------------------------------------------------------------------
   describe('update-edge', () => {
-    // SEM@6c7c587ae74d8557ebdb352ebc28243df819dc5a: build an update-edge operation fixture with given updates and optional overrides (pure)
     function makeUpdateOp(
       updates: UpdateEdgeOperation['updates'],
       overrides: Partial<UpdateEdgeOperation> = {},
@@ -541,6 +536,15 @@ describe('EdgeOperationExecutor', () => {
         });
       }));
 
+    it('replaces edge data with the data of a whole cell (#1056)', () => {
+      const edge = cells.get('e1') as MockEdgeData;
+      edge.setData({ _metadata: [{ key: 'a', value: '1' }], data_assets: ['x'] });
+
+      executor.execute(makeUpdateOp({ data: { _metadata: [] } }), context).subscribe();
+
+      expect(edge.getData()).toEqual({ _metadata: [] });
+    });
+
     it('applies vertices updates to the edge path', () =>
       new Promise<void>((resolve, reject) => {
         const newVertices = [
@@ -665,7 +669,6 @@ describe('EdgeOperationExecutor', () => {
   // delete-edge
   // -------------------------------------------------------------------------
   describe('delete-edge', () => {
-    // SEM@6c7c587ae74d8557ebdb352ebc28243df819dc5a: build a delete-edge operation fixture for a given edge id (pure)
     function makeDeleteOp(edgeId = 'e1'): DeleteEdgeOperation {
       return {
         id: 'op-delete',
@@ -739,5 +742,29 @@ describe('EdgeOperationExecutor', () => {
           },
         });
       }));
+  });
+
+  // #1056: a remote add, or undo of a delete, carries the data in edgeInfo.
+  it('keeps the edge data of a created edge', () => {
+    const graph = {
+      getCellById: vi.fn((id: string) =>
+        id.startsWith('n') ? { id, isNode: () => true, isEdge: () => false } : undefined,
+      ),
+      addEdge: vi.fn(),
+    };
+    const op = {
+      id: 'create-1',
+      type: 'create-edge',
+      source: 'remote-collaboration',
+      priority: 'normal',
+      timestamp: Date.now(),
+      edgeInfo: { id: 'e9', data: { _metadata: [{ key: 'a', value: '1' }] } },
+      sourceNodeId: 'n1',
+      targetNodeId: 'n2',
+    } as unknown as CreateEdgeOperation;
+
+    executor.execute(op, { ...context, graph: graph as never }).subscribe();
+
+    expect(graph.addEdge.mock.calls[0][0].data._metadata).toEqual([{ key: 'a', value: '1' }]);
   });
 });

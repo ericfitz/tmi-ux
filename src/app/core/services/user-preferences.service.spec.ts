@@ -128,6 +128,24 @@ describe('UserPreferencesService', () => {
       expect(prefs.pageSize).toBe('usLetter');
     });
 
+    it('reads dfdHeaderExpanded as collapsed when stored preferences lack it', async () => {
+      localStorage.setItem('tmi_preferences_v2', JSON.stringify({ animations: false }));
+
+      await service.initialize();
+
+      expect(service.getPreferences().dfdHeaderExpanded).toBe(false);
+    });
+
+    it('reads dfdHeaderExpanded as collapsed when server preferences lack it', async () => {
+      mockAuthService.isAuthenticated = true;
+      mockApiService.get.mockReturnValue(of({ 'tmi-ux': { animations: false } }));
+
+      await service.initialize();
+
+      expect(service.getPreferences().animations).toBe(false);
+      expect(service.getPreferences().dfdHeaderExpanded).toBe(false);
+    });
+
     it('migrates existing users to autoLayoutEnabled=false when the field is absent', async () => {
       localStorage.setItem('tmi_preferences_v2', JSON.stringify({ animations: true }));
 

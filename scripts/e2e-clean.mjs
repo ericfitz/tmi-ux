@@ -5,9 +5,8 @@
  * automation users (`e2e_auto_`) and system settings (`e2e_admin_setting_`) the admin
  * specs name with their own prefixes.
  *
- * Every spec's cleanup is `try { … } catch { /* best effort *\/ }`, so any test that
- * fails before its cleanup block leaks — and deliberate negative-control runs leak by
- * design. The leak is structural, not a bug to be fixed once. It matters because the
+ * Specs delete what they create and fail when that delete fails, but a killed run or a
+ * deliberate negative-control run still leaks. It matters because the
  * dashboard paginates: once enough leaked threat models accumulate, the seeded
  * `Seed TM - Full Fields` slides off page one and unrelated specs begin failing with a
  * signature that points nowhere near the cause. A local database once reached 78 leaked
@@ -24,8 +23,9 @@
  * neither a browser nor the app dev server — it still works after a run has died hard,
  * or while Playwright holds port 4200.
  *
- * Also clears responses to the seeded fixture surveys (the surveys stay) and deletes
- * `<fixture survey> (Copy)` clones.
+ * Also clears responses to the seeded fixture surveys (the surveys stay), and deletes
+ * `<fixture survey> (Copy)` clones and every copy of the seeded threat model. Run
+ * `make e2e-seed` (tmi repo) afterwards to recreate the fixtures.
  *
  * Usage:
  *   pnpm run e2e:clean
@@ -50,6 +50,13 @@ const DEFAULTS = {
 const FIXTURE_SURVEYS = ['Kitchen Sink Survey', 'Simple Workflow Survey'];
 
 /**
+ * Seeded threat model (e2e/seed/seed-spec.json). Every copy is deleted: the seeder can
+ * create a second one when a flooded bed hides the first (#1093), and specs can alter it
+ * (#1061). Reseeding then gives exactly one pristine copy.
+ */
+const FIXTURE_THREAT_MODEL = 'Seed TM - Full Fields';
+
+/**
  * Entity types an E2E run can leave behind, each with the collection key its list
  * response nests results under.
  *
@@ -58,7 +65,13 @@ const FIXTURE_SURVEYS = ['Kitchen Sink Survey', 'Simple Workflow Survey'];
  * the admin user.
  */
 const ENTITIES = [
-  { label: 'threat models', path: 'threat_models', collection: 'threat_models', scope: 'owner' },
+  {
+    label: 'threat models',
+    path: 'threat_models',
+    collection: 'threat_models',
+    scope: 'owner',
+    extraPrefixes: [FIXTURE_THREAT_MODEL],
+  },
   { label: 'projects', path: 'projects', collection: 'projects', scope: 'owner' },
   { label: 'teams', path: 'teams', collection: 'teams', scope: 'owner' },
   {
@@ -512,12 +525,6 @@ async function main() {
         `  fixture survey responses: ${verb.toLowerCase()} ${fixtures.cleared}` +
           `${fixtures.failures.length ? `, ${fixtures.failures.length} failed` : ''}\n`,
       );
-      if (!options.dryRun && fixtures.cleared > 0) {
-        process.stdout.write(
-          '  → this removed the seeded survey response; re-run `make e2e-seed` in the tmi repo\n' +
-            '    before the field-coverage suite.\n',
-        );
-      }
     }
   }
 
@@ -531,7 +538,13 @@ async function main() {
     process.exit(1);
   }
 
-  process.stdout.write('No failures.\n\n');
+  process.stdout.write('No failures.\n');
+  if (!options.dryRun) {
+    process.stdout.write(
+      'Seeded fixtures may be gone: run `make e2e-seed` in the tmi repo before any e2e run.\n',
+    );
+  }
+  process.stdout.write('\n');
 }
 
 // ---------------------------------------------------------------------------

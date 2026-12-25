@@ -74,7 +74,6 @@ test.describe.serial('DFD Icon Properties', () => {
   /**
    * Helper: open the icon picker panel if not already open.
    */
-  // SEM@fcf7495db321fefb669fe44f9ebc37b2233810cd: open the icon picker panel if not already visible (mutates shared state)
   async function ensureIconPickerOpen(): Promise<void> {
     const isVisible = await dfdEditorPage.iconPickerPanel().isVisible();
     if (!isVisible) {
@@ -111,8 +110,8 @@ test.describe.serial('DFD Icon Properties', () => {
     await page.waitForTimeout(500);
 
     // Verify _arch.icon is set on the node's data
-    const archData = await page.evaluate((id) => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+    const archData = await page.evaluate(id => {
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       const data = node?.getData();
       return data?._arch ?? null;
@@ -132,8 +131,8 @@ test.describe.serial('DFD Icon Properties', () => {
     const nodeId = await dfdEditorPage.addNodeViaOrchestrator('process');
     expect(nodeId).toBeTruthy();
 
-    await page.evaluate((id) => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+    await page.evaluate(id => {
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       if (!node) throw new Error(`Node ${id} not found`);
       const prevData = node.getData() ?? {};
@@ -159,15 +158,14 @@ test.describe.serial('DFD Icon Properties', () => {
     await expect(currentIconSection).toBeVisible({ timeout: 5000 });
 
     // Click the remove button (close icon in current-icon-actions)
-    const removeButton = dfdEditorPage.iconPickerPanel()
-      .locator('.current-icon-actions button');
+    const removeButton = dfdEditorPage.iconPickerPanel().locator('.current-icon-actions button');
     await expect(removeButton).toBeVisible({ timeout: 5000 });
     await removeButton.click();
     await page.waitForTimeout(500);
 
     // Verify _arch is cleared from the node's data
-    const archData = await page.evaluate((id) => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+    const archData = await page.evaluate(id => {
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       const data = node?.getData();
       return data?._arch ?? null;

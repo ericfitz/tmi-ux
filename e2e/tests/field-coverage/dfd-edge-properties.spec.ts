@@ -76,14 +76,13 @@ test.describe.serial('DFD Edge Properties', () => {
    * Setup: creates edges directly via X6 graph API — the orchestrator doesn't expose
    * a direct edge creation method (edges are created via port interactions in the UI).
    */
-  // SEM@38825d5b1f74ab2614157cd169abaeb8088fd09b: build two DFD nodes and a connecting edge in the live graph (mutates shared state)
   async function createNodesAndEdge(options?: {
     label?: string;
     labels?: string[];
     vertices?: Array<{ x: number; y: number }>;
   }): Promise<{ sourceId: string; targetId: string; edgeId: string }> {
-    return page.evaluate((opts) => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+    return page.evaluate(opts => {
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) throw new Error('Graph not available');
 
       // Create source and target nodes
@@ -114,9 +113,11 @@ test.describe.serial('DFD Edge Properties', () => {
 
       // Single label
       if (opts?.label) {
-        edgeConfig.labels = [{
-          attrs: { text: { text: opts.label } },
-        }];
+        edgeConfig.labels = [
+          {
+            attrs: { text: { text: opts.label } },
+          },
+        ];
       }
 
       // Multiple labels
@@ -173,10 +174,10 @@ test.describe.serial('DFD Edge Properties', () => {
     const { edgeId } = await createNodesAndEdge({ vertices });
 
     // Verify vertex count via page.evaluate since getEdges() doesn't expose vertices
-    const vertexCount = await page.evaluate((id) => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+    const vertexCount = await page.evaluate(id => {
+      const graph = window.__e2e?.dfd?.graph;
       const edge = graph?.getCellById(id);
-      return edge?.getVertices()?.length ?? 0;
+      return edge?.isEdge() ? edge.getVertices().length : 0;
     }, edgeId);
 
     expect(vertexCount).toBe(2);

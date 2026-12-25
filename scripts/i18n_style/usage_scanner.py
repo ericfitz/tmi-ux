@@ -24,6 +24,20 @@ class KeyUsage:
     classes: List[str] = field(default_factory=list)
 
 
+def _parse_matches(stdout: str) -> List[tuple[Path, int, str]]:
+    """Parse ripgrep `<file>:<line>:<content>` output, ordered by file and line.
+
+    ripgrep searches files in parallel, so its output order varies run to run.
+    """
+    matches: List[tuple[Path, int, str]] = []
+    for raw_line in stdout.splitlines():
+        parts = raw_line.split(":", 2)
+        if len(parts) != 3 or not parts[1].isdigit():
+            continue
+        matches.append((Path(parts[0]), int(parts[1]), parts[2]))
+    return sorted(matches)
+
+
 def _extract_classes(html_line: str) -> List[str]:
     """Extract CSS class names from a single HTML line.
 
@@ -60,23 +74,11 @@ def scan_for_key(key: str, root: Path) -> List[KeyUsage]:
             # 0 = matches, 1 = no matches; anything else is an error.
             raise RuntimeError(f"rg failed: {result.stderr}")
 
-        for raw_line in result.stdout.splitlines():
-            # ripgrep output: <file>:<line>:<content>
-            parts = raw_line.split(":", 2)
-            if len(parts) != 3:
-                continue
-            file_str, line_str, context = parts
-            try:
-                line = int(line_str)
-            except ValueError:
-                continue
-            file_path = Path(file_str)
+        for file_path, line, context in _parse_matches(result.stdout):
             dedup_key = (file_path, line)
             if dedup_key in found:
                 continue
-            classes = (
-                _extract_classes(context) if file_path.suffix == ".html" else []
-            )
+            classes = _extract_classes(context) if file_path.suffix == ".html" else []
             found[dedup_key] = KeyUsage(
                 file=file_path,
                 line=line,
@@ -118,9 +120,7 @@ def scan_for_partial_key(key: str, root: Path) -> List[PartialKeyCandidate]:
 
     # All ancestor prefixes (with trailing dot), from shortest to longest,
     # excluding the full key itself.
-    ancestor_prefixes = [
-        ".".join(parts[:i]) + "." for i in range(1, len(parts))
-    ]
+    ancestor_prefixes = [".".join(parts[:i]) + "." for i in range(1, len(parts))]
     leaf = parts[-1]
 
     candidates: List[PartialKeyCandidate] = []
@@ -138,22 +138,14 @@ def scan_for_partial_key(key: str, root: Path) -> List[PartialKeyCandidate]:
             result = subprocess.run(cmd, capture_output=True, text=True)
             if result.returncode not in (0, 1):
                 continue
-            for raw_line in result.stdout.splitlines():
-                parts2 = raw_line.split(":", 2)
-                if len(parts2) != 3:
-                    continue
-                file_str, line_str, context = parts2
-                try:
-                    line = int(line_str)
-                except ValueError:
-                    continue
-                dedup = (Path(file_str), line)
+            for file_path, line, context in _parse_matches(result.stdout):
+                dedup = (file_path, line)
                 if dedup in seen:
                     continue
                 seen.add(dedup)
                 candidates.append(
                     PartialKeyCandidate(
-                        file=Path(file_str),
+                        file=file_path,
                         line=line,
                         context=context.strip(),
                         confidence=confidence,

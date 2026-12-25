@@ -23,36 +23,32 @@ reviewerTest.describe('Color-blindness indicator differentiation — reviewer', 
     ]);
   });
 
-  reviewerTest('tm edit — severity and status badges are text-bearing', async ({
-    reviewerPage,
-  }) => {
-    await reviewerPage.goto('/dashboard');
-    await reviewerPage.waitForLoadState('networkidle');
-    await new DashboardPage(reviewerPage).tmCard(SEEDED_TM).first().click();
-    await reviewerPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
+  reviewerTest(
+    'tm edit — severity and status badges are text-bearing',
+    async ({ reviewerPage }) => {
+      await reviewerPage.goto('/dashboard');
+      await reviewerPage.waitForLoadState('networkidle');
+      await new DashboardPage(reviewerPage).tmCard(SEEDED_TM).first().click();
+      await reviewerPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
 
-    // Expand the threats panel if collapsed — the seed TM has threats
-    const threatsPanel = reviewerPage
-      .locator('mat-expansion-panel')
-      .filter({ hasText: /Threats/i })
-      .first();
-    if (await threatsPanel.count()) {
-      const expanded = await threatsPanel.getAttribute('aria-expanded');
-      if (expanded !== 'true') {
-        await threatsPanel.locator('mat-expansion-panel-header').click();
-        await reviewerPage.waitForTimeout(300);
+      // Expand the threats panel if collapsed — the seed TM has threats
+      const threatsPanel = reviewerPage
+        .locator('mat-expansion-panel')
+        .filter({ hasText: /Threats/i })
+        .first();
+      if (await threatsPanel.count()) {
+        const expanded = await threatsPanel.getAttribute('aria-expanded');
+        if (expanded !== 'true') {
+          await threatsPanel.locator('mat-expansion-panel-header').click();
+          await reviewerPage.waitForTimeout(300);
+        }
       }
-    }
 
-    await assertColorIndependentIndicators(reviewerPage, [
-      '.severity-badge',
-      '.status-badge',
-    ]);
-  });
+      await assertColorIndependentIndicators(reviewerPage, ['.severity-badge', '.status-badge']);
+    },
+  );
 
-  reviewerTest('triage — response status chips bear localized text', async ({
-    reviewerPage,
-  }) => {
+  reviewerTest('triage — response status chips bear localized text', async ({ reviewerPage }) => {
     await reviewerPage.goto('/triage');
     await reviewerPage.waitForLoadState('networkidle');
 

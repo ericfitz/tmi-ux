@@ -52,11 +52,10 @@ test.describe.serial('DFD Translation & Icon Integrity', () => {
     // Clean up via API: the reviewer's default dashboard filter does not show
     // a just-created TM, so UI-driven deletion waits out the hook timeout.
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName);
-    } catch {
-      // Best effort cleanup
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('no missing translations on DFD editor toolbar', async () => {
@@ -71,7 +70,7 @@ test.describe.serial('DFD Translation & Icon Integrity', () => {
     // Add a node and select it so the style panel shows controls (not "no selection")
     const nodeId = await dfdEditorPage.addNodeViaOrchestrator('process');
     await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) return;
       const cell = graph.getCellById(id);
       if (cell) {

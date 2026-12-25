@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { userTest, reviewerTest, outsiderTest } from '../../fixtures/auth-fixtures';
+import { DashboardFilterFlow } from '../../flows/dashboard-filter.flow';
 import { DashboardPage } from '../../pages/dashboard.page';
 
 /**
@@ -60,12 +61,13 @@ reviewerTest.describe('Dashboard visibility — security reviewer', () => {
     'sees assigned models by default, and more once the filter is cleared',
     async ({ reviewerPage }) => {
       const dashboard = new DashboardPage(reviewerPage);
-      const scoped = await gotoDashboardAndCaptureListing(reviewerPage);
+      await gotoDashboardAndCaptureListing(reviewerPage);
       await dashboard.waitForReady();
 
       // Default view is scoped to models this reviewer is assigned to.
       await expect(dashboard.securityReviewerFilter()).toHaveValue('test-reviewer@tmi.local');
-      expect(scoped.names).toContain(SEEDED_TM);
+      // Filter by name as well: on a shared bed the seeded model may not be on page one.
+      await new DashboardFilterFlow(reviewerPage).filterByName(SEEDED_TM);
       await expect(dashboard.tmCard(SEEDED_TM).first()).toBeVisible({ timeout: 10000 });
 
       const scopedCount = await dashboard.tmCards().count();
@@ -86,15 +88,15 @@ userTest.describe('Dashboard visibility — non-reviewer who owns a model', () =
 
   userTest('sees the model they own under the default owner filter', async ({ userPage }) => {
     const dashboard = new DashboardPage(userPage);
-    const listing = await gotoDashboardAndCaptureListing(userPage);
+    await gotoDashboardAndCaptureListing(userPage);
     await dashboard.waitForReady();
 
     // A non-reviewer gets the owner filter, pre-filled with their own address.
     await expect(dashboard.ownerFilter()).toHaveValue('test-user@tmi.local');
-    expect(listing.names).toContain(SEEDED_TM);
 
-    // test-user owns the seeded model, so the default view already shows it —
-    // no filter clearing required.
+    // test-user owns the seeded model, so it matches without clearing the owner
+    // filter. Filter by name as well: on a shared bed it may not be on page one.
+    await new DashboardFilterFlow(userPage).filterByName(SEEDED_TM);
     await expect(dashboard.tmCard(SEEDED_TM).first()).toBeVisible({ timeout: 10000 });
   });
 });

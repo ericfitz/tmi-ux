@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { userTest } from '../../fixtures/auth-fixtures';
 import { DASHBOARD_FIELDS } from '../../schema/field-definitions';
+import { DashboardFilterFlow } from '../../flows/dashboard-filter.flow';
 import { DashboardPage } from '../../pages/dashboard.page';
 
 const SEEDED_TM = 'Seed TM - Full Fields';
@@ -10,10 +11,12 @@ userTest.describe('Dashboard Field Coverage', () => {
 
   userTest.beforeEach(async ({ userPage }) => {
     await userPage.goto('/dashboard');
-    await userPage.waitForLoadState('networkidle');
+    const dashboard = new DashboardPage(userPage);
+    await dashboard.waitForReady();
+    // Other models on a shared bed can push the seeded one off the first page.
+    await new DashboardFilterFlow(userPage).filterByName(SEEDED_TM);
 
     // Switch to table view for column-based verification
-    const dashboard = new DashboardPage(userPage);
     await dashboard.viewToggle().click();
     await userPage.waitForTimeout(300);
   });

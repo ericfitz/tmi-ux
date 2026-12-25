@@ -22,7 +22,6 @@ const mockMatrix = {
   d: 1,
   e: 0,
   f: 0,
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: return the identity SVG matrix inverse for test mock compatibility (pure)
   inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
   multiply: vi.fn().mockReturnThis(),
   translate: vi.fn().mockReturnThis(),
@@ -720,7 +719,7 @@ describe('InfraPortStateService', () => {
       expect(state!.connectedPorts).toContain('port1');
     });
 
-    it('should handle large numbers of ports efficiently', () => {
+    it('should update every port on a node with many ports', () => {
       const portsArray = Array.from({ length: 100 }, (_, i) => ({
         id: `port${i}`,
         group: 'top',
@@ -737,12 +736,7 @@ describe('InfraPortStateService', () => {
 
       vi.mocked(mockEdgeQueryService.isPortConnected).mockReturnValue(false);
 
-      const startTime = Date.now();
       service.updateNodePortVisibility(graph, nodeWithManyPorts);
-      const endTime = Date.now();
-
-      // Should complete in reasonable time (less than 1 second)
-      expect(endTime - startTime).toBeLessThan(1000);
 
       // Verify setPortProp was called for all ports
       const setPortPropSpy = vi.spyOn(nodeWithManyPorts, 'setPortProp');

@@ -109,7 +109,6 @@ describe('AppStateService', () => {
       expect(service.diagramState$).toBeDefined();
       expect(service.syncState$).toBeDefined();
       expect(service.isApplyingRemoteChange$).toBeDefined();
-      expect(service.applyOperationEvents$).toBeDefined();
       expect(service.applyBatchedOperationsEvents$).toBeDefined();
       expect(service.applyCorrectionEvents$).toBeDefined();
       expect(service.triggerResyncEvents$).toBeDefined();

@@ -128,7 +128,7 @@ test.describe('DFD Visual Regression', () => {
 
       // Apply styles programmatically via the graph
       await page.evaluate((ids: string[]) => {
-        const graph = (window as any).__e2e?.dfd?.graph;
+        const graph = window.__e2e?.dfd?.graph;
         if (!graph) return;
 
         // Node 0: red stroke
@@ -188,7 +188,7 @@ test.describe('DFD Visual Regression', () => {
     try {
       // Build a small network with different edge types
       await page.evaluate(() => {
-        const graph = (window as any).__e2e?.dfd?.graph;
+        const graph = window.__e2e?.dfd?.graph;
         if (!graph) return;
 
         // Create 4 nodes
@@ -274,7 +274,7 @@ test.describe('DFD Visual Regression', () => {
     try {
       // Create a security boundary with an embedded process + a process outside
       await page.evaluate(() => {
-        const graph = (window as any).__e2e?.dfd?.graph;
+        const graph = window.__e2e?.dfd?.graph;
         if (!graph) return;
 
         // Security boundary (parent)
@@ -381,17 +381,17 @@ test.describe('DFD Visual Regression', () => {
       // Move node 1 and resize node 2 programmatically
       await page.evaluate(
         ({ nodeId1, nodeId2 }) => {
-          const graph = (window as any).__e2e?.dfd?.graph;
+          const graph = window.__e2e?.dfd?.graph;
           if (!graph) return;
 
           const n1 = graph.getCellById(nodeId1);
-          if (n1) {
+          if (n1?.isNode()) {
             n1.setPosition(300, 200);
             n1.setAttrByPath('text/text', 'Moved');
           }
 
           const n2 = graph.getCellById(nodeId2);
-          if (n2) {
+          if (n2?.isNode()) {
             n2.resize(160, 100);
             n2.setAttrByPath('text/text', 'Resized');
           }

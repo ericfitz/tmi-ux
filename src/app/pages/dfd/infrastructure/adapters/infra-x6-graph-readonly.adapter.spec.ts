@@ -134,6 +134,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       partialMock({}), // _historyCoordinator
       partialMock({}), // _x6CoreOps
       partialMock({}), // _injector
+      partialMock({}), // _appStateService
     );
 
     // Inject the graph directly into the adapter's private field

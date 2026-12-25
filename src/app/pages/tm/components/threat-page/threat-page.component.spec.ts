@@ -48,6 +48,7 @@ interface MockTranslocoService {
 }
 
 interface MockThreatModelService {
+  getDiagramById?: ReturnType<typeof vi.fn>;
   updateThreat: ReturnType<typeof vi.fn>;
   deleteThreat: ReturnType<typeof vi.fn>;
   getThreatMetadata: ReturnType<typeof vi.fn>;
@@ -386,6 +387,41 @@ describe('ThreatPageComponent', () => {
         'threat-1',
         expect.objectContaining({ metadata: storedMetadata }),
       );
+    });
+  });
+
+  describe('saved associations that cannot be resolved (#968)', () => {
+    const load = (threat: Partial<Threat>): void => {
+      route.snapshot.data = {
+        threatModel: {
+          ...mockThreatModel,
+          diagrams: [{ id: 'd1', name: 'D1' }],
+          threats: [{ ...mockThreat, ...threat }],
+        },
+      };
+      threatModelService.getDiagramById = vi.fn(() => throwError(() => new Error('boom')));
+      component.ngOnInit();
+    };
+
+    it.each([
+      ['a diagram that is not listed', { diagram_id: 'gone', cell_id: 'c1', asset_id: 'a9' }],
+      ['a failed cell load', { diagram_id: 'd1', cell_id: 'c1' }],
+      ['a cell without a diagram', { cell_id: 'c1' }],
+    ])('keeps the saved ids with %s', (_case, saved: Partial<Threat>) => {
+      load(saved);
+
+      component.save();
+
+      expect(threatModelService.updateThreat.mock.calls[0][2]).toMatchObject(saved);
+      expect(component.cellOptions.map(c => c.id)).toContain('c1');
+    });
+
+    it('clears the cell when the user picks another diagram', () => {
+      load({ diagram_id: 'gone', cell_id: 'c1' });
+
+      component.threatForm.controls['diagram_id'].setValue('d1');
+
+      expect(component.threatForm.controls['cell_id'].value).toBe('');
     });
   });
 

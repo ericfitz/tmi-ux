@@ -5915,6 +5915,11 @@ export interface components {
        * @default false
        */
       is_confidential: boolean;
+      /**
+       * Format: uuid
+       * @description Optional reference to the project this threat model belongs to. PUT replaces it: omitting it or sending null unlinks the threat model from its project. Setting a new value requires membership in the project's team (or administrator); otherwise, or if the project does not exist, the request fails with 403.
+       */
+      project_id?: string | null;
     };
     /**
      * @description Base schema for Threat with client-writable fields
@@ -6871,7 +6876,8 @@ export interface components {
      *         "diagram"
      *       ],
      *       "created_at": "2024-01-15T10:30:00Z",
-     *       "parameters": []
+     *       "parameters": [],
+     *       "version": 1
      *     }
      */
     AddonResponse: {
@@ -6905,6 +6911,11 @@ export interface components {
       threat_model_id?: string;
       /** @description Typed parameter declarations for client UI generation. Each parameter defines a name, type, and type-specific configuration that clients use to render appropriate input controls. */
       parameters?: components['schemas']['AddonParameter'][];
+      /**
+       * Format: int64
+       * @description Server-managed version. Send the ETag from GET in the If-Match header on PATCH. A stale version returns 409. The version cannot be patched in the body.
+       */
+      readonly version?: number;
     };
     /**
      * @description Paginated list of registered addons
@@ -6919,7 +6930,8 @@ export interface components {
      *           "icon": "example",
      *           "objects": [],
      *           "parameters": [],
-     *           "threat_model_id": "00000000-0000-0000-0000-000000000000"
+     *           "threat_model_id": "00000000-0000-0000-0000-000000000000",
+     *           "version": 1
      *         }
      *       ],
      *       "total": 1,
@@ -8844,7 +8856,7 @@ export interface components {
       survey_id: string;
       /**
        * Format: uuid
-       * @description Optional reference to the project this survey response belongs to
+       * @description Optional reference to the project this survey response belongs to. Setting a new value requires membership in the project's team (or administrator); otherwise, or if the project does not exist, the request fails with 403.
        */
       project_id?: string | null;
     };
@@ -11322,6 +11334,8 @@ export interface components {
        * @description Unique identifier of the repository to update (required for bulk updates)
        */
       id: string;
+      /** @description Name for the source code reference */
+      name: string | null;
     };
     /** @description Asset data for bulk update operations, including required ID field */
     AssetBulkUpdateItem: components['schemas']['AssetBase'] & {
@@ -13608,6 +13622,7 @@ export interface operations {
         };
       };
       401: components['responses']['Error'];
+      403: components['responses']['Error'];
       405: components['responses']['MethodNotAllowed'];
       406: components['responses']['NotAcceptable'];
       415: components['responses']['UnsupportedMediaType'];
@@ -16272,6 +16287,21 @@ export interface operations {
       };
     };
     responses: {
+      /** @description Documents upserted successfully */
+      200: {
+        headers: {
+          /** @description Maximum number of requests allowed in the current time window */
+          'X-RateLimit-Limit'?: number;
+          /** @description Number of requests remaining in the current time window */
+          'X-RateLimit-Remaining'?: number;
+          /** @description Unix epoch seconds when the rate limit window resets */
+          'X-RateLimit-Reset'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Document'][];
+        };
+      };
       /** @description Documents created successfully */
       201: {
         headers: {
@@ -21712,6 +21742,8 @@ export interface operations {
           'X-RateLimit-Remaining'?: number;
           /** @description Unix epoch seconds when the rate limit window resets */
           'X-RateLimit-Reset'?: number;
+          /** @description Current optimistic-locking version of the resource (RFC 7232). Echo this value back via If-Match on the next PATCH. */
+          ETag?: string;
           [name: string]: unknown;
         };
         content: {
@@ -21807,6 +21839,8 @@ export interface operations {
           'X-RateLimit-Remaining'?: number;
           /** @description Unix epoch seconds when the rate limit window resets */
           'X-RateLimit-Reset'?: number;
+          /** @description Current optimistic-locking version of the resource (RFC 7232). Echo this value back via If-Match on the next PATCH. */
+          ETag?: string;
           [name: string]: unknown;
         };
         content: {
@@ -21976,7 +22010,10 @@ export interface operations {
   patchAddon: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Optimistic-locking precondition. Pass the integer version returned by the previous read (or as the body 'version' field on the previous write). On version mismatch the server returns 409 Conflict. In a future release this header will be required and missing values will return 428 Precondition Required. Accepts an integer version (bare or ETag-quoted) or "*" for an unconditional write (RFC 7232). */
+        'If-Match'?: components['parameters']['IfMatchHeader'];
+      };
       path: {
         /** @description Resource identifier */
         id: components['parameters']['GenericId'];
@@ -22013,6 +22050,8 @@ export interface operations {
           'X-RateLimit-Remaining'?: number;
           /** @description Unix epoch seconds when the rate limit window resets */
           'X-RateLimit-Reset'?: number;
+          /** @description Current optimistic-locking version of the resource (RFC 7232). Echo this value back via If-Match on the next PATCH. */
+          ETag?: string;
           [name: string]: unknown;
         };
         content: {
@@ -22027,6 +22066,7 @@ export interface operations {
       406: components['responses']['NotAcceptable'];
       409: components['responses']['Conflict'];
       415: components['responses']['UnsupportedMediaType'];
+      428: components['responses']['PreconditionRequired'];
       429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalServerError'];
       503: components['responses']['ServiceUnavailable'];
@@ -26599,6 +26639,7 @@ export interface operations {
         };
       };
       401: components['responses']['Error'];
+      403: components['responses']['Error'];
       404: components['responses']['Error'];
       405: components['responses']['MethodNotAllowed'];
       406: components['responses']['NotAcceptable'];
@@ -30631,7 +30672,7 @@ export interface operations {
     /** @description Metadata entries to update */
     requestBody: {
       content: {
-        'application/json': components['schemas']['BulkPatchRequest'];
+        'application/json': components['schemas']['Metadata'][];
       };
     };
     responses: {
@@ -32118,7 +32159,7 @@ export interface operations {
     /** @description Metadata entries to update */
     requestBody: {
       content: {
-        'application/json': components['schemas']['BulkPatchRequest'];
+        'application/json': components['schemas']['Metadata'][];
       };
     };
     responses: {

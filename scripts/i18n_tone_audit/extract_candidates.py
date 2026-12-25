@@ -65,7 +65,7 @@ def main() -> int:
         if not (surfaces & TARGET_SURFACES):
             continue
 
-        files = sorted({u["file"].replace(str(ROOT) + "/", "") for u in info.get("uses", [])})
+        files = sorted({u["file"] for u in info.get("uses", [])})
         candidates.append(
             {
                 "key": key,

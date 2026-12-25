@@ -1,6 +1,6 @@
 {
   "name": "tmi-ux",
-  "version": "1.27.17",
+  "version": "1.28.0",
   "type": "module",
   "scripts": {
     "prepare": "git config core.hooksPath .husky 2>/dev/null || true",
@@ -54,8 +54,8 @@
     "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
     "pretypecheck:vitest": "pnpm run generate-build-info",
     "typecheck:vitest": "tsc --noEmit -p tsconfig.vitest.json",
-    "format": "prettier --write \"src/**/*.{ts,html,scss,json,md}\" | grep -v '(unchanged)' || echo 'Formatting complete (no changes needed)'",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss,json,md}\"",
+    "format": "prettier --write \"src/**/*.{ts,html,scss,json,md}\" \"*.{ts,js,mjs,cjs,json,md}\" \"e2e/**/*.ts\" | grep -v '(unchanged)' || echo 'Formatting complete (no changes needed)'",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss,json,md}\" \"*.{ts,js,mjs,cjs,json,md}\" \"e2e/**/*.ts\"",
     "check": "pnpm run format:check && pnpm run lint:all",
     "verify": "pnpm run build && pnpm run typecheck:vitest && pnpm run typecheck:e2e && pnpm run format:check && pnpm run lint:all:check && pnpm run lint:rules:test && pnpm run validate-json:test && pnpm run deps-bump-apply:test && pnpm run validate-json:i18n && pnpm run validate-jsonc:tsconfig && pnpm run test",
     "validate-json": "node scripts/validate-json.cjs",
@@ -203,7 +203,10 @@
         "jest-diff"
       ],
       "allowedVersions": {
-        "ngx-markdown>mermaid": "13"
+        "ngx-markdown>mermaid": "13",
+        "openapi-typescript>typescript": "6",
+        "@napi-rs/wasm-runtime>@emnapi/core": "2.0.0-alpha.6",
+        "@napi-rs/wasm-runtime>@emnapi/runtime": "2.0.0-alpha.6"
       }
     },
     "onlyBuiltDependencies": [
@@ -224,6 +227,8 @@
       "mermaid": "mermaid 13 is outside ngx-markdown 22.1.1's declared peer range (>=10.6.0 <12.0.0); pnpm.peerDependencyRules.allowedVersions[\"ngx-markdown>mermaid\"] allows it. ngx-markdown only calls window.mermaid.initialize() and mermaid.run({ nodes }), which v13 keeps. Verified 2026-12-21: flowchart/sequence/class/state/ER/pie render, securityLevel strict strips HTML/handlers/javascript: links, error diagrams still render the syntax-error SVG. Remove the allowance once ngx-markdown declares mermaid 13."
     },
     "devDependencies": {
+      "openapi-typescript": "openapi-typescript 7.13.0 (latest) declares typescript ^5; pnpm.peerDependencyRules.allowedVersions[\"openapi-typescript>typescript\"] allows 6. It is only the CLI behind `pnpm run generate:api-types`, not part of the build; generation from the TMI spec was verified on TypeScript 6. Remove the allowance once openapi-typescript declares 6.",
+      "@emnapi": "@oxc-parser/binding-wasm32-wasi (via @angular/build) pins @emnapi/core and runtime to 2.0.0-alpha.6, which its own @napi-rs/wasm-runtime does not list; allowedVersions accepts that pair. Cosmetic: the wasm32 binding is optional and unused on supported platforms. Not overridden, because the pin is upstream's (still alpha.6 in oxc-parser 0.164). Remove once upstream pins a listed version.",
       "@oxc-project/runtime": "Held back during dependency bumps -- do NOT auto-apply. It supplies oxc runtime helpers that must match the oxc transformer bundled inside rolldown/vite (vite ^8.2.1, @angular/build ^22.1.x). Forcing a version the tooling did not resolve on its own is silent rot: it is a 0.x package, so a minor is semver-breaking, and build/test/lint stay green even when the helper/transformer pairing is wrong. To move it: bump it together with vite/rolldown, then run a cold-boot `ng serve` smoke plus a real browser load -- the unit suite will not catch a mismatch. Dependabot will keep opening PRs for it; close them unless vite is moving in the same change.",
       "oxlint": "Pinned exact, together with oxlint-tsgolint: Oxlint JS plugins (scripts/oxlint/tmi-plugin.mjs) are alpha and outside semver, and tsgolint is versioned against typescript-go. Bumps are fine (no hold), but take both packages in one change and let `pnpm run lint:rules:test` decide: it fails if any rule a fixture exercises stops firing or changes severity, if any override glob or exemption changes, or if the enabled-rule count changes. See #1063.",
       "oxlint-tsgolint": "Type-aware backend for oxlint, built on the TypeScript 7 native checker while the build stays on TypeScript 6 (Angular pins it). Bump together with oxlint; see the oxlint comment and #1063."

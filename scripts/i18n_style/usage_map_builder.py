@@ -84,9 +84,14 @@ def _entry_for_unfound_key() -> Dict[str, Any]:
     }
 
 
-def _serialize_use(usage) -> Dict[str, Any]:
+def _relative(path: Path, repo_root: Path) -> str:
+    """Return `path` relative to the repository root, with forward slashes."""
+    return Path(path).relative_to(repo_root).as_posix()
+
+
+def _serialize_use(usage, repo_root: Path) -> Dict[str, Any]:
     return {
-        "file": str(usage.file),
+        "file": _relative(usage.file, repo_root),
         "line": usage.line,
         "context": usage.context,
         "classes": usage.classes,
@@ -131,7 +136,7 @@ def build_usage_map(en_us_path: Path, repo_root: Path) -> Dict[str, Dict[str, An
             ellipsis = is_ellipsis_candidate(usages, repo_root)
             usage_map[key] = {
                 "surfaces": sorted(surfaces),
-                "uses": [_serialize_use(u) for u in usages],
+                "uses": [_serialize_use(u, repo_root) for u in usages],
                 "ellipsis_candidate": ellipsis,
                 "ambiguous_word": ambiguous,
                 "needs_translator_comment": needs_comment,
@@ -148,7 +153,7 @@ def build_usage_map(en_us_path: Path, repo_root: Path) -> Dict[str, Dict[str, An
                 "surfaces": ["general"],
                 "uses": [
                     {
-                        "file": str(c.file),
+                        "file": _relative(c.file, repo_root),
                         "line": c.line,
                         "context": c.context,
                         "classes": [],

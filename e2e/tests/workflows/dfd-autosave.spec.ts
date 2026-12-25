@@ -55,11 +55,10 @@ test.describe.serial('DFD Editor Auto-Save', () => {
 
   test.afterAll(async () => {
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName);
-    } catch {
-      // Best effort cleanup
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('nodes persist across page reload after save', async () => {
@@ -84,7 +83,7 @@ test.describe.serial('DFD Editor Auto-Save', () => {
     try {
       await page.waitForFunction(
         () => {
-          const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+          const orchestrator = window.__e2e?.dfd?.orchestrator;
           return orchestrator ? !orchestrator.getState().hasUnsavedChanges : false;
         },
         { timeout: 10000, polling: 500 },
@@ -125,8 +124,8 @@ test.describe.serial('DFD Editor Auto-Save', () => {
     // Change fill color via X6 API on a specific node, mark as custom styles,
     // and flip the unsaved-changes flag so the save button actually persists.
     const targetId = await page.evaluate(() => {
-      const graph = (window as any).__e2e?.dfd?.graph;
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const graph = window.__e2e?.dfd?.graph;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!graph) return null;
       const nodes = graph.getNodes();
       if (!nodes.length) return null;
@@ -135,11 +134,11 @@ test.describe.serial('DFD Editor Auto-Save', () => {
       const prevData = node.getData?.() ?? {};
       node.setData({ ...prevData, customStyles: true });
       if (orchestrator && !orchestrator.getState().hasUnsavedChanges) {
-        orchestrator._markUnsavedChanges?.();
+        orchestrator['_markUnsavedChanges']();
       }
-      return node.id as string;
+      return node.id;
     });
-    expect(targetId).toBeTruthy();
+    if (!targetId) throw new Error('No node available to style');
 
     await dfdEditorPage.saveButton().click();
     await page.waitForTimeout(3000);
@@ -148,8 +147,8 @@ test.describe.serial('DFD Editor Auto-Save', () => {
     await expect(dfdEditorPage.graphContainer()).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(3000);
 
-    const result = await page.evaluate((id) => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+    const result = await page.evaluate(id => {
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) return null;
       const node = graph.getCellById(id);
       if (!node) return { missing: true };

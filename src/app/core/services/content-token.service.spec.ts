@@ -89,7 +89,10 @@ describe('ContentTokenService', () => {
     mockApi.post.mockReturnValue(
       throwError(() => ({
         status: 422,
-        error: { error: 'content_token_provider_not_configured', provider_id: 'google_workspace' },
+        error: {
+          error: 'unprocessable_entity',
+          details: { code: 'content_token_provider_not_configured' },
+        },
       })),
     );
 
@@ -151,7 +154,11 @@ describe('ContentTokenService', () => {
   it('list() treats 404 feature_not_available as an empty list with a warning', async () => {
     mockApi.get.mockReturnValue(
       throwError(
-        () => new HttpErrorResponse({ status: 404, error: { error: 'feature_not_available' } }),
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: { error: 'not_found', details: { code: 'feature_not_available' } },
+          }),
       ),
     );
 
@@ -164,7 +171,13 @@ describe('ContentTokenService', () => {
 
   it('list() still rethrows other 404s', async () => {
     mockApi.get.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 404, error: { error: 'not_found' } })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: { error: 'not_found' },
+          }),
+      ),
     );
 
     await expect(firstValueFrom(svc.list())).rejects.toBeInstanceOf(HttpErrorResponse);

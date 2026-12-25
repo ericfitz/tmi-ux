@@ -1,9 +1,5 @@
 import { test as unauthTest } from '@playwright/test';
-import {
-  userTest,
-  reviewerTest,
-  adminTest,
-} from '../../fixtures/auth-fixtures';
+import { userTest, reviewerTest, adminTest } from '../../fixtures/auth-fixtures';
 import {
   assertAccessibility,
   assertColorContrast,
@@ -81,9 +77,7 @@ reviewerTest.describe('Accessibility Sweep — Keyboard Focus', () => {
 reviewerTest.describe('Accessibility Sweep — Color Contrast', () => {
   reviewerTest.setTimeout(180000);
 
-  reviewerTest('color contrast — /dashboard across all theme modes', async ({
-    reviewerPage,
-  }) => {
+  reviewerTest('color contrast — /dashboard across all theme modes', async ({ reviewerPage }) => {
     await reviewerPage.goto('/dashboard');
     await reviewerPage.waitForLoadState('networkidle');
     await assertColorContrast(reviewerPage);

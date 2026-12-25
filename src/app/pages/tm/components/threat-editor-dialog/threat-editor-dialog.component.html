@@ -77,10 +77,41 @@
         <mat-label>{{ 'common.objectTypes.asset' | transloco }}</mat-label>
         <mat-select formControlName="asset_id" tabindex="4">
           <mat-option *ngFor="let asset of assetOptions" [value]="asset.id">
-            {{
-              asset.id === NOT_ASSOCIATED_VALUE ? asset.name : asset.name + ' (' + asset.type + ')'
-            }}
+            {{ asset.type ? asset.name + ' (' + asset.type + ')' : asset.name }}
           </mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <!-- Diagram and cell association -->
+    <div class="form-field-row">
+      <mat-form-field appearance="outline" class="full-width" floatLabel="always">
+        <mat-label>{{ 'common.diagramId' | transloco }}</mat-label>
+        <mat-select
+          formControlName="diagram_id"
+          tabindex="4"
+          data-testid="threat-editor-diagram-select"
+        >
+          <mat-option [value]="NOT_ASSOCIATED_VALUE">
+            {{ 'threatEditor.notAssociatedWithDiagram' | transloco }}
+          </mat-option>
+          @for (diagram of diagramOptions; track diagram.id) {
+            <mat-option [value]="diagram.id">{{ diagram.name || diagram.id }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="form-field-row">
+      <mat-form-field appearance="outline" class="full-width" floatLabel="always">
+        <mat-label>{{ 'common.cellId' | transloco }}</mat-label>
+        <mat-select formControlName="cell_id" tabindex="4" data-testid="threat-editor-cell-select">
+          <mat-option [value]="NOT_ASSOCIATED_VALUE">
+            {{ 'threatEditor.notAssociatedWithCell' | transloco }}
+          </mat-option>
+          @for (cell of cellOptions; track cell.id) {
+            <mat-option [value]="cell.id">{{ cell.label || cell.id }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
     </div>

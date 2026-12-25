@@ -2,10 +2,7 @@ import { expect } from '@playwright/test';
 import { userTest } from '../../fixtures/auth-fixtures';
 import { ConnectedAccountsFlow } from '../../flows/connected-accounts.flow';
 import { UserPreferencesDialog } from '../../dialogs/user-preferences.dialog';
-import {
-  GOOGLE_DRIVE_SKIP_REASON,
-  loadGoogleDriveConfig,
-} from '../../helpers/google-drive-config';
+import { GOOGLE_DRIVE_SKIP_REASON, loadGoogleDriveConfig } from '../../helpers/google-drive-config';
 import { testConfig } from '../../config/test.config';
 
 /**
@@ -22,7 +19,6 @@ userTest.describe('Google Workspace — link account via Document sources tab', 
   userTest.skip(!config, GOOGLE_DRIVE_SKIP_REASON);
 
   userTest('completes OAuth round trip and shows token row', async ({ userPage }) => {
-    // SEM@b3ead44cf22347220a308a3b5d954272ebc12eb5: delete the user's Google Workspace OAuth token via the API (mutates shared state)
     const revokeToken = async () => {
       await userPage
         .evaluate(async (apiUrl: string) => {

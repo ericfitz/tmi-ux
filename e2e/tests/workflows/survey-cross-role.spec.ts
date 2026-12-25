@@ -20,7 +20,6 @@ import { forceDeleteSurveyByNameViaApi } from '../../helpers/survey-drafts';
  * survey name, scoping every subsequent status check to this run instead of
  * to any response matching a status regex.
  */
-// SEM@2c9a1f0e3b7d4e6a8c5f7d9b1e3a5c7d9f1b3d5e: fetch this run's survey response by survey name via the intake API (pure)
 async function fetchResponseByName(
   page: Page,
   apiUrl: string,
@@ -42,7 +41,6 @@ async function fetchResponseByName(
   );
 }
 
-// SEM@2c9a1f0e3b7d4e6a8c5f7d9b1e3a5c7d9f1b3d5e: fetch a survey response's current status by id via the intake API (pure)
 async function fetchResponseStatus(
   page: Page,
   apiUrl: string,

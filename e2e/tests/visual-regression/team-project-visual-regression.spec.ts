@@ -42,7 +42,7 @@ userTest.describe('Team/Project Visual Regression', () => {
     await userPage.goto('/teams');
     await userPage.waitForLoadState('networkidle');
 
-    await new TeamsPage(userPage).editButton(SEEDED_TEAM).click();
+    await new TeamsPage(userPage).editButton(SEEDED_TEAM).first().click();
     await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
 
     const timestamps = userPage.locator('.info-value').filter({
@@ -89,7 +89,7 @@ userTest.describe('Team/Project Visual Regression', () => {
     await userPage.goto('/projects');
     await userPage.waitForLoadState('networkidle');
 
-    await new ProjectsPage(userPage).editButton(SEEDED_PROJECT).click();
+    await new ProjectsPage(userPage).editButton(SEEDED_PROJECT).first().click();
     await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
 
     const timestamps = userPage.locator('.info-value').filter({
@@ -113,7 +113,7 @@ userTest.describe('Team/Project Visual Regression', () => {
     await userPage.waitForTimeout(300);
 
     const timestamps = userPage.locator(
-      '.mat-column-lastModified, .mat-column-created, .mat-column-statusLastChanged'
+      '.mat-column-lastModified, .mat-column-created, .mat-column-statusLastChanged',
     );
     const collabIndicators = userPage.locator('.collab-indicator-icon, .collaboration-info');
 

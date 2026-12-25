@@ -22,7 +22,6 @@ const DEFAULT_DISPLAY_NAME = 'Test User';
  * email: 'alice@example.com' })` yields provider_id `alice@example.com` and
  * display name `alice`. Pass either field explicitly to override the derivation.
  */
-// SEM@0d8ef5842818f1be8b057536bbf346d0ac357fe6: build a user test fixture with email (pure)
 export function createTestUser(overrides: Partial<User> = {}): User {
   const email = overrides.email ?? DEFAULT_EMAIL;
   const derived = overrides.email !== undefined;
@@ -41,7 +40,6 @@ export function createTestUser(overrides: Partial<User> = {}): User {
  * Build an `Authorization` entry. Defaults to the `owner` role; `email` derives
  * `provider_id` and `display_name` exactly as `createTestUser` does.
  */
-// SEM@c79a19c1ad822f1bf5be101c3a38dbd18347ccf0: build an authorization test fixture with email, role, and type (pure)
 export function createTestAuthorization(overrides: Partial<Authorization> = {}): Authorization {
   const email = overrides.email ?? DEFAULT_EMAIL;
   const derived = overrides.email !== undefined;

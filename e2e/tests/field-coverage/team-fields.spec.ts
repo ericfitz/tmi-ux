@@ -51,7 +51,7 @@ userTest.describe('Team Field Coverage', () => {
 
       // Open edit dialog for seeded team
       const teamsPage = new TeamsPage(userPage);
-      await teamsPage.editButton(SEEDED_TEAM).click();
+      await teamsPage.editButton(SEEDED_TEAM).first().click();
       await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
 
       // Verify the field element is visible

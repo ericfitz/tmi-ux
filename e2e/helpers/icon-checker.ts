@@ -15,7 +15,6 @@ interface IconFailure {
  *
  * Throws with a descriptive error listing all broken icons.
  */
-// SEM@c1228d0855b6d09426aa91237076ac3fc51b72d3: validate all visible icons on page have non-zero size and content (pure)
 export async function assertIconsRendered(page: Page): Promise<void> {
   const icons = page.locator('mat-icon');
   const count = await icons.count();
@@ -63,9 +62,7 @@ export async function assertIconsRendered(page: Page): Promise<void> {
   }
 
   if (failures.length > 0) {
-    const details = failures
-      .map(f => `  - ${f.selector} [${f.iconName}]: ${f.reason}`)
-      .join('\n');
+    const details = failures.map(f => `  - ${f.selector} [${f.iconName}]: ${f.reason}`).join('\n');
     throw new Error(`Found ${failures.length} broken icon(s):\n${details}`);
   }
 }

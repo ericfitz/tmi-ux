@@ -21,7 +21,6 @@ import { partialMock } from '@testing/partial-mock';
 
 // Helper to create a node; getNodeTypeInfo derives node type from `shape`, which the
 // caller's config already sets, so this simply forwards to graph.addNode.
-// SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: build a graph node for tests (mutates shared state)
 function createTestNode(graph: Graph, config: any): Node {
   return graph.addNode(config);
 }

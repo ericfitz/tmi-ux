@@ -4,7 +4,10 @@ import { ThreatModelFlow } from '../../flows/threat-model.flow';
 import { DocumentSourceFlow } from '../../flows/document-source.flow';
 import { DocumentEditorDialog } from '../../dialogs/document-editor.dialog';
 import { testConfig } from '../../config/test.config';
-import { contentProviderSkipReason, serverHasContentProvider } from '../../helpers/content-providers';
+import {
+  contentProviderSkipReason,
+  serverHasContentProvider,
+} from '../../helpers/content-providers';
 
 /**
  * Test #646 case 3: an unlinked user who switches the source selector to

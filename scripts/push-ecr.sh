@@ -100,6 +100,7 @@ sh scripts/generate-build-info.sh
 echo "Building container image for linux/amd64 (version: ${APP_VERSION})..."
 read -ra _rt_flags <<< "$(container_build_flags)"
 $CONTAINER_RUNTIME build \
+  --pull \
   --platform linux/amd64 \
   --build-arg APP_VERSION="${APP_VERSION}" \
   "${_rt_flags[@]}" \

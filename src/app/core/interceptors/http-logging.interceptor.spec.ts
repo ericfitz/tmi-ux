@@ -8,6 +8,7 @@ import { HttpRequest, HttpResponse, HttpErrorResponse, HttpHeaders } from '@angu
 import { throwError, of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+import { LoggerService } from '../services/logger.service';
 import { HttpLoggingInterceptor } from './http-logging.interceptor';
 
 // Test fixture URL - arbitrary value for testing interceptor logging behavior
@@ -315,6 +316,46 @@ describe('HttpLoggingInterceptor', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('OAuth secrets in the exported log', () => {
+    const CODE = 'fake-authorization-code-0123456789';
+    const VERIFIER = 'fake-pkce-code-verifier-abcdefghij';
+    const TOKEN_URL = 'http://test.example.com/oauth2/token?idp=google';
+
+    it('keeps no part of the code or verifier, and keeps API error codes', () => {
+      const logger = new LoggerService();
+      const real = new HttpLoggingInterceptor(logger, serverConnectionService);
+      const body = { grant_type: 'authorization_code', code: CODE, code_verifier: VERIFIER };
+      const failure = new HttpErrorResponse({
+        status: 400,
+        url: TOKEN_URL,
+        error: { error: 'invalid_grant', details: { code: 'ordinary_error_code' } },
+      });
+      httpHandler.handle.mockReturnValue(throwError(() => failure));
+
+      real.intercept(new HttpRequest('POST', TOKEN_URL, body), httpHandler).subscribe({
+        error: () => undefined,
+      });
+      // Other shapes the same values could arrive in
+      logger.info('API error', { code: 'plain_api_code' });
+      logger.info('nested', { context: [{ request: body }] });
+      logger.info('serialized', JSON.stringify(body));
+      logger.info('urlencoded', new URLSearchParams(body).toString());
+      logger.info('objects', new URLSearchParams(body), new Error(JSON.stringify(body)));
+      logger.error(`Failed at /oauth2/callback?code=${CODE}&state=s`, {
+        url: `http://app.example.com/oauth2/callback?code=${CODE}&state=s`,
+      });
+
+      const jsonl = logger.exportAsJsonl();
+      for (const secret of [CODE, VERIFIER]) {
+        expect(jsonl).not.toContain(secret.slice(0, 9));
+        expect(jsonl).not.toContain(secret.slice(-8));
+      }
+      expect(jsonl).toContain('ordinary_error_code');
+      expect(jsonl).toContain('plain_api_code');
+      expect(jsonl).toContain('authorization_code');
     });
   });
 });

@@ -10,7 +10,6 @@ import type { MarkupJSONMarkup } from '@antv/x6/lib/view/markup';
  *
  * @returns The X6 JSON markup describing the edge's wrap and line paths.
  */
-// SEM@e99bb98ad3ad07b8d4047d771022c542c89d8e39: build the X6 edge markup with transparent hit-area and visible line paths (pure)
 export function getEdgeMarkup(): MarkupJSONMarkup[] {
   return [
     {

@@ -52,11 +52,10 @@ test.describe.serial('DFD Editor Interactions', () => {
 
   test.afterAll(async () => {
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName);
-    } catch {
-      // Best effort cleanup
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   for (const nodeType of ['actor', 'process', 'store', 'security-boundary', 'text-box'] as const) {
@@ -91,7 +90,7 @@ test.describe.serial('DFD Editor Interactions', () => {
     // a direct edge creation method (edges are created via port interactions in the UI)
     await page.evaluate(
       ({ src, tgt }) => {
-        const graph = (window as any).__e2e?.dfd?.graph;
+        const graph = window.__e2e?.dfd?.graph;
         if (!graph) throw new Error('Graph not available');
         graph.addEdge({
           source: { cell: src },
@@ -128,7 +127,7 @@ test.describe.serial('DFD Editor Interactions', () => {
     // Embed via graph API: parent.addChild(child)
     await page.evaluate(
       ({ pid, cid }) => {
-        const graph = (window as any).__e2e?.dfd?.graph;
+        const graph = window.__e2e?.dfd?.graph;
         if (!graph) throw new Error('Graph not available');
         const parent = graph.getCellById(pid);
         const child = graph.getCellById(cid);
@@ -150,7 +149,7 @@ test.describe.serial('DFD Editor Interactions', () => {
     // Unembed via graph API (use unembed, not removeChild which may remove from graph)
     await page.evaluate(
       ({ pid, cid }) => {
-        const graph = (window as any).__e2e?.dfd?.graph;
+        const graph = window.__e2e?.dfd?.graph;
         if (!graph) throw new Error('Graph not available');
         const parent = graph.getCellById(pid);
         const child = graph.getCellById(cid);

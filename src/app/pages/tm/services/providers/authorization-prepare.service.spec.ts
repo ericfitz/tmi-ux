@@ -306,6 +306,39 @@ describe('AuthorizationPrepareService', () => {
       ]);
     });
 
+    // #1089: re-saving a stored row blanked its provider_id, which the API rejects
+    it('should keep the stored provider_id of a row whose subject is its email', () => {
+      const result = service.prepareForApi([
+        {
+          _subject: 'user@example.com',
+          provider: 'google',
+          provider_id: '1234567890',
+          email: 'user@example.com',
+          principal_type: 'user',
+          role: 'owner',
+        } as Authorization,
+      ]);
+
+      expect(result[0].provider_id).toBe('1234567890');
+      expect(result[0].email).toBe('user@example.com');
+    });
+
+    it('should send a retyped email with an empty provider_id', () => {
+      const result = service.prepareForApi([
+        {
+          _subject: 'other@example.com',
+          provider: 'google',
+          provider_id: '1234567890',
+          email: 'user@example.com',
+          principal_type: 'user',
+          role: 'owner',
+        } as Authorization,
+      ]);
+
+      expect(result[0].provider_id).toBe('');
+      expect(result[0].email).toBe('other@example.com');
+    });
+
     it('should remove _subject field from prepared authorization', () => {
       mockProviderAdapter.isValidForPrincipalType.mockReturnValue(true);
 

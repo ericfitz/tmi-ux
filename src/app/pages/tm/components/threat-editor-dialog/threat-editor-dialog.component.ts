@@ -22,11 +22,13 @@ import { TooltipAriaLabelDirective } from '@app/shared/imports';
 import { MatSelectModule } from '@angular/material/select';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { Threat } from '../../models/threat-model.model';
+import { Threat, ThreatModel } from '../../models/threat-model.model';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
-import { Subscription } from 'rxjs';
-import { skip } from 'rxjs/operators';
+import { Observable, of, Subscription } from 'rxjs';
+import { catchError, map, skip, startWith, switchMap, tap } from 'rxjs/operators';
+import { ThreatModelService } from '../../services/threat-model.service';
+import { CellDataExtractionService } from '../../../../shared/services/cell-data-extraction.service';
 import { FrameworkModel } from '../../../../shared/models/framework.model';
 import {
   FieldOption,
@@ -128,7 +130,6 @@ export interface ThreatEditorDialogData {
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [],
 })
-// SEM@77253a3829b48ef313d35aaf87fe4e4f489d18b2: dialog for creating, editing, or viewing a threat with form validation and i18n
 export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterViewInit {
   threatForm: FormGroup;
   dialogTitle: string = '';
@@ -137,6 +138,8 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   currentDirection: 'ltr' | 'rtl' = 'ltr';
   // Dropdown options
   assetOptions: AssetOption[] = [];
+  diagramOptions: DiagramOption[] = [];
+  cellOptions: CellOption[] = [];
   threatTypeOptions: string[] = [];
   severityOptions: FieldOption[] = [];
 
@@ -152,7 +155,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   // Simplified form tracking
   private _subscriptions: Subscription = new Subscription();
 
-  // SEM@77253a3829b48ef313d35aaf87fe4e4f489d18b2: initialize the threat editor reactive form with all field controls (mutates shared state)
   constructor(
     private dialogRef: MatDialogRef<ThreatEditorDialogComponent>,
     private fb: FormBuilder,
@@ -161,6 +163,8 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     private translocoService: TranslocoService,
     @Inject(MAT_DIALOG_DATA) public data: ThreatEditorDialogData,
     private dialog: MatDialog,
+    private threatModelService: ThreatModelService,
+    private cellDataExtractionService: CellDataExtractionService,
   ) {
     this.threatForm = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -184,7 +188,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Initialize threat type options based on the framework and optional shape type
    */
-  // SEM@6155a2a9e7c211bc53a925f06c0fa0e1aa3b4ec2: populate threat-type dropdown from the active framework, filtered by shape type (mutates shared state)
   private initializeThreatTypeOptions(): void {
     this.threatTypeOptions = [];
 
@@ -246,7 +249,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Initialize field options for severity dropdown
    */
-  // SEM@7f8b7a5dd18ae9c991ae27e35e7c953ec2a7d982: populate the severity dropdown options from i18n translations (mutates shared state)
   private initializeFieldOptions(): void {
     this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);
   }
@@ -254,7 +256,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Initialize asset options for the dropdown
    */
-  // SEM@5363e7c4d0b545fa288ba6d19aab2853773b39dc: build the asset dropdown list with current asset first and remainder sorted (mutates shared state)
   private initializeAssetOptions(): void {
     // Initialize with "Not associated" option
     this.assetOptions = [
@@ -275,10 +276,10 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
         currentAssetOption = this.data.assets.find(asset => asset.id === currentAssetId) || null;
       }
 
-      // If found, add current asset as second option
-      if (currentAssetOption) {
-        this.assetOptions.push(currentAssetOption);
-      }
+      // Keep a saved asset that was not supplied, so saving does not drop it
+      this.assetOptions.push(
+        currentAssetOption ?? { id: currentAssetId, name: currentAssetId, type: '' },
+      );
     }
 
     // Add remaining assets from input (excluding the current one already added), sorted alphabetically by name
@@ -297,7 +298,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     });
   }
 
-  // SEM@618b8d0249e05a55c21a5669e27afa77b21d0145: bootstrap dialog mode, load translations, wire language subscriptions, and populate form (mutates shared state)
   ngOnInit(): void {
     // Set dialog mode - use isReadOnly if provided, otherwise check mode
     this.isViewOnly = this.data.isReadOnly || this.data.mode === 'view';
@@ -339,6 +339,7 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     this._initializeDialogTitleAndDefaults();
     this._initializeFormValues();
     this._populateFormFromThreat();
+    this._initializeDiagramAndCellOptions();
 
     // Force translations to be applied
     this.forceTranslationUpdate();
@@ -368,7 +369,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Sets the dialog title and initializes default threat data for create mode.
    */
-  // SEM@d47739de2acf5e281b60be208f2dfa034ea03423: set dialog title and create a default threat stub when mode is create (mutates shared state)
   private _initializeDialogTitleAndDefaults(): void {
     if (this.data.mode === 'create') {
       this.dialogTitle = 'threatEditor.createNewThreat';
@@ -403,7 +403,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Sets the form to default empty/null values.
    */
-  // SEM@a5d47afbe751f0027d056ced66949574212e626e: reset all form controls to blank or default values (mutates shared state)
   private _initializeFormValues(): void {
     this.threatForm.patchValue({
       name: '',
@@ -427,7 +426,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Populates the form from existing threat data (for edit/view modes).
    */
-  // SEM@bc74129e94a2260f653a8dcd396dd786eec59d08: patch form controls from existing threat data, migrating legacy field values (mutates shared state)
   private _populateFormFromThreat(): void {
     if (!this.data.threat) return;
 
@@ -450,14 +448,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
         issue_uri: this.data.threat.issue_uri,
       },
     );
-
-    let assetIdValue = this.NOT_ASSOCIATED_VALUE;
-    if (this.data.threat.asset_id) {
-      const assetExists = this.data.assets?.some(asset => asset.id === this.data.threat!.asset_id);
-      if (assetExists) {
-        assetIdValue = this.data.threat.asset_id;
-      }
-    }
 
     const migratedSeverity = migrateFieldValue(
       this.data.threat.severity,
@@ -486,7 +476,7 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
 
     this.threatForm.patchValue({
       name: this.data.threat.name,
-      asset_id: assetIdValue,
+      asset_id: this.data.threat.asset_id || this.NOT_ASSOCIATED_VALUE,
       description: this.data.threat.description || '',
       severity: migratedSeverity,
       threat_type: this.data.threat.threat_type || [],
@@ -512,9 +502,71 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   }
 
   /**
+   * Fill the diagram and cell pickers and reload the cells when the diagram changes.
+   * A saved id that is not among the choices stays selectable, so saving keeps it.
+   */
+  private _initializeDiagramAndCellOptions(): void {
+    const diagramControl = this.threatForm.controls['diagram_id'];
+    const cellControl = this.threatForm.controls['cell_id'];
+    const diagramId = diagramControl.value as string;
+
+    const diagrams = this.data.diagrams ?? [];
+    this.diagramOptions =
+      diagramId && !diagrams.some(d => d.id === diagramId)
+        ? [...diagrams, { id: diagramId, name: diagramId }]
+        : diagrams;
+
+    this._subscriptions.add(
+      (diagramControl.valueChanges as Observable<string>)
+        .pipe(
+          tap(() => cellControl.setValue(this.NOT_ASSOCIATED_VALUE)),
+          startWith(diagramId),
+          switchMap(id => this._loadCells(id)),
+        )
+        .subscribe(cells => {
+          const cellId = cellControl.value as string;
+          this.cellOptions =
+            cellId && !cells.some(c => c.id === cellId)
+              ? [...cells, { id: cellId, label: cellId }]
+              : cells;
+        }),
+    );
+  }
+
+  /**
+   * Cells of a diagram: those the opener supplied (the DFD editor's live cells),
+   * otherwise the stored diagram's. Emits an empty list while loading.
+   */
+  private _loadCells(diagramId: string): Observable<CellOption[]> {
+    if (!diagramId) {
+      return of([]);
+    }
+
+    const supplied = (this.data.cells ?? []).filter(c => c.diagramId === diagramId);
+    if (supplied.length > 0) {
+      return of(supplied);
+    }
+
+    return this.threatModelService.getDiagramById(this.data.threatModelId, diagramId).pipe(
+      map(diagram =>
+        diagram
+          ? this.cellDataExtractionService.extractFromThreatModel({
+              id: this.data.threatModelId,
+              diagrams: [diagram],
+            } as ThreatModel).cells
+          : [],
+      ),
+      catchError(error => {
+        this.logger.error('Failed to load diagram cells', error);
+        return of([]);
+      }),
+      startWith([]),
+    );
+  }
+
+  /**
    * Loads translations (English first, then current language) and initializes all dropdown options.
    */
-  // SEM@618b8d0249e05a55c21a5669e27afa77b21d0145: load English translations then current-language translations before initializing dropdowns
   private _loadTranslationsAndInitialize(currentLang: string): void {
     this.translocoService.load('en-US').subscribe({
       next: () => {
@@ -541,7 +593,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Loads a non-English language translation and initializes dropdown options.
    */
-  // SEM@618b8d0249e05a55c21a5669e27afa77b21d0145: load translations for a locale and initialize all dropdown options (mutates shared state)
   private _loadLanguageAndInitialize(lang: string): void {
     this.translocoService.load(lang).subscribe({
       next: () => {
@@ -564,7 +615,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Initializes all dropdown option lists from translations.
    */
-  // SEM@618b8d0249e05a55c21a5669e27afa77b21d0145: initialize all dropdown option lists from current locale translations (mutates shared state)
   private _initializeAllDropdownOptions(): void {
     this.initializeAssetOptions();
     this.initializeThreatTypeOptions();
@@ -574,7 +624,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Forces a dialog size update to refresh translations in the UI.
    */
-  // SEM@618b8d0249e05a55c21a5669e27afa77b21d0145: trigger a dialog size update to force a UI translation refresh (mutates shared state)
   private _refreshDialogSize(): void {
     setTimeout(() => {
       this.dialogRef.updateSize();
@@ -585,7 +634,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * After view initialization, force translation update
    */
-  // SEM@5363e7c4d0b545fa288ba6d19aab2853773b39dc: force translation update and log form field state after view initialization (mutates shared state)
   ngAfterViewInit(): void {
     // Force translation update after view is initialized
     this.forceTranslationUpdate();
@@ -622,7 +670,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
    * Force translation update by triggering a dialog resize
    * This helps ensure translations are properly applied
    */
-  // SEM@f156eddc40615f5c90ac9f12cf77eb8a00cb3f22: re-translate all dialog i18n keys and resize dialog to flush stale translations (mutates shared state)
   private forceTranslationUpdate(): void {
     // Use setTimeout to ensure this runs after Angular's change detection cycle
     setTimeout(() => {
@@ -675,7 +722,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
    * Force translation update for a specific key
    * @param key The translation key to update
    */
-  // SEM@199afb71dcd141f16d7dad3caaa1b7a3d6c17ce5: resolve an i18n key and reload the locale if the translation is missing (mutates shared state)
   private translateKey(key: string): void {
     try {
       // Get the translation
@@ -710,7 +756,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Clean up subscriptions when component is destroyed
    */
-  // SEM@105f247a2ed33bcaaf1812a1fda2e3b366669528: unsubscribe all active subscriptions on component teardown (mutates shared state)
   ngOnDestroy(): void {
     if (this.langSubscription) {
       this.langSubscription.unsubscribe();
@@ -729,7 +774,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Close the dialog with the threat data
    */
-  // SEM@a5d47afbe751f0027d056ced66949574212e626e: validate and close the dialog with the threat form payload
   onSubmit(): void {
     if (this.threatForm.invalid) {
       return;
@@ -772,7 +816,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Close the dialog without creating or updating a threat
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: close the dialog without saving threat changes
   onCancel(): void {
     this.dialogRef.close();
   }
@@ -788,7 +831,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   /**
    * Open the AI artifact feedback dialog pre-seeded with the given sentiment.
    */
-  // SEM@77253a3829b48ef313d35aaf87fe4e4f489d18b2: open the AI artifact feedback dialog pre-seeded with the given sentiment
   openFeedback(sentiment: ArtifactFeedbackSentiment): void {
     if (!this.data.threat) return;
     this.dialog.open<AiFeedbackDialogComponent, AiFeedbackDialogData>(AiFeedbackDialogComponent, {

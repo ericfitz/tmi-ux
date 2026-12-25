@@ -210,11 +210,7 @@
               <mat-label>{{ 'common.objectTypes.asset' | transloco }}</mat-label>
               <mat-select formControlName="asset_id">
                 <mat-option *ngFor="let asset of assetOptions" [value]="asset.id">
-                  {{
-                    asset.id === NOT_ASSOCIATED_VALUE
-                      ? asset.name
-                      : asset.name + ' (' + asset.type + ')'
-                  }}
+                  {{ asset.type ? asset.name + ' (' + asset.type + ')' : asset.name }}
                 </mat-option>
               </mat-select>
             </mat-form-field>

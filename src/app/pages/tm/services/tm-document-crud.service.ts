@@ -8,7 +8,6 @@ import { Document, Metadata } from '../models/threat-model.model';
 import { DocumentEditorDialogResult } from '../components/document-editor-dialog/document-editor-dialog.component';
 import type { components } from '@app/generated/api-types';
 
-// SEM@ba9b79db6a4de74a7d4fb361c47c368342bdc317: type alias for the API DocumentInput schema (pure)
 type ApiDocumentInput = components['schemas']['DocumentInput'];
 
 /** Documents loaded for one page of the documents sub-table. */
@@ -24,15 +23,12 @@ export interface DocumentsPage {
  * and the component applies them.
  */
 @Injectable({ providedIn: 'root' })
-// SEM@80e49c08e1b6efd5e6360d4e15b4c8940e4b92b0: orchestrate document CRUD operations against the threat model API
 export class TmDocumentCrudService {
-  // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: inject ThreatModelService dependency for document CRUD operations
   constructor(private threatModelService: ThreatModelService) {}
 
   /**
    * Map document editor form values to a Partial<ApiDocumentInput> for the API.
    */
-  // SEM@80e49c08e1b6efd5e6360d4e15b4c8940e4b92b0: convert document editor form values to API document input payload (pure)
   buildDocumentData(values: DocumentEditorDialogResult['values']): Partial<ApiDocumentInput> {
     return {
       name: values.name,
@@ -54,7 +50,6 @@ export class TmDocumentCrudService {
    * (document_store_gorm.go updates it only when non-nil). Server-managed fields
    * are never copied.
    */
-  // SEM@80e49c08e1b6efd5e6360d4e15b4c8940e4b92b0: build a full-replacement document PUT body from editor values and the existing document (pure)
   buildDocumentPutBody(
     existing: Document,
     values: DocumentEditorDialogResult['values'],
@@ -75,7 +70,6 @@ export class TmDocumentCrudService {
   /**
    * Load one page of documents for a threat model.
    */
-  // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: fetch one paginated page of documents for a threat model (reads DB)
   loadDocuments(
     threatModelId: string,
     pageIndex: number,
@@ -93,7 +87,6 @@ export class TmDocumentCrudService {
   /**
    * Create a document from editor form values.
    */
-  // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: store a new document on a threat model from editor form values (reads DB)
   createDocument(
     threatModelId: string,
     values: DocumentEditorDialogResult['values'],
@@ -105,7 +98,6 @@ export class TmDocumentCrudService {
    * Update a document from editor form values, carrying over the fields the
    * editor does not supply from the existing document; emits the updated document.
    */
-  // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: update an existing document from editor form values; emit updated document (reads DB)
   updateDocument(
     threatModelId: string,
     existing: Document,
@@ -121,7 +113,6 @@ export class TmDocumentCrudService {
   /**
    * Delete a document; emits the success boolean.
    */
-  // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: delete a document from a threat model; emit success boolean (reads DB)
   deleteDocument(threatModelId: string, documentId: string): Observable<boolean> {
     return this.threatModelService.deleteDocument(threatModelId, documentId);
   }
@@ -129,7 +120,6 @@ export class TmDocumentCrudService {
   /**
    * Update a document's metadata; emits the updated metadata array.
    */
-  // SEM@4ab33d2c30f4673c23ee776e1914d3f77cb0162b: update a document's metadata array; emit updated metadata (reads DB)
   updateDocumentMetadata(
     threatModelId: string,
     documentId: string,

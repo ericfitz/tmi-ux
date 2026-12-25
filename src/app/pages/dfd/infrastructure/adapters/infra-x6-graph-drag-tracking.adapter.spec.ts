@@ -13,7 +13,10 @@ import { Graph } from '@antv/x6';
 import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { captureCellForHistory } from '../../utils/cell-extraction.util';
+import { normalizeCells } from '../../utils/cell-normalization.util';
+import { AppCellOperationConverterService } from '../../application/services/app-cell-operation-converter.service';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
+import { AppStateService, DfdDiagramState } from '../../application/services/app-state.service';
 
 import { createTypedMockLoggerService } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
@@ -76,6 +79,7 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
   let adapter: InfraX6GraphAdapter;
   let graph: Graph;
   let container: HTMLElement;
+  let diagramState: { isApplyingUndoRedo: boolean; isApplyingRemoteChange: boolean };
   let historyCoordinator: {
     dragCompletions$: Subject<unknown>;
     isDragInProgress: ReturnType<typeof vi.fn>;
@@ -96,6 +100,7 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       startDragTracking: vi.fn((id: string) => active.add(id)),
       updateDragTracking: vi.fn(),
     };
+    diagramState = { isApplyingUndoRedo: false, isApplyingRemoteChange: false };
 
     adapter = new InfraX6GraphAdapter(
       createTypedMockLoggerService(),
@@ -113,6 +118,9 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       partialMock<AppOperationStateManager>(historyCoordinator),
       partialMock({}),
       partialMock({}),
+      partialMock<AppStateService>({
+        getCurrentState: () => partialMock<DfdDiagramState>(diagramState),
+      }),
     );
     adapter['_graph'] = graph;
   });
@@ -144,6 +152,88 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
     expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(node.id, 'resize', {
       size: { width: 140, height: 60 },
       position: { x: 100, y: 100 },
+    });
+  });
+
+  // #1103: the completion would fire after these flags are reset and record the
+  // change as a new drag, clearing the redo stack.
+  it.each(['isApplyingUndoRedo', 'isApplyingRemoteChange'] as const)(
+    'does not start tracking a move or resize while %s',
+    flag => {
+      adapter['_setupEventListeners']();
+      const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 140, height: 60 });
+      diagramState[flag] = true;
+
+      node.setPosition(50, 60);
+      node.resize(180, 90, { direction: 'top-left' });
+
+      expect(historyCoordinator.startDragTracking).not.toHaveBeenCalled();
+    },
+  );
+
+  // #1103: one bend is one completion, carrying the vertices it started from.
+  describe('edge bends', () => {
+    let manager: AppOperationStateManager;
+    let completions: any[];
+    let edge: any;
+    const tool = { ui: true, toolId: 'vertices' };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      manager = new AppOperationStateManager();
+      completions = [];
+      manager.dragCompletions$.subscribe(c => completions.push(c));
+      Object.assign(adapter, { _historyCoordinator: manager });
+      adapter['_setupEventListeners']();
+      edge = graph.addEdge({ shape: 'edge', source: { x: 0, y: 0 }, target: { x: 200, y: 0 } });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('completes a tool drag once, on mouseup, even after the pointer rests', () => {
+      edge.insertVertex({ x: 100, y: 20 }, 0, tool);
+      edge.setVertexAt(0, { x: 100, y: 50 }, tool);
+      vi.advanceTimersByTime(1000);
+      expect(completions).toHaveLength(0);
+      edge.setVertexAt(0, { x: 100, y: 90 }, tool);
+      graph.trigger('edge:mouseup', { edge });
+      vi.advanceTimersByTime(1000);
+
+      expect(completions).toHaveLength(1);
+      expect(completions[0]).toMatchObject({ dragType: 'vertex', initialState: { vertices: [] } });
+
+      // Undo goes back to no vertices: the empty list must survive conversion.
+      const [current] = normalizeCells([captureCellForHistory(edge)]);
+      const undo = new AppCellOperationConverterService().createEdgeUpdateOperation(
+        { ...current, vertices: completions[0].initialState.vertices },
+        current,
+        {},
+      );
+      expect(undo.updates.vertices).toEqual([]);
+    });
+
+    it('completes a vertex removal on the timer', () => {
+      edge.setVertices([{ x: 100, y: 50 }]);
+
+      edge.removeVertexAt(0, { ui: true });
+      vi.advanceTimersByTime(1000);
+
+      expect(completions).toHaveLength(1);
+      expect(completions[0].initialState.vertices).toEqual([{ x: 100, y: 50 }]);
+    });
+
+    it('ignores programmatic, selection-drag and undo or remote vertex changes', () => {
+      edge.setVertices([{ x: 100, y: 50 }]);
+      edge.setVertices([{ x: 100, y: 60 }], { ui: true, selection: 's1' });
+      diagramState.isApplyingUndoRedo = true;
+      edge.setVertices([], { ui: true });
+      diagramState.isApplyingUndoRedo = false;
+      diagramState.isApplyingRemoteChange = true;
+      edge.setVertices([{ x: 1, y: 1 }], { ui: true });
+
+      expect(manager.isAnyDragInProgress()).toBe(false);
     });
   });
 });

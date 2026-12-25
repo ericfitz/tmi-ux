@@ -73,7 +73,6 @@ IGNORED_API_FIELDS = {
 }
 
 
-# SEM@ff77ac69c351fc45c303f33443eff511c453ed1f: fetch the OpenAPI spec from a local file path or URL (pure)
 def load_spec(spec_path: str) -> dict:
     """Load the OpenAPI spec from a local file or URL."""
     path = Path(spec_path)
@@ -86,7 +85,6 @@ def load_spec(spec_path: str) -> dict:
     return resp.json()
 
 
-# SEM@ff77ac69c351fc45c303f33443eff511c453ed1f: resolve a JSON $ref pointer within the OpenAPI spec (pure)
 def resolve_ref(spec: dict, ref: str) -> dict:
     """Resolve a $ref pointer within the spec."""
     parts = ref.lstrip("#/").split("/")
@@ -96,7 +94,6 @@ def resolve_ref(spec: dict, ref: str) -> dict:
     return obj
 
 
-# SEM@ff77ac69c351fc45c303f33443eff511c453ed1f: aggregate all property names from named schemas, resolving allOf (pure)
 def collect_api_fields(spec: dict, schema_names: list[str]) -> set[str]:
     """Collect all property names from the given schema(s), resolving allOf.
 
@@ -133,11 +130,8 @@ def collect_api_fields(spec: dict, schema_names: list[str]) -> set[str]:
     return fields
 
 
-# SEM@8f672e3d5a0951bb9ced870249777100b581a01e: validate field definitions against the OpenAPI spec; report stale and missing fields
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Validate field definitions against OpenAPI spec"
-    )
+    parser = argparse.ArgumentParser(description="Validate field definitions against OpenAPI spec")
     parser.add_argument(
         "--spec",
         default=DEFAULT_SPEC_URL,
@@ -168,17 +162,13 @@ def main() -> int:
         # Check for stale definitions (error)
         stale = def_field_names - api_fields
         for field in sorted(stale):
-            print(
-                f"  ERROR  [{entity_key}] STALE: '{field}' in field-definitions but not in API schema"
-            )
+            print(f"  ERROR  [{entity_key}] STALE: '{field}' in field-definitions but not in API schema")
             stale_count += 1
 
         # Check for missing definitions (warning)
         missing = api_fields - def_field_names - IGNORED_API_FIELDS
         for field in sorted(missing):
-            print(
-                f"  WARN   [{entity_key}] MISSING: '{field}' in API schema but not in field-definitions"
-            )
+            print(f"  WARN   [{entity_key}] MISSING: '{field}' in API schema but not in field-definitions")
             missing_count += 1
 
     if unvalidated_entities:
@@ -198,9 +188,7 @@ def main() -> int:
     print(f"Missing definitions (warnings): {missing_count}")
 
     if stale_count > 0:
-        print(
-            "\nFAILED: Remove stale field definitions that reference nonexistent API fields."
-        )
+        print("\nFAILED: Remove stale field definitions that reference nonexistent API fields.")
         return 1
 
     print("\nPASSED")

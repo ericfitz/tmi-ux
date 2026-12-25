@@ -51,7 +51,6 @@ describe('ImportOrchestratorService', () => {
     debug: ReturnType<typeof vi.fn>;
   };
 
-  // SEM@9e058216aec7748060995df8d2c2aabb2d277666: build a complete set of stub import dependency callbacks for tests (pure)
   function createMockDeps(overrides: Partial<ImportDependencies> = {}): ImportDependencies {
     return {
       createThreatModel: vi.fn().mockReturnValue(of({ id: 'new-tm-1', name: 'Imported' })),
@@ -63,6 +62,7 @@ describe('ImportOrchestratorService', () => {
       updateDiagram: vi
         .fn()
         .mockReturnValue(of({ id: 'new-diagram-1', name: 'Diagram', type: 'dfd' })),
+      deleteDiagram: vi.fn().mockReturnValue(of(true)),
       createThreat: vi.fn().mockReturnValue(of({ id: 'new-threat-1' })),
       createDocument: vi.fn().mockReturnValue(of({ id: 'new-doc-1' })),
       createRepository: vi.fn().mockReturnValue(of({ id: 'new-repo-1' })),
@@ -77,7 +77,6 @@ describe('ImportOrchestratorService', () => {
     };
   }
 
-  // SEM@9e058216aec7748060995df8d2c2aabb2d277666: build a filter result fixture with no metadata for tests (pure)
   function defaultFilterResult(data: Record<string, unknown> = {}): {
     filtered: Record<string, unknown>;
     metadata: undefined;
@@ -85,7 +84,6 @@ describe('ImportOrchestratorService', () => {
     return { filtered: data, metadata: undefined };
   }
 
-  // SEM@9e058216aec7748060995df8d2c2aabb2d277666: build a filter result fixture including metadata entries for tests (pure)
   function filterResultWithMetadata(
     data: Record<string, unknown> = {},
     metadata: unknown[] = [{ key: 'k', value: 'v' }],
@@ -487,8 +485,7 @@ describe('ImportOrchestratorService', () => {
       expect(payload['cells']).toEqual([]);
     });
 
-    it('should report success even when updateDiagram fails (silent data loss)', async () => {
-      // This test documents a known issue: cells are silently lost when updateDiagram fails
+    it('should report a failed updateDiagram and delete the empty diagram', async () => {
       mockFieldFilter.filterDiagram.mockReturnValue({
         filtered: { name: 'DFD', type: 'dfd' },
         metadata: undefined,
@@ -507,11 +504,11 @@ describe('ImportOrchestratorService', () => {
         service.orchestrateImport({ diagrams: [{ id: 'd1' }] }, deps),
       );
 
-      // BUG: diagram counts as success even though cells were lost
-      expect(result.counts.diagrams.success).toBe(1);
-      expect(result.counts.diagrams.failed).toBe(0);
-      // The error is logged but not added to summary.errors
-      expect(mockLogger.warn).toHaveBeenCalled();
+      expect(result.counts.diagrams.success).toBe(0);
+      expect(result.counts.diagrams.failed).toBe(1);
+      expect(result.errors).toContain('Diagram import failed: update failed');
+      expect(deps.deleteDiagram).toHaveBeenCalledWith('new-tm-1', 'new-diagram-1');
+      expect(mockIdTranslation.setDiagramId).not.toHaveBeenCalled();
     });
 
     it('should not call updateDiagram when no additional fields present', async () => {

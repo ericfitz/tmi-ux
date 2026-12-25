@@ -436,6 +436,22 @@ describe('NodeOperationExecutor', () => {
       });
     });
 
+    it('keeps the other port labels when one port label changes (#1056)', () => {
+      mockNode.getData.mockReturnValue({ portLabels: { left: { text: 'in' } } });
+      updateNodeOperation = {
+        ...updateNodeOperation,
+        updates: { properties: { portLabels: { top: { text: 'out' } } } },
+      };
+      mockGraph.getCellById.mockReturnValue(mockNode);
+
+      executor.execute(updateNodeOperation, operationContext).subscribe();
+
+      expect(mockNode.setData.mock.calls[0][0]['portLabels']).toEqual({
+        left: { text: 'in' },
+        top: { text: 'out' },
+      });
+    });
+
     it('should replace node data entirely when properties contains a data key', () => {
       mockNode.getData.mockReturnValue({
         nodeType: 'process',

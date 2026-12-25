@@ -10,19 +10,16 @@ import { getCellLabel, getNodeTypeInfo, setCellLabel } from '../../utils/x6-cell
  * Manages inline text editing for nodes and edges
  */
 @Injectable({ providedIn: 'root' })
-// SEM@37adeab14e8697a45a5f79b768a0260e72d0a4f8: manage inline label editing lifecycle for DFD diagram cells (mutates shared state)
 export class X6LabelEditorAdapter {
   private _isEditing = false;
   private _currentEditingCell: Cell | null = null;
   private _editingElement: HTMLElement | null = null;
 
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: inject logger dependency for the label editor adapter (pure)
   constructor(private logger: LoggerService) {}
 
   /**
    * Initialize label editing functionality
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: register graph event handlers to start, finish, or cancel label editing (mutates shared state)
   initializeLabelEditing(graph: Graph): void {
     this.logger.info('Initializing label editing functionality');
 
@@ -49,7 +46,6 @@ export class X6LabelEditorAdapter {
   /**
    * Start label editing for a cell
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: begin inline label editing for a diagram cell if it supports editing (mutates shared state)
   startLabelEditing(graph: Graph, cell: Cell): void {
     if (this._isEditing) {
       this.finishLabelEditing(graph);
@@ -79,7 +75,6 @@ export class X6LabelEditorAdapter {
   /**
    * Finish label editing and save changes
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: commit edited label text to the diagram cell and clean up the editor (mutates shared state)
   finishLabelEditing(graph: Graph): void {
     if (!this._isEditing || !this._currentEditingCell || !this._editingElement) {
       return;
@@ -107,7 +102,6 @@ export class X6LabelEditorAdapter {
   /**
    * Cancel label editing without saving changes
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: discard in-progress label edits and clean up the editor (mutates shared state)
   cancelLabelEditing(_graph: Graph): void {
     if (!this._isEditing) {
       return;
@@ -126,7 +120,6 @@ export class X6LabelEditorAdapter {
   /**
    * Check if currently editing
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: return whether inline label editing is currently active (pure)
   isEditing(): boolean {
     return this._isEditing;
   }
@@ -134,7 +127,6 @@ export class X6LabelEditorAdapter {
   /**
    * Get currently editing cell
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: return the diagram cell currently being edited, or null (pure)
   getCurrentEditingCell(): Cell | null {
     return this._currentEditingCell;
   }
@@ -142,7 +134,6 @@ export class X6LabelEditorAdapter {
   /**
    * Programmatically start editing a specific cell
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: programmatically start label editing for a specific diagram cell (mutates shared state)
   editCell(graph: Graph, cell: Cell): void {
     this.startLabelEditing(graph, cell);
   }
@@ -150,7 +141,6 @@ export class X6LabelEditorAdapter {
   /**
    * Programmatically finish current editing
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: programmatically commit the current label edit and dismiss the editor (mutates shared state)
   finishCurrentEditing(graph: Graph): void {
     this.finishLabelEditing(graph);
   }
@@ -158,7 +148,6 @@ export class X6LabelEditorAdapter {
   /**
    * Programmatically cancel current editing
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: programmatically discard the current label edit and dismiss the editor (mutates shared state)
   cancelCurrentEditing(graph: Graph): void {
     this.cancelLabelEditing(graph);
   }
@@ -166,7 +155,6 @@ export class X6LabelEditorAdapter {
   /**
    * Check if a cell can have its label edited
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: validate whether a diagram cell supports inline label editing (pure)
   private canEditLabel(cell: Cell): boolean {
     // Get node type info if available
     const nodeTypeInfo = getNodeTypeInfo(cell);
@@ -183,7 +171,6 @@ export class X6LabelEditorAdapter {
   /**
    * Create the editing element (input/textarea)
    */
-  // SEM@37adeab14e8697a45a5f79b768a0260e72d0a4f8: build and attach a positioned input element over the target diagram cell (mutates shared state)
   private createEditingElement(graph: Graph, cell: Cell): void {
     const container = graph.container;
     if (!container) {
@@ -245,7 +232,6 @@ export class X6LabelEditorAdapter {
   /**
    * Get current label text from a cell
    */
-  // SEM@30f828164ac850acd8c5327d89735462337b332b: fetch the current label text from a diagram cell (pure)
   private getCurrentLabelText(cell: Cell): string {
     return getCellLabel(cell);
   }
@@ -253,7 +239,6 @@ export class X6LabelEditorAdapter {
   /**
    * Calculate bounds for the editing element
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: compute position and size for the inline editor overlay on a diagram cell (pure)
   private calculateEditingBounds(
     graph: Graph,
     cell: Cell,
@@ -304,7 +289,6 @@ export class X6LabelEditorAdapter {
   /**
    * Get text from the editing element
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: return the current text value from the active label editor input (pure)
   private getEditingText(): string {
     if (!this._editingElement) {
       return '';
@@ -322,7 +306,6 @@ export class X6LabelEditorAdapter {
   /**
    * Update cell label with new text
    */
-  // SEM@30f828164ac850acd8c5327d89735462337b332b: store new label text on a diagram cell (mutates shared state)
   private updateCellLabel(cell: Cell, newText: string): void {
     setCellLabel(cell, newText);
   }
@@ -330,7 +313,6 @@ export class X6LabelEditorAdapter {
   /**
    * Clean up editing state
    */
-  // SEM@3903a03b300b2abc9dee4a0db1c8c5ef2d92be40: remove the editor DOM element and reset editing state (mutates shared state)
   private cleanupEditing(): void {
     if (this._editingElement && this._editingElement.parentNode) {
       this._editingElement.parentNode.removeChild(this._editingElement);
