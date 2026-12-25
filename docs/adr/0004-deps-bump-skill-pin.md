@@ -1,6 +1,6 @@
 # ADR 0004: The CI dependency bump pins the deps skill to a reviewed release
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0010](0010-dependabot-only-dependency-updates.md)
 - **Date:** 2026-10-06
 - **Decision by:** Eric Fitzgerald (human decision)
 - **Related:** #987, #984, [ericfitz/skills](https://github.com/ericfitz/skills)
