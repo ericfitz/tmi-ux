@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Cell } from '@antv/x6';
 import { ThreatModel } from '../../pages/tm/models/threat-model.model';
+import type { Cell as DiagramCell } from '../../pages/tm/models/diagram.model';
 import {
   DiagramOption,
   CellOption,
@@ -17,18 +18,6 @@ interface X6Graph {
 }
 
 /**
- * Interface for stored edge label (X6 native format)
- * Edge labels are stored in a labels array, with text at labels[].attrs.text.text
- */
-interface StoredEdgeLabel {
-  attrs?: {
-    text?: { text?: string };
-    [key: string]: unknown;
-  };
-  position?: number;
-}
-
-/**
  * Interface for stored cell data from threat models (X6 format)
  * - Nodes: attrs.text.text
  * - Edges: labels[].attrs.text.text (X6 native format)
@@ -40,7 +29,7 @@ interface StoredCell {
     text?: { text?: string };
     [key: string]: unknown;
   };
-  labels?: StoredEdgeLabel[];
+  labels?: DiagramCell['labels'];
   data?: {
     id?: string;
     label?: string;

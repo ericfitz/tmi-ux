@@ -1,4 +1,5 @@
 import { Metadata } from './threat-model.model';
+import type { components } from '@app/generated/api-types';
 
 /**
  * Diagram image data with version information
@@ -39,6 +40,8 @@ export interface Cell {
   visible?: boolean;
   attrs?: Record<string, unknown>;
   data?: Record<string, unknown>;
+  /** Text labels positioned along an edge. */
+  labels?: components['schemas']['Edge']['labels'];
 }
 
 /**
