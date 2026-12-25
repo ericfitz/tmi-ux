@@ -118,7 +118,7 @@ export interface IDfdOrchestrator {
   getGraph(): Graph | null;
 
   // Event handling
-  onWindowResize(): void;
+  onWindowResize(width: number, height: number): void;
   onKeyDown(event: KeyboardEvent): void;
   onContextMenu(event: MouseEvent): void;
 }

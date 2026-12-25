@@ -2580,6 +2580,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this.logger.warn('ResizeObserver not available; the graph will not follow container resizes');
       return;
     }
+    // Observe the outer container: its size comes from the page layout, while
+    // the X6 container's size is written by graph.resize() itself.
+    const graphElement = this.graphContainer.nativeElement as HTMLElement;
+    const outer = graphElement.parentElement ?? graphElement;
     this._graphResizeObserver = new ResizeObserver(() => {
       // Coalesce to one graph resize per animation frame: a window drag
       // reports many size changes, and each graph resize is synchronous.
@@ -2588,13 +2592,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       this._graphResizeFrame = requestAnimationFrame(() => {
         this._graphResizeFrame = 0;
-        this.appDfdOrchestrator.onWindowResize();
+        this.appDfdOrchestrator.onWindowResize(outer.clientWidth, outer.clientHeight);
       });
     });
-    // Observe the outer container: its size comes from the page layout, while
-    // the X6 container's size is written by graph.resize() itself.
-    const graphElement = this.graphContainer.nativeElement as HTMLElement;
-    this._graphResizeObserver.observe(graphElement.parentElement ?? graphElement);
+    this._graphResizeObserver.observe(outer);
   }
 
   // Helper Methods

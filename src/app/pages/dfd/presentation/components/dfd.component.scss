@@ -16,7 +16,10 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+
+  // Scroll instead of clipping when the window is too short for the title,
+  // toolbar and minimum canvas height.
+  overflow: auto;
 }
 
 .title-row {

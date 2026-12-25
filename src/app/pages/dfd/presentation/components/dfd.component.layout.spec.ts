@@ -139,6 +139,8 @@ describe('DfdComponent layout', () => {
       const comp = makeComponent();
       const outer = document.createElement('div');
       outer.appendChild(comp.graphContainer.nativeElement);
+      Object.defineProperty(outer, 'clientWidth', { value: 1463 });
+      Object.defineProperty(outer, 'clientHeight', { value: 372 });
 
       comp._observeGraphContainerSize();
 
@@ -152,6 +154,7 @@ describe('DfdComponent layout', () => {
 
       stubs.runFrames();
       expect(comp.appDfdOrchestrator.onWindowResize).toHaveBeenCalledTimes(1);
+      expect(comp.appDfdOrchestrator.onWindowResize).toHaveBeenCalledWith(1463, 372);
 
       // A later size change schedules a new frame.
       stubs.fireResize();

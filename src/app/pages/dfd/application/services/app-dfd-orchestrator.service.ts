@@ -651,18 +651,11 @@ export class AppDfdOrchestrator {
   /**
    * Event handling
    */
-  handleWindowResize(): void {
+  handleWindowResize(width: number, height: number): void {
     const graph = this.getGraph;
-    if (!graph) {
-      return;
-    }
-    // X6's resize() without arguments reuses its stored size, so measure the
-    // outer graph container (whose size comes from the page layout, not from
-    // X6's inline styles) and pass explicit dimensions.
-    const outer: HTMLElement | null = graph.container?.parentElement ?? null;
-    const width = outer?.clientWidth ?? 0;
-    const height = outer?.clientHeight ?? 0;
-    if (width <= 0 || height <= 0) {
+    // X6's resize() without arguments reuses its stored size, so pass explicit
+    // dimensions; a hidden container reports zero and is skipped.
+    if (!graph || width <= 0 || height <= 0) {
       return;
     }
     graph.resize(width, height);
@@ -1085,8 +1078,8 @@ export class AppDfdOrchestrator {
   /**
    * Event handling aliases
    */
-  onWindowResize(): void {
-    this.handleWindowResize();
+  onWindowResize(width: number, height: number): void {
+    this.handleWindowResize(width, height);
   }
 
   onKeyDown(event: KeyboardEvent): boolean {
