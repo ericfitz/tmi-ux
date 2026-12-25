@@ -88,8 +88,6 @@ export class AppStateService implements OnDestroy {
     readOnly: false,
   });
 
-  // Operation blocking flag
-  private _operationsBlocked = false;
   private _remoteOperationDepth = 0;
   private _remoteOperationSetFlag = false;
 
@@ -190,24 +188,6 @@ export class AppStateService implements OnDestroy {
    */
   getCurrentState(): DfdDiagramState {
     return this._diagramState$.value;
-  }
-
-  /**
-   * Block or unblock user operations (used during rollback/resync)
-   */
-  setBlockOperations(blocked: boolean): void {
-    this._operationsBlocked = blocked;
-    this._logger.debugComponent(
-      'AppStateService',
-      `Operations ${blocked ? 'blocked' : 'unblocked'}`,
-    );
-  }
-
-  /**
-   * Check if operations are currently blocked
-   */
-  areOperationsBlocked(): boolean {
-    return this._operationsBlocked;
   }
 
   /**

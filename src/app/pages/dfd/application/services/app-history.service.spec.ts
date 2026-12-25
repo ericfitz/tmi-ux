@@ -667,8 +667,8 @@ describe('AppHistoryService', () => {
     const move = (node: Node, x: number): void => void node.position(x, 20);
     const entries = (): readonly HistoryEntry[] => service.getUndoStack();
     /** Record an edit and let the deferred task run. */
-    const commit = (operationId?: string): void => {
-      service.record('move-node', 'Move', operationId);
+    const commit = (): void => {
+      service.record('move-node', 'Move');
       vi.runAllTimers();
     };
 
@@ -801,32 +801,6 @@ describe('AppHistoryService', () => {
       expect(entries()).toHaveLength(1);
     });
 
-    it('rolls back a pending edit along with the rejected one', async () => {
-      move(a, 50);
-      commit('op-1');
-      move(b, 500);
-      service.record('move-node', 'Move', 'op-2');
-
-      const result = await firstValueFrom(service.undoUntilOperationId('op-1'));
-      expect(result.undoCount).toBe(2);
-      expect([a.getPosition().x, b.getPosition().x]).toEqual([10, 300]);
-    });
-
-    it('keeps the start of a drag when an edit is rolled back during it', async () => {
-      move(b, 500);
-      commit('op-1');
-      service.beginGesture();
-      move(a, 50);
-
-      await firstValueFrom(service.undoUntilOperationId('op-1'));
-      service.endGesture();
-      vi.runAllTimers();
-
-      expect(entries()).toMatchObject([
-        { previousCells: [{ id: 'a', position: { x: 10, y: 20 } }] },
-      ]);
-    });
-
     it('drops a pending recording on clear()', () => {
       move(a, 50);
       service.record('move-node', 'Move');
@@ -954,94 +928,6 @@ describe('AppHistoryService', () => {
 
       expect(stats1).toEqual(stats2);
       expect(stats1).not.toBe(stats2);
-    });
-  });
-
-  describe('findEntryByOperationId()', () => {
-    it('should find entry by operation ID', () => {
-      const entry1 = createMockHistoryEntry('1', [createMockCell('cell-1')]);
-      const entry2 = createMockHistoryEntry('2', [createMockCell('cell-2')]);
-
-      service.addHistoryEntry(entry1);
-      service.addHistoryEntry(entry2);
-
-      const found = service.findEntryByOperationId('op-2');
-      expect(found).toEqual(entry2);
-    });
-
-    it('should return null if not found', () => {
-      const entry = createMockHistoryEntry('1', [createMockCell('cell-1')]);
-      service.addHistoryEntry(entry);
-
-      const found = service.findEntryByOperationId('nonexistent');
-      expect(found).toBeNull();
-    });
-
-    it('should search from most recent to oldest', () => {
-      const entry1 = createMockHistoryEntry('1', [createMockCell('cell-1')]);
-      entry1.operationId = 'same-id';
-      const entry2 = createMockHistoryEntry('2', [createMockCell('cell-2')]);
-      entry2.operationId = 'same-id';
-
-      service.addHistoryEntry(entry1);
-      service.addHistoryEntry(entry2);
-
-      const found = service.findEntryByOperationId('same-id');
-      expect(found?.id).toBe('2'); // Most recent
-    });
-  });
-
-  describe('undoUntilOperationId()', () => {
-    beforeEach(() => {
-      service.initialize(mockOperationContext, 'diagram-1', 'tm-1');
-    });
-
-    it('should fail if operation ID not found', async () => {
-      service.addHistoryEntry(createMockHistoryEntry('1', [createMockCell('cell-1')]));
-
-      await expect(async () => {
-        await new Promise((resolve, reject) => {
-          service.undoUntilOperationId('nonexistent').subscribe({
-            error: reject,
-          });
-        });
-      }).rejects.toThrow('Cannot find history entry');
-    });
-
-    it('should undo multiple operations', async () => {
-      const entry1 = createMockHistoryEntry('1', [createMockCell('cell-1')]);
-      const entry2 = createMockHistoryEntry('2', [createMockCell('cell-2')]);
-      const entry3 = createMockHistoryEntry('3', [createMockCell('cell-3')]);
-
-      service.addHistoryEntry(entry1);
-      service.addHistoryEntry(entry2);
-      service.addHistoryEntry(entry3);
-
-      await new Promise<void>(resolve => {
-        service.undoUntilOperationId('op-1').subscribe(result => {
-          expect(result.undoCount).toBe(3);
-          expect(result.success).toBe(true);
-          resolve();
-        });
-      });
-    });
-
-    it('should undo to specific operation', async () => {
-      const entry1 = createMockHistoryEntry('1', [createMockCell('cell-1')]);
-      const entry2 = createMockHistoryEntry('2', [createMockCell('cell-2')]);
-      const entry3 = createMockHistoryEntry('3', [createMockCell('cell-3')]);
-
-      service.addHistoryEntry(entry1);
-      service.addHistoryEntry(entry2);
-      service.addHistoryEntry(entry3);
-
-      await new Promise<void>(resolve => {
-        service.undoUntilOperationId('op-2').subscribe(result => {
-          expect(result.undoCount).toBe(2); // Undo entry3 and entry2
-          expect(result.success).toBe(true);
-          resolve();
-        });
-      });
     });
   });
 

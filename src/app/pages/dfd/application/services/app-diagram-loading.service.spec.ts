@@ -164,7 +164,6 @@ describe('AppDiagramLoadingService', () => {
     it('should not modify isApplyingRemoteChange if already true', () => {
       mockAppStateService.getCurrentState.mockReturnValue({
         isApplyingRemoteChange: true,
-        isBlockingOperations: false,
         isApplyingUndoRedo: false,
       });
 
@@ -372,7 +371,6 @@ describe('AppDiagramLoadingService', () => {
     it('should not restore isApplyingRemoteChange if it was already true', () => {
       mockAppStateService.getCurrentState.mockReturnValue({
         isApplyingRemoteChange: true,
-        isBlockingOperations: false,
         isApplyingUndoRedo: false,
       });
 

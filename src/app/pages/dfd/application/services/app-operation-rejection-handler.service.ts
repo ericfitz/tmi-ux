@@ -3,24 +3,20 @@
  *
  * This service coordinates the complete rejection handling flow:
  * - Receives operation_rejected messages from WebSocket
- * - Rolls back local operations using history service
- * - Queues incoming operations during rollback
- * - Forces resync when history entry cannot be found
+ * - Clears history and reloads the diagram from the server (ADR 0009)
  * - Implements circuit breaker to exit collaboration on repeated failures
- * - Shows notifications to user with optional resync action
+ * - Logs batched rejection notifications
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
-import { switchMap, tap, takeUntil } from 'rxjs/operators';
+import { Subject, Subscription } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppHistoryService } from './app-history.service';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
-import { AppStateService } from './app-state.service';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
-import { DiagramOperationMessage } from '../../../../core/types/websocket-message.types';
 
 interface RejectionEvent {
   operation_id: string;
@@ -71,9 +67,6 @@ export class AppOperationRejectionHandler implements OnDestroy {
   private readonly MAX_RESYNCS_PER_MINUTE = 3;
   private readonly REJECTION_WINDOW_MS = 60000; // 1 minute
 
-  // Queue for holding incoming operations during rollback
-  private _operationQueue: DiagramOperationMessage[] = [];
-  private _isRollingBack = false;
   private _initialized = false;
 
   // Batch rejection notifications
@@ -87,7 +80,6 @@ export class AppOperationRejectionHandler implements OnDestroy {
     private websocketAdapter: InfraDfdWebsocketAdapter,
     private resyncService: AppDiagramResyncService,
     private collaborationService: DfdCollaborationService,
-    private appStateService: AppStateService,
   ) {
     // this.logger.debugComponent('AppOperationRejectionHandler', 'AppOperationRejectionHandler constructed');
   }
@@ -107,16 +99,6 @@ export class AppOperationRejectionHandler implements OnDestroy {
         next: event => this._handleOperationRejected(event),
         error: error => {
           this.logger.error('Error in operation rejected subscription', { error });
-        },
-      }),
-    );
-
-    // Subscribe to diagram operations to queue them during rollback
-    this._subscription.add(
-      this.websocketAdapter.diagramOperations$.pipe(takeUntil(this._destroy$)).subscribe({
-        next: op => this._handleIncomingOperation(op),
-        error: error => {
-          this.logger.error('Error in diagram operations subscription', { error });
         },
       }),
     );
@@ -164,92 +146,7 @@ export class AppOperationRejectionHandler implements OnDestroy {
     // Add to pending notifications (will be batched)
     this._addPendingNotification(event);
 
-    // Block new operations during rollback
-    this.appStateService.setBlockOperations(true);
-    this._isRollingBack = true;
-
-    // Attempt to rollback
-    this._performRollback(event).subscribe({
-      next: undoCount => {
-        this.logger.info('Successfully rolled back operations', { undoCount });
-
-        // Apply queued operations
-        this._applyQueuedOperations();
-
-        // Unblock operations
-        this._isRollingBack = false;
-        this.appStateService.setBlockOperations(false);
-      },
-      error: error => {
-        this.logger.error('Failed to rollback operations', { error });
-
-        // Force resync on rollback failure
-        this._forceResync('Rollback failed').subscribe();
-      },
-    });
-  }
-
-  /**
-   * Perform rollback of rejected operation
-   */
-  private _performRollback(event: RejectionEvent): Observable<number> {
-    // Check if history entry exists
-    const entry = this.historyService.findEntryByOperationId(event.operation_id);
-
-    if (!entry) {
-      // Cannot find history entry - must resync
-      this.logger.error('Cannot find history entry for rejected operation', {
-        operation_id: event.operation_id,
-      });
-      return this._forceResync('Cannot find operation in history').pipe(switchMap(() => of(0)));
-    }
-
-    // Undo operations
-    return this.historyService.undoUntilOperationId(event.operation_id).pipe(
-      tap(result => {
-        if (!result.success) {
-          throw new Error('Undo operation failed');
-        }
-      }),
-      switchMap(result => of(result.undoCount)),
-    );
-  }
-
-  /**
-   * Handle incoming diagram operation - queue if rolling back
-   */
-  private _handleIncomingOperation(operation: DiagramOperationMessage): void {
-    if (this._isRollingBack) {
-      // Queue operation to apply after rollback
-      this._operationQueue.push(operation);
-      this.logger.debugComponent(
-        'AppOperationRejectionHandler',
-        'Queued operation during rollback',
-        {
-          operation_id: operation.operation_id,
-          queueLength: this._operationQueue.length,
-        },
-      );
-    }
-    // Otherwise, normal handling by other services
-  }
-
-  /**
-   * Clear queued operations after rollback completes
-   * Note: Operations are discarded as they will be handled by the normal WebSocket flow
-   */
-  private _applyQueuedOperations(): void {
-    if (this._operationQueue.length === 0) {
-      return;
-    }
-
-    this.logger.info('Clearing queued operations after rollback', {
-      queueLength: this._operationQueue.length,
-    });
-
-    // Clear the queue - the WebSocket adapter will handle incoming operations normally
-    // now that we're no longer in rollback mode
-    this._operationQueue = [];
+    this._resync();
   }
 
   /**
@@ -309,8 +206,8 @@ export class AppOperationRejectionHandler implements OnDestroy {
 
     const message =
       count === 1
-        ? `${firstEvent.message}\n\nRolled back 1 operation.`
-        : `Multiple operations were rejected.\n\nRolled back ${count} operations.`;
+        ? `${firstEvent.message}\n\nReloading the diagram from the server.`
+        : `Multiple operations were rejected.\n\nReloading the diagram from the server.`;
 
     return {
       title,
@@ -322,11 +219,9 @@ export class AppOperationRejectionHandler implements OnDestroy {
   }
 
   /**
-   * Force immediate resync (not user-initiated)
+   * Clear history and reload the diagram from the server
    */
-  private _forceResync(reason: string): Observable<void> {
-    this.logger.warn('Forcing immediate resync', { reason });
-
+  private _resync(): void {
     // Track resync for circuit breaker
     const now = Date.now();
     if (now - this._lastResyncWindowStart > this.REJECTION_WINDOW_MS) {
@@ -340,27 +235,17 @@ export class AppOperationRejectionHandler implements OnDestroy {
     // Check if too many resyncs
     if (this._recentResyncs > this.MAX_RESYNCS_PER_MINUTE) {
       this._tripCircuitBreaker();
-      return throwError(() => new Error('Too many resyncs - circuit breaker tripped'));
+      return;
     }
 
     // Clear history
     this.historyService.clear();
 
     // Note: In real implementation, show notification
-    this.logger.warn('Diagram resynchronizing', { reason });
+    this.logger.warn('Diagram resynchronizing after rejected operation');
 
     // Trigger resync (returns void)
     this.resyncService.triggerResync();
-
-    // Clean up state
-    this._isRollingBack = false;
-    this.appStateService.setBlockOperations(false);
-
-    // Clear queued operations
-    this._applyQueuedOperations();
-
-    // Return completed observable
-    return of(void 0);
   }
 
   /**
