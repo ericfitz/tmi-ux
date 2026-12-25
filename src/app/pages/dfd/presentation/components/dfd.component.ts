@@ -32,7 +32,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslocoModule } from '@jsverse/transloco';
 import { ActivatedRoute } from '@angular/router';
-import { Observable, of, Subject, Subscription } from 'rxjs';
+import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
@@ -1448,8 +1448,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
           // Load framework to get threat types
           this._subscriptions.add(
-            this.frameworkService.loadFramework(frameworkName).subscribe({
-              next: framework => {
+            forkJoin({
+              framework: this.frameworkService.loadFramework(frameworkName),
+              assets: this.threatModelService.getAllAssetsForThreatModel(threatModel.id),
+            }).subscribe({
+              next: ({ framework, assets }) => {
                 if (!framework) {
                   this.logger.warn('Framework not found, proceeding without framework', {
                     frameworkName,
@@ -1478,8 +1481,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                   cellId: cellId,
                   diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
                   cells,
-                  assets:
-                    threatModel.assets?.map(a => ({ id: a.id, name: a.name, type: a.type })) || [],
+                  assets: assets.map(a => ({ id: a.id, name: a.name, type: a.type })),
                   framework: framework || undefined,
                   shapeType: shapeType,
                 };
