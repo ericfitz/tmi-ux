@@ -811,9 +811,11 @@
     },
     "soloTransition": {
       "disconnected": "La sesión de colaboración ha finalizado o se ha perdido la conexión—ahora está trabajando de forma individual. Puede volver a unirse desde el botón de colaboración.",
+      "endedAfterRejections": "La sesión de colaboración ha finalizado para todos porque el servidor ha rechazado varios de sus cambios—ahora está trabajando de forma individual. El diagrama se ha vuelto a cargar.",
       "endedByYou": "Ha finalizado la sesión de colaboración—ahora está trabajando de forma individual.",
       "error": "La sesión de colaboración ha finalizado debido a un error—ahora está trabajando de forma individual.",
-      "left": "Ha abandonado la sesión de colaboración—ahora está trabajando de forma individual."
+      "left": "Ha abandonado la sesión de colaboración—ahora está trabajando de forma individual.",
+      "leftAfterRejections": "Ha abandonado la sesión de colaboración porque el servidor ha rechazado varios de sus cambios—ahora está trabajando de forma individual. El diagrama se ha vuelto a cargar."
     },
     "startCollaboration": "Iniciar colaboración",
     "takeBackPresenter": "Recuperar presentador",

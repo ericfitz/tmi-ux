@@ -187,6 +187,19 @@ describe('AppNotificationService', () => {
       );
     });
 
+    it.each([
+      ['left_after_rejections', 'collaboration.soloTransition.leftAfterRejections'],
+      ['ended_after_rejections', 'collaboration.soloTransition.endedAfterRejections'],
+    ] as const)('should show a warning-level snackbar for the "%s" reason', (reason, key) => {
+      service.showSoloTransition(reason).subscribe();
+
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        key,
+        'Dismiss',
+        expect.objectContaining({ panelClass: ['notification-warning'], duration: 6000 }),
+      );
+    });
+
     it('should show a snackbar for the "error" reason', () => {
       service.showSoloTransition('error').subscribe();
 

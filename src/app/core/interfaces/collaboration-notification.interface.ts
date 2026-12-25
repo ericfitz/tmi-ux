@@ -83,7 +83,13 @@ export interface ICollaborationNotificationService {
 }
 
 /** Why the collaboration session ended (drives the solo-transition message) */
-export type SoloTransitionReason = 'left' | 'ended_by_you' | 'disconnected' | 'error';
+export type SoloTransitionReason =
+  | 'left'
+  | 'left_after_rejections'
+  | 'ended_by_you'
+  | 'ended_after_rejections'
+  | 'disconnected'
+  | 'error';
 
 /**
  * Types of session events that can trigger notifications
