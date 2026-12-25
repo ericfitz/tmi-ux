@@ -184,9 +184,7 @@ userTest.describe('Error Scenarios – Network and Session', () => {
   userTest.setTimeout(60000);
 
   userTest('network failure on dashboard is handled gracefully', async ({ userPage }) => {
-    await userPage.route('**/threat_models**', route =>
-      route.fulfill({ status: 500, body: '{}' }),
-    );
+    await userPage.route('**/threat_models**', route => route.fulfill({ status: 500, body: '{}' }));
 
     await userPage.goto('/dashboard');
     await userPage.waitForLoadState('networkidle');
@@ -207,16 +205,14 @@ userTest.describe('Error Scenarios – Network and Session', () => {
     await navbar.logoutButton().waitFor({ state: 'visible', timeout: 5000 });
     await navbar.logoutButton().dispatchEvent('click');
 
-    await userPage.waitForURL(
-      url => url.pathname === '/' || url.pathname.includes('/login'),
-      { timeout: 10000 },
-    );
+    await userPage.waitForURL(url => url.pathname === '/' || url.pathname.includes('/login'), {
+      timeout: 10000,
+    });
 
     await userPage.reload();
-    await userPage.waitForURL(
-      url => url.pathname.includes('/login') || url.pathname === '/',
-      { timeout: 10000 },
-    );
+    await userPage.waitForURL(url => url.pathname.includes('/login') || url.pathname === '/', {
+      timeout: 10000,
+    });
 
     expect(userPage.url()).toMatch(/\/(login|$)/);
   });

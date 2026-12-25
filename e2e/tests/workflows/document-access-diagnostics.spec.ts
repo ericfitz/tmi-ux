@@ -3,7 +3,10 @@ import { userTest } from '../../fixtures/auth-fixtures';
 import { ThreatModelFlow } from '../../flows/threat-model.flow';
 import { DocumentFlow } from '../../flows/document.flow';
 import { DocumentEditorDialog } from '../../dialogs/document-editor.dialog';
-import { contentProviderSkipReason, serverHasContentProvider } from '../../helpers/content-providers';
+import {
+  contentProviderSkipReason,
+  serverHasContentProvider,
+} from '../../helpers/content-providers';
 
 /**
  * Test #646 case 4: a document whose URL points at a Google Drive file the
@@ -32,7 +35,10 @@ userTest.describe('Document access diagnostics panel', () => {
   });
 
   userTest('renders diagnostics + remediation for unreachable Drive URL', async ({ userPage }) => {
-    userTest.skip(!(await serverHasContentProvider('google_drive')), contentProviderSkipReason('google_drive'));
+    userTest.skip(
+      !(await serverHasContentProvider('google_drive')),
+      contentProviderSkipReason('google_drive'),
+    );
     const tmFlow = new ThreatModelFlow(userPage);
     const docFlow = new DocumentFlow(userPage);
     const editor = new DocumentEditorDialog(userPage);

@@ -113,7 +113,7 @@ userTest.describe('Team/Project Visual Regression', () => {
     await userPage.waitForTimeout(300);
 
     const timestamps = userPage.locator(
-      '.mat-column-lastModified, .mat-column-created, .mat-column-statusLastChanged'
+      '.mat-column-lastModified, .mat-column-created, .mat-column-statusLastChanged',
     );
     const collabIndicators = userPage.locator('.collab-indicator-icon, .collaboration-info');
 

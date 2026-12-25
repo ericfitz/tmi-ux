@@ -37,10 +37,7 @@ userTest.describe('TM Translation & Icon Integrity', () => {
     await new DashboardPage(userPage).tmCard(SEEDED_TM).first().click();
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
     await new TmEditPage(userPage).threatRow(SEEDED_THREAT).click();
-    await userPage.waitForURL(
-      /\/tm\/[a-f0-9-]+\/threat\/[a-f0-9-]+/,
-      { timeout: 10000 },
-    );
+    await userPage.waitForURL(/\/tm\/[a-f0-9-]+\/threat\/[a-f0-9-]+/, { timeout: 10000 });
     await userPage.waitForLoadState('networkidle');
     await assertNoMissingTranslations(userPage);
     await assertIconsRendered(userPage);
@@ -51,12 +48,8 @@ userTest.describe('TM Translation & Icon Integrity', () => {
     await userPage.waitForLoadState('networkidle');
     await new DashboardPage(userPage).tmCard(SEEDED_TM).first().click();
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
-    await userPage.getByTestId('note-row')
-      .filter({ hasText: SEEDED_NOTE }).click();
-    await userPage.waitForURL(
-      /\/tm\/[a-f0-9-]+\/note\/[a-f0-9-]+/,
-      { timeout: 10000 },
-    );
+    await userPage.getByTestId('note-row').filter({ hasText: SEEDED_NOTE }).click();
+    await userPage.waitForURL(/\/tm\/[a-f0-9-]+\/note\/[a-f0-9-]+/, { timeout: 10000 });
     await userPage.waitForLoadState('networkidle');
     await assertNoMissingTranslations(userPage);
     await assertIconsRendered(userPage);
@@ -67,10 +60,8 @@ userTest.describe('TM Translation & Icon Integrity', () => {
     await userPage.waitForLoadState('networkidle');
     await new DashboardPage(userPage).tmCard(SEEDED_TM).first().click();
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
-    await userPage.getByTestId('asset-row')
-      .filter({ hasText: SEEDED_ASSET }).click();
-    await userPage.locator('mat-dialog-container')
-      .waitFor({ state: 'visible' });
+    await userPage.getByTestId('asset-row').filter({ hasText: SEEDED_ASSET }).click();
+    await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
     await assertNoMissingTranslations(userPage);
     await assertIconsRendered(userPage);
     await userPage.getByTestId('asset-cancel-button').click();
@@ -81,10 +72,8 @@ userTest.describe('TM Translation & Icon Integrity', () => {
     await userPage.waitForLoadState('networkidle');
     await new DashboardPage(userPage).tmCard(SEEDED_TM).first().click();
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
-    await userPage.getByTestId('document-row')
-      .filter({ hasText: SEEDED_DOC }).click();
-    await userPage.locator('mat-dialog-container')
-      .waitFor({ state: 'visible' });
+    await userPage.getByTestId('document-row').filter({ hasText: SEEDED_DOC }).click();
+    await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
     await assertNoMissingTranslations(userPage);
     await assertIconsRendered(userPage);
     await userPage.getByTestId('document-cancel-button').click();
@@ -95,10 +84,8 @@ userTest.describe('TM Translation & Icon Integrity', () => {
     await userPage.waitForLoadState('networkidle');
     await new DashboardPage(userPage).tmCard(SEEDED_TM).first().click();
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
-    await userPage.getByTestId('repository-row')
-      .filter({ hasText: SEEDED_REPO }).click();
-    await userPage.locator('mat-dialog-container')
-      .waitFor({ state: 'visible' });
+    await userPage.getByTestId('repository-row').filter({ hasText: SEEDED_REPO }).click();
+    await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
     await assertNoMissingTranslations(userPage);
     await assertIconsRendered(userPage);
     await userPage.getByTestId('repository-cancel-button').click();
@@ -110,8 +97,7 @@ userTest.describe('TM Translation & Icon Integrity', () => {
     await new DashboardPage(userPage).tmCard(SEEDED_TM).first().click();
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
     await userPage.getByTestId('tm-metadata-button').click();
-    await userPage.locator('mat-dialog-container')
-      .waitFor({ state: 'visible' });
+    await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
     await assertNoMissingTranslations(userPage);
     await assertIconsRendered(userPage);
     await userPage.getByTestId('metadata-cancel-button').click();

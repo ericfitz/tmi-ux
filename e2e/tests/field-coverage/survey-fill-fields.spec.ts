@@ -43,9 +43,7 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     await fillFlow.startSurvey('Kitchen Sink Survey');
     draftId = draftIdFromFillUrl(userPage.url());
 
-    const input = userPage.locator(
-      '.sd-question[data-name="project_name"] input'
-    );
+    const input = userPage.locator('.sd-question[data-name="project_name"] input');
     await expect(input).toBeVisible();
     await input.fill('Test Project');
     await expect(input).toHaveValue('Test Project');
@@ -58,9 +56,7 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     await fillFlow.startSurvey('Kitchen Sink Survey');
     draftId = draftIdFromFillUrl(userPage.url());
 
-    const textarea = userPage.locator(
-      '.sd-question[data-name="project_description"] textarea'
-    );
+    const textarea = userPage.locator('.sd-question[data-name="project_description"] textarea');
     await expect(textarea).toBeVisible();
     await textarea.fill('A test description');
     await expect(textarea).toHaveValue('A test description');
@@ -103,14 +99,12 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     draftId = draftIdFromFillUrl(userPage.url());
     await advancePages(fillFlow, 1); // Page 2: Selection Inputs
 
-    const question = userPage.locator(
-      '.sd-question[data-name="data_sensitivity"]'
-    );
+    const question = userPage.locator('.sd-question[data-name="data_sensitivity"]');
     await expect(question).toBeVisible();
     await fillFlow.selectRadioOption('data_sensitivity', 'Internal');
     // Verify selection (checked state)
     await expect(
-      question.locator('.sd-selectbase__item').filter({ hasText: 'Internal' })
+      question.locator('.sd-selectbase__item').filter({ hasText: 'Internal' }),
     ).toHaveClass(/sd-item--checked|checked/);
   });
 
@@ -122,14 +116,9 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     draftId = draftIdFromFillUrl(userPage.url());
     await advancePages(fillFlow, 1); // Page 2
 
-    const question = userPage.locator(
-      '.sd-question[data-name="compliance_frameworks"]'
-    );
+    const question = userPage.locator('.sd-question[data-name="compliance_frameworks"]');
     await expect(question).toBeVisible();
-    await fillFlow.selectCheckboxOptions('compliance_frameworks', [
-      'SOC 2',
-      'HIPAA',
-    ]);
+    await fillFlow.selectCheckboxOptions('compliance_frameworks', ['SOC 2', 'HIPAA']);
   });
 
   userTest('dropdown renders and accepts selection', async ({ userPage }) => {
@@ -140,9 +129,7 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     draftId = draftIdFromFillUrl(userPage.url());
     await advancePages(fillFlow, 1); // Page 2
 
-    const question = userPage.locator(
-      '.sd-question[data-name="deployment_model"]'
-    );
+    const question = userPage.locator('.sd-question[data-name="deployment_model"]');
     await expect(question).toBeVisible();
     await fillFlow.selectDropdown('deployment_model', 'Hybrid');
   });
@@ -156,9 +143,7 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     await advancePages(fillFlow, 3); // Page 4: Grouped Inputs
 
     // Panel should render with its child inputs
-    const cloudProvider = userPage.locator(
-      '.sd-question[data-name="cloud_provider"] input'
-    );
+    const cloudProvider = userPage.locator('.sd-question[data-name="cloud_provider"] input');
     await expect(cloudProvider).toBeVisible();
     await cloudProvider.fill('GCP');
     await expect(cloudProvider).toHaveValue('GCP');
@@ -173,9 +158,7 @@ userTest.describe('Survey Fill Field Coverage (SurveyJS Question Types)', () => 
     await advancePages(fillFlow, 3); // Page 4: Grouped Inputs
 
     // paneldynamic should show the first panel with template fields
-    const integrationName = userPage.locator(
-      '.sd-question[data-name="integration_name"] input'
-    );
+    const integrationName = userPage.locator('.sd-question[data-name="integration_name"] input');
     await expect(integrationName).toBeVisible();
     await integrationName.fill('Auth0');
     await expect(integrationName).toHaveValue('Auth0');
