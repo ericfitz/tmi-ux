@@ -20,9 +20,6 @@ import {
   EdgeUpdates,
   DeleteEdgeOperation,
 } from '../../types/graph-operation.types';
-import { Cell } from '../../../../core/types/websocket-message.types';
-import { captureCellForHistory } from '../../utils/cell-extraction.util';
-import { normalizeCell } from '../../utils/cell-normalization.util';
 
 @Injectable()
 export class EdgeOperationExecutor extends BaseOperationExecutor {
@@ -89,7 +86,7 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
 
       // Handle retroactive creation (edge already created by X6 drag-connect)
       if (existingEdge && operation.metadata?.['retroactive'] === true) {
-        return of(this._handleRetroactiveCreation(graph, operation, edgeId));
+        return of(this._handleRetroactiveCreation(operation, edgeId));
       }
 
       if (existingEdge) {
@@ -121,8 +118,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
 
       graph.addEdge(edgeConfig);
 
-      const currentState = this._captureEdgeState(graph, edgeId);
-
       this.logger.debugComponent('EdgeOperationExecutor', 'Edge created successfully', {
         edgeId,
         edgeType: (edgeInfo as any).edgeType,
@@ -130,19 +125,15 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
         targetNodeId,
       });
 
-      const result = this.createSuccessResult(operation, [edgeId], {
-        edgeId,
-        edgeType: (edgeInfo as any).edgeType,
-        sourceNodeId,
-        targetNodeId,
-        hasLabel: !!(edgeInfo as any).label,
-      });
-
-      return of({
-        ...result,
-        previousState: [],
-        currentState: currentState ? [currentState] : [],
-      });
+      return of(
+        this.createSuccessResult(operation, [edgeId], {
+          edgeId,
+          edgeType: (edgeInfo as any).edgeType,
+          sourceNodeId,
+          targetNodeId,
+          hasLabel: !!(edgeInfo as any).label,
+        }),
+      );
     } catch (error) {
       const errorMessage = `Failed to create edge: ${String(error)}`;
       this.logger.error(errorMessage, { operationId: operation.id, error });
@@ -152,10 +143,9 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
 
   /**
    * Handle retroactive edge creation where the edge was already created by X6 drag-connect.
-   * Captures state for history without re-creating the edge.
+   * Reports success without re-creating the edge.
    */
   private _handleRetroactiveCreation(
-    graph: Graph,
     operation: CreateEdgeOperation,
     edgeId: string,
   ): OperationResult {
@@ -163,13 +153,11 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
 
     this.logger.debugComponent(
       'EdgeOperationExecutor',
-      'Retroactive edge creation - edge already exists, capturing state',
+      'Retroactive edge creation - edge already exists',
       { edgeId },
     );
 
-    const currentState = this._captureEdgeState(graph, edgeId);
-
-    const result = this.createSuccessResult(operation, [edgeId], {
+    return this.createSuccessResult(operation, [edgeId], {
       edgeId,
       edgeType: (edgeInfo as any).edgeType,
       sourceNodeId,
@@ -177,12 +165,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       hasLabel: !!(edgeInfo as any).label,
       retroactive: true,
     });
-
-    return {
-      ...result,
-      previousState: [],
-      currentState: currentState ? [currentState] : [],
-    };
   }
 
   /**
@@ -228,12 +210,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
         return of(this.createFailureResult(operation, `Edge not found: ${edgeId}`));
       }
 
-      // Use pre-captured state from metadata if available (for label changes where
-      // the graph has already been updated before the operation runs)
-      const previousState = operation.metadata?.['previousCellState']
-        ? (operation.metadata['previousCellState'] as Cell)
-        : this._captureEdgeState(graph, edgeId);
-
       // Apply updates and collect changed property names
       const endpointError = this._applyEdgeUpdates(graph, edge, updates, operation);
       if (endpointError) {
@@ -241,24 +217,19 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       }
 
       const changedProperties = this._collectChangedProperties(updates);
-      const currentState = this._captureEdgeState(graph, edgeId);
 
       this.logger.debugComponent('EdgeOperationExecutor', 'Edge updated successfully', {
         edgeId,
         changedProperties,
       });
 
-      const result = this.createSuccessResult(operation, [edgeId], {
-        edgeId,
-        changedProperties,
-        updates,
-      });
-
-      return of({
-        ...result,
-        previousState: previousState ? [previousState] : [],
-        currentState: currentState ? [currentState] : [],
-      });
+      return of(
+        this.createSuccessResult(operation, [edgeId], {
+          edgeId,
+          changedProperties,
+          updates,
+        }),
+      );
     } catch (error) {
       const errorMessage = `Failed to update edge: ${String(error)}`;
       this.logger.error(errorMessage, {
@@ -446,10 +417,7 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
         return of(this.createSuccessResult(operation, []));
       }
 
-      // Capture previous state before deletion
-      const previousState = this._captureEdgeState(graph, edgeId);
-
-      // Store edge data for undo/metadata
+      // Store edge data for metadata
       const edgeData = {
         id: edgeId,
         shape: edge.shape,
@@ -465,20 +433,16 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
 
       this.logger.debugComponent('EdgeOperationExecutor', 'Edge deleted successfully', { edgeId });
 
-      const result = this.createSuccessResult(operation, [edgeId], {
-        edgeId,
-        deletedEdgeData: edgeData,
-        sourceNodeId:
-          typeof edgeData.source === 'object' ? (edgeData.source as any).cell : edgeData.source,
-        targetNodeId:
-          typeof edgeData.target === 'object' ? (edgeData.target as any).cell : edgeData.target,
-      });
-
-      return of({
-        ...result,
-        previousState: previousState ? [previousState] : [],
-        currentState: [],
-      });
+      return of(
+        this.createSuccessResult(operation, [edgeId], {
+          edgeId,
+          deletedEdgeData: edgeData,
+          sourceNodeId:
+            typeof edgeData.source === 'object' ? (edgeData.source as any).cell : edgeData.source,
+          targetNodeId:
+            typeof edgeData.target === 'object' ? (edgeData.target as any).cell : edgeData.target,
+        }),
+      );
     } catch (error) {
       const errorMessage = `Failed to delete edge: ${String(error)}`;
       this.logger.error(errorMessage, {
@@ -488,18 +452,5 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       });
       return of(this.createFailureResult(operation, errorMessage, [operation.edgeId]));
     }
-  }
-
-  /**
-   * Capture the current state of an edge for history tracking
-   * Uses normalizeCell to ensure consistency with persistence filtering
-   */
-  private _captureEdgeState(graph: Graph, edgeId: string): Cell | null {
-    const edge = this.getEdge(graph, edgeId);
-    if (!edge) {
-      return null;
-    }
-
-    return normalizeCell(captureCellForHistory(edge));
   }
 }

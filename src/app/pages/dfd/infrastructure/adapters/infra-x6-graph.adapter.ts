@@ -21,7 +21,6 @@
 
 import { Injectable, Injector } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
 import {
   Graph,
   Node,
@@ -51,14 +50,10 @@ import { InfraX6EmbeddingAdapter } from './infra-x6-embedding.adapter';
 import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { InfraX6EventLoggerAdapter } from './infra-x6-event-logger.adapter';
 import { X6TooltipAdapter } from './infra-x6-tooltip.adapter';
-import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 import { getEdgeMarkup } from '../utils/edge-markup.util';
 import { InfraDfdValidationService } from '../services/infra-dfd-validation.service';
-import {
-  AppOperationStateManager,
-  HISTORY_OPERATION_TYPES,
-} from '../../application/services/app-operation-state-manager.service';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
 import { AppNotificationService } from '../../application/services/app-notification.service';
 import { AppStateService } from '../../application/services/app-state.service';
@@ -79,34 +74,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
 
   private _graph: Graph | null = null;
-  private readonly _destroy$ = new Subject<void>();
   private _readOnly = false;
   private _currentEditor: HTMLInputElement | HTMLTextAreaElement | null = null;
-
-  // Operation-aware event coordination (replaces timer-based debouncing)
-  private readonly _dragCompleted$ = new Subject<{
-    nodeId: string;
-    initialPosition: Point;
-    finalPosition: Point;
-    dragDuration: number;
-    dragId: string;
-  }>();
 
   // Event subjects
   private readonly _nodeAdded$ = new Subject<Node>();
   private readonly _nodeRemoved$ = new Subject<{ nodeId: string; node: Node }>();
-  private readonly _nodeMoved$ = new Subject<{
-    nodeId: string;
-    position: Point;
-    previous: Point;
-  }>();
-  private readonly _nodeResized$ = new Subject<{
-    nodeId: string;
-    width: number;
-    height: number;
-    oldWidth: number;
-    oldHeight: number;
-  }>();
   private readonly _nodeInfoChanged$ = new Subject<{
     nodeId: string;
     newData: Record<string, unknown>;
@@ -121,7 +94,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     cellType: 'node' | 'edge';
     oldLabel: string;
     newLabel: string;
-    previousCellState?: any; // Full cell state before label change, for history tracking
   }>();
   private readonly _edgeReconnected$ = new Subject<{
     edgeId: string;
@@ -130,13 +102,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     oldPortId: string | undefined;
     newNodeId: string | undefined;
     newPortId: string | undefined;
-    previousCellState?: any; // Full edge state before reconnection, for history tracking
   }>();
   private readonly _nodeParentChanged$ = new Subject<{
     nodeId: string;
     oldParentId: string | null;
     newParentId: string | null;
-    previousCellState?: any; // Full node state before parent change, for history tracking
   }>();
   private readonly _historyChanged$ = new Subject<{ canUndo: boolean; canRedo: boolean }>();
   private readonly _cellDeletionRequested$ = new Subject<Cell>();
@@ -181,39 +151,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
   get nodeRemoved$(): Observable<{ nodeId: string; node: Node }> {
     return this._nodeRemoved$.asObservable();
-  }
-
-  /**
-   * Observable for node movement events (immediate, non-debounced)
-   */
-  get nodeMoved$(): Observable<{ nodeId: string; position: Point; previous: Point }> {
-    return this._nodeMoved$.asObservable();
-  }
-
-  /**
-   * Observable for drag completion events (for clean history recording)
-   */
-  get dragCompleted$(): Observable<{
-    nodeId: string;
-    initialPosition: Point;
-    finalPosition: Point;
-    dragDuration: number;
-    dragId: string;
-  }> {
-    return this._dragCompleted$.asObservable();
-  }
-
-  /**
-   * Observable for node resize events (immediate, non-debounced)
-   */
-  get nodeResized$(): Observable<{
-    nodeId: string;
-    width: number;
-    height: number;
-    oldWidth: number;
-    oldHeight: number;
-  }> {
-    return this._nodeResized$.asObservable();
   }
 
   /**
@@ -263,7 +200,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     cellType: 'node' | 'edge';
     oldLabel: string;
     newLabel: string;
-    previousCellState?: any;
   }> {
     return this._cellLabelChanged$.asObservable();
   }
@@ -278,7 +214,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     oldPortId: string | undefined;
     newNodeId: string | undefined;
     newPortId: string | undefined;
-    previousCellState?: any;
   }> {
     return this._edgeReconnected$.asObservable();
   }
@@ -290,7 +225,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     nodeId: string;
     oldParentId: string | null;
     newParentId: string | null;
-    previousCellState?: any;
   }> {
     return this._nodeParentChanged$.asObservable();
   }
@@ -984,9 +918,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    * Dispose of the graph and clean up resources
    */
   dispose(): void {
-    this._destroy$.next();
-    this._destroy$.complete();
-
     // Clean up any existing editor
     this._removeExistingEditor();
 
@@ -1064,10 +995,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Capture old label before changing
     const oldLabel = this.getCellLabel(cell);
 
-    // Capture previous cell state BEFORE changing the label (for history tracking)
-    // This is critical because the operation executor needs the pre-change state
-    const previousCellState = captureCellForHistory(cell);
-
     // Batch all label changes into a single history command
     // This ensures multiple attribute changes are grouped as one undoable operation
     this._graph.batchUpdate(() => {
@@ -1081,7 +1008,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         cellType: cell.isNode() ? 'node' : 'edge',
         oldLabel,
         newLabel: text,
-        previousCellState,
       });
     }
   }
@@ -1094,7 +1020,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Get the initial position of a node when drag started (for history tracking)
+   * Get the initial position of a node when drag started
    */
   getInitialNodePosition(nodeId: string): Point | null {
     return this._keyboardHandler.getInitialNodePosition(nodeId);
@@ -1113,13 +1039,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
   private _setupEventListeners(): void {
     if (!this._graph) return;
-
-    // Subscribe to drag completion events for final-state history recording
-    this._historyCoordinator.dragCompletions$
-      .pipe(takeUntil(this._destroy$))
-      .subscribe(completion => {
-        this._handleDragCompletion(completion);
-      });
 
     // Node events
     this._graph.on('node:added', ({ node }: { node: Node }) => {
@@ -1155,137 +1074,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           nodeId: node.id,
           oldParentId,
           newParentId,
-          previousCellState: { ...captureCellForHistory(node), parent: previous },
         });
-      },
-    );
-
-    // Node position changes
-    this._graph.on(
-      'node:change:position',
-      ({
-        node,
-        current,
-        previous,
-        options,
-      }: {
-        node: Node;
-        current?: { x: number; y: number };
-        previous?: { x: number; y: number };
-        options?: { ui?: boolean };
-      }) => {
-        this.logger.debugComponent('X6Graph', 'node:change:position event fired', {
-          nodeId: node.id,
-          current: current,
-          previous: previous,
-        });
-        if (current && previous) {
-          const currentPos = new Point(current.x, current.y);
-          const previousPos = new Point(previous.x, previous.y);
-
-          // Check if this is a drag operation or a programmatic move
-          if (this._historyCoordinator.isDragInProgress(node.id)) {
-            // This is part of a drag operation - update tracking but don't emit final event yet
-            this._historyCoordinator.updateDragTracking(node.id);
-            this.logger.debugComponent('X6Graph', 'Updated drag tracking for node move', {
-              nodeId: node.id,
-              position: currentPos,
-            });
-          } else if (options?.ui && !this._isApplyingHistoryOrRemoteChange()) {
-            // Only user drags: whatever moves a node in code records its own
-            // operation. Record the size too: a resize from the top or left
-            // handle can start as a move, and undo must restore both.
-            this._historyCoordinator.startDragTracking(node.id, 'move', {
-              position: previous,
-              size: node.getSize(),
-            });
-            // Arm the timer: a drag of one step, or a node moved along with its
-            // container or selection, gets no mouseup of its own.
-            this._historyCoordinator.updateDragTracking(node.id);
-          }
-
-          // Always emit immediate event for UI responsiveness
-          this._nodeMoved$.next({
-            nodeId: node.id,
-            position: currentPos,
-            previous: previousPos,
-          });
-        }
-      },
-    );
-
-    // Node size changes (for resizing)
-    this._graph.on(
-      'node:change:size',
-      ({
-        node,
-        current,
-        previous,
-        options,
-      }: {
-        node: Node;
-        current?: { width: number; height: number };
-        previous?: { width: number; height: number };
-        options?: { ui?: boolean };
-      }) => {
-        if (current && previous) {
-          // Check if this is a resize drag operation
-          if (this._historyCoordinator.isDragInProgress(node.id)) {
-            // This is part of a resize operation - update tracking
-            this._historyCoordinator.updateDragTracking(node.id);
-            this.logger.debugComponent('X6Graph', 'Updated drag tracking for node resize', {
-              nodeId: node.id,
-              size: current,
-            });
-          } else if (options?.ui && !this._isApplyingHistoryOrRemoteChange()) {
-            // Only user drags, as for moves. Record the position too: a resize
-            // from the top or left handle also moves the node, and undo must
-            // restore both.
-            this._historyCoordinator.startDragTracking(node.id, 'resize', {
-              size: previous,
-              position: node.getPosition(),
-            });
-            this._historyCoordinator.updateDragTracking(node.id);
-          }
-
-          // Always emit immediate event for UI responsiveness
-          this._nodeResized$.next({
-            nodeId: node.id,
-            width: current.width,
-            height: current.height,
-            oldWidth: previous.width,
-            oldHeight: previous.height,
-          });
-        }
-      },
-    );
-
-    // Edge bends made with the vertices tool, or moved with a container or selection
-    this._graph.on(
-      'edge:change:vertices',
-      ({
-        edge,
-        previous,
-        options,
-      }: {
-        edge: Edge;
-        previous?: Array<{ x: number; y: number }>;
-        options?: { ui?: boolean; toolId?: string };
-      }) => {
-        // Only user edits: load, undo and remote changes set vertices without `ui`.
-        if (!options?.ui) return;
-        if (!this._historyCoordinator.isDragInProgress(edge.id)) {
-          if (this._isApplyingHistoryOrRemoteChange()) return;
-          this._historyCoordinator.startDragTracking(edge.id, 'vertex', {
-            vertices: previous ?? [],
-          });
-        }
-        // A tool drag ends at edge:mouseup, however long the pointer rests.
-        // Removing a vertex, or moving the edge along with other cells, has no
-        // mouseup on the edge, so it completes on the timer.
-        if (!options.toolId) {
-          this._historyCoordinator.updateDragTracking(edge.id);
-        }
       },
     );
 
@@ -1488,36 +1277,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         this._addLabelEditor(cell, e);
       }
     });
-
-    // Mouse events to detect drag completion
-    this._graph.on('node:mouseup', ({ node }: { node: Node }) => {
-      // Finalize any ongoing drag operation for this node
-      if (this._historyCoordinator.isDragInProgress(node.id)) {
-        const finalState = this._getCellState(node);
-        this._historyCoordinator.finalizeDragTracking(node.id, finalState);
-      }
-    });
-
-    this._graph.on('edge:mouseup', ({ edge }: { edge: Edge }) => {
-      // Finalize any ongoing drag operation for this edge (vertex dragging)
-      if (this._historyCoordinator.isDragInProgress(edge.id)) {
-        const finalState = this._getCellState(edge);
-        this._historyCoordinator.finalizeDragTracking(edge.id, finalState);
-      }
-    });
-
-    // Global mouse up to catch any drag operations that might not have fired cell-specific events
-    this._graph.on('blank:mouseup', () => {
-      // Check if there are any drag operations in progress and finalize them
-      // This is a safety net for edge cases
-      if (this._historyCoordinator.isAnyDragInProgress()) {
-        this.logger.debugComponent(
-          'X6Graph',
-          'Blank mouseup detected during drag - safety finalization',
-        );
-        // We can't easily determine the final state here, so let the timeout handle it
-      }
-    });
   }
 
   /**
@@ -1664,10 +1423,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       oldPortId,
       newNodeId: newNodeId,
       newPortId,
-      previousCellState: {
-        ...captureCellForHistory(edge),
-        [type]: { cell: oldNodeId, port: oldPortId },
-      },
     });
 
     this._historyCoordinator.executeVisualEffect(this._graph!, () => {
@@ -1892,101 +1647,10 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     }, 0);
   }
 
-  /**
-   * Whether a geometry change comes from undo/redo or a collaborator rather
-   * than the user. Such a change must not start drag tracking: the completion
-   * fires after these flags are reset and would record it as a new drag.
-   */
+  /** Whether a change comes from undo/redo or a collaborator rather than the user. */
   private _isApplyingHistoryOrRemoteChange(): boolean {
     const state = this._appStateService.getCurrentState();
     return state.isApplyingUndoRedo || state.isApplyingRemoteChange;
-  }
-
-  /**
-   * Handle drag completion events by recording final state in history
-   */
-  private _handleDragCompletion(completion: any): void {
-    if (!this._graph) return;
-
-    const { cellId, dragType } = completion;
-    const cell = this._graph.getCellById(cellId);
-
-    if (!cell) {
-      this.logger.warn('Drag completion for non-existent cell', { cellId });
-      return;
-    }
-
-    this.logger.debugComponent('X6Graph', 'Handling drag completion', {
-      cellId,
-      dragType,
-      duration: completion.duration,
-    });
-
-    // Record the final state change in history as an atomic operation
-    let operationType: string;
-    switch (dragType) {
-      case 'move':
-        operationType = HISTORY_OPERATION_TYPES.NODE_MOVE_FINAL;
-        break;
-      case 'resize':
-        operationType = HISTORY_OPERATION_TYPES.NODE_RESIZE_FINAL;
-        break;
-      case 'vertex':
-        operationType = HISTORY_OPERATION_TYPES.EDGE_VERTEX_CHANGE_FINAL;
-        break;
-      default:
-        operationType = 'drag-completion';
-    }
-
-    // Execute the final state recording as an atomic operation
-    this._historyCoordinator.executeFinalizeDragOperation(
-      this._graph,
-      () => {
-        // Get current state from the cell
-        const currentState = this._getCellState(cell);
-
-        // Force a state change to trigger history recording
-        // This is a bit of a hack but ensures the final state is recorded
-        if (dragType === 'move' && cell.isNode()) {
-          const node = cell;
-          const position = node.getPosition();
-          // Force position update to trigger history
-          node.setPosition(position.x, position.y);
-        } else if (dragType === 'resize' && cell.isNode()) {
-          const node = cell;
-          const size = node.getSize();
-          // Force size update to trigger history
-          node.setSize(size.width, size.height);
-        } else if (dragType === 'vertex' && cell.isEdge()) {
-          const edge = cell;
-          const vertices = edge.getVertices();
-          // Force vertex update to trigger history
-          edge.setVertices(vertices);
-        }
-
-        return currentState;
-      },
-      operationType,
-    );
-  }
-
-  /**
-   * Get current state of a cell for history recording
-   */
-  private _getCellState(cell: any): any {
-    if (cell.isNode()) {
-      const node = cell as Node;
-      return {
-        position: node.getPosition(),
-        size: node.getSize(),
-      };
-    } else if (cell.isEdge()) {
-      const edge = cell as Edge;
-      return {
-        vertices: edge.getVertices(),
-      };
-    }
-    return {};
   }
 
   /**

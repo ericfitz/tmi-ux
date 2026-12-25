@@ -815,7 +815,6 @@ export class AppDfdOrchestrator implements OnDestroy {
             priority: 'normal',
             timestamp: Date.now(),
             nodeData,
-            includeInHistory: true,
           };
 
           this.logger.debugComponent(
@@ -838,7 +837,6 @@ export class AppDfdOrchestrator implements OnDestroy {
           priority: 'normal',
           timestamp: Date.now(),
           nodeData: nodeDataOrType,
-          includeInHistory: true,
         };
 
         this.logger.debugComponent(

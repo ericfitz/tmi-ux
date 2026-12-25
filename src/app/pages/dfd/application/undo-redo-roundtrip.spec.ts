@@ -124,7 +124,6 @@ describe('undo/redo round trip', () => {
       nodeService,
       partialMock({}),
       partialMock({}),
-      stateManager,
       new InfraEmbeddingService(logger),
       manager,
       appState,
@@ -304,7 +303,6 @@ describe('undo/redo round trip', () => {
           priority: 'normal',
           timestamp: 0,
           edgeId: 'e',
-          includeInHistory: true,
         }) as GraphOperation,
     );
 
@@ -323,14 +321,12 @@ describe('undo/redo round trip', () => {
         timestamp: 0,
         nodeId: 'a',
         updates: {},
-        includeInHistory: true,
       }) as GraphOperation;
     await expectRoundTrip(() => {
-      const previousCellState = captureCellForHistory(node);
       const portId = node.getPorts()[0].id!;
       node.setPortProp(portId, 'attrs/circle/style/visibility', 'visible');
       node.setPortProp(portId, 'label', { text: 'in', position: { name: 'outside' } });
-      return { ...op(), metadata: { previousCellState } };
+      return op();
     });
     // Snapshots omit port visibility; restoring one must not show every port.
     expect(node.prop('ports/groups/top/attrs/circle/style/visibility')).toBe('hidden');
@@ -339,7 +335,6 @@ describe('undo/redo round trip', () => {
 
   it('restores a cleared parent and leaves later changes to other properties alone', async () => {
     const parent = graph.getCellById('b') as Node;
-    const previousCellState = captureCellForHistory(node);
     parent.addChild(node);
     await firstValueFrom(
       manager.execute(
@@ -351,8 +346,6 @@ describe('undo/redo round trip', () => {
           timestamp: 0,
           nodeId: 'a',
           updates: {},
-          metadata: { previousCellState },
-          includeInHistory: true,
         } as GraphOperation,
         context,
       ),
@@ -518,8 +511,9 @@ describe('undo/redo round trip', () => {
       const box = graph.addNode({ id: 'box', shape: 'security-boundary', width: 500, height: 300 });
       box.addChild(node);
       box.addChild(graph.getCellById('b'));
+      box.addChild(edge);
       const entry = await expectOneEntry(() => drag(() => box.translate(30, 40, { ui: true })));
-      expect(ids(entry.cells)).toEqual(['a', 'b', 'box']);
+      expect(ids(entry.cells)).toEqual(['a', 'b', 'box', 'e']);
     });
 
     it('records a resize from the top-left handle as one entry', async () => {
@@ -685,29 +679,101 @@ describe('undo/redo round trip', () => {
       expect(history.getUndoStack()).toHaveLength(0);
     });
 
-    it('records a drawn edge as one add-edge entry', async () => {
-      const zOrder = partialMock<InfraX6ZOrderAdapter>({
-        setEdgeZOrderFromConnectedNodes: vi.fn(),
-        recalculateZOrder: vi.fn(),
-      });
+    /** The shipped graph event listeners, on the fixture's graph. */
+    function listeningAdapter(): InfraX6GraphAdapter {
       const adapter = Object.assign(Object.create(InfraX6GraphAdapter.prototype), {
         logger: createTypedMockLoggerService(),
         _graph: graph,
-        _destroy$: new Subject<void>(),
+        _appStateService: appState,
         _nodeAdded$: new Subject<Node>(),
         _edgeAdded$: new Subject<Edge>(),
+        _edgeReconnected$: new Subject(),
+        _nodeParentChanged$: new Subject(),
         _historyCoordinator: stateManager,
         _portStateManager: {
           hideUnconnectedPorts: vi.fn(),
           ensureConnectedPortsVisible: vi.fn(),
+          onConnectionChange: vi.fn(),
         },
-        _zOrderAdapter: zOrder,
+        _zOrderAdapter: zOrder(),
       }) as InfraX6GraphAdapter;
       adapter['_setupEventListeners']();
+      return adapter;
+    }
+
+    const zOrder = (): InfraX6ZOrderAdapter =>
+      partialMock<InfraX6ZOrderAdapter>({
+        setEdgeZOrderFromConnectedNodes: vi.fn(),
+        recalculateZOrder: vi.fn(),
+      });
+
+    it('records a reconnected edge end as one entry', async () => {
+      const adapter = listeningAdapter();
+      const added = vi.fn();
+      const reconnected = vi.fn();
+      adapter.edgeAdded$.subscribe(added);
+      adapter.edgeReconnected$.subscribe(change => {
+        reconnected(change);
+        facade.handleEdgeReconnection(change, 'd').subscribe();
+      });
+
+      const entry = await expectOneEntry(() =>
+        drag(() => {
+          edge.setSource({ x: 5, y: 5 }, { ui: true });
+          edge.setSource({ cell: 'b', port: 'right' }, { ui: true });
+          graph.trigger('edge:connected', {
+            edge,
+            isNew: false,
+            type: 'source',
+            previousCell: node,
+            previousPort: 'right',
+          });
+        }),
+      );
+
+      expect(entry.previousCells).toMatchObject([{ source: { cell: 'a', port: 'right' } }]);
+      expect(reconnected).toHaveBeenCalledOnce();
+      expect(added).not.toHaveBeenCalled();
+    });
+
+    it('records a user embedding and unembedding as one entry each', async () => {
+      const changed = vi.fn();
+      listeningAdapter().nodeParentChanged$.subscribe(change => {
+        changed(change.oldParentId, change.newParentId);
+        facade.handleNodeParentChange(change, 'd').subscribe();
+      });
+      const box = graph.addNode({ id: 'box', shape: 'security-boundary', width: 500, height: 300 });
+
+      await expectOneEntry(() => drag(() => void box.insertChild(node, undefined, { ui: true })));
+      await expectOneEntry(() => drag(() => void box.unembed(node, { ui: true })));
+      box.addChild(node);
+
+      expect(changed.mock.calls).toEqual([
+        [null, 'box'],
+        ['box', null],
+      ]);
+    });
+
+    it('records bending a straight edge as one entry', async () => {
+      edge.setVertices([]);
+      const tool = { ui: true, toolId: 'vertices' };
+
+      const entry = await expectOneEntry(() =>
+        drag(() => {
+          edge.insertVertex({ x: 100, y: 20 }, 0, tool);
+          edge.setVertexAt(0, { x: 100, y: 90 }, tool);
+        }),
+      );
+
+      expect(entry.previousCells).toMatchObject([{ vertices: [] }]);
+    });
+
+    it('records a drawn edge as one add-edge entry', async () => {
+      const adapter = listeningAdapter();
       const edgeService = new AppEdgeService(
         createTypedMockLoggerService(),
         partialMock({}),
-        zOrder,
+        zOrder(),
         partialMock({}),
         partialMock({}),
         stateManager,

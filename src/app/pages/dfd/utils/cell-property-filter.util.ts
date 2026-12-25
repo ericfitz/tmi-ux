@@ -1,11 +1,8 @@
 /**
  * Cell Property Filter Utility
  *
- * Provides centralized filtering of cell properties for history and persistence.
- * Implements two-tier filtering:
- *
- * 1. Trigger Filtering: Determines if property changes should trigger history/save
- * 2. Sanitization: Removes excluded properties from cells before storage
+ * Provides centralized filtering of cell properties for history and persistence:
+ * removes excluded properties from cells before storage.
  *
  * Uses JSON path notation for property matching.
  */
@@ -13,33 +10,6 @@
 import { Cell } from '../../../core/types/websocket-message.types';
 import type { components } from '@app/generated/api-types';
 import { filterMetadataList } from '../../tm/services/import/api-shape-filters';
-
-/**
- * Properties that should NOT trigger history recording or persistence
- * when they are the ONLY properties changed.
- *
- * Uses JSON path notation with wildcards:
- * - $.attrs.body.filter -> matches attrs.body.filter
- * - $.ports.items[*].attrs.circle.style.visibility -> matches any port visibility
- * - $.attrs.*.filter -> matches filter property in any attrs subobject
- */
-export const EXCLUDE_FROM_HISTORY_TRIGGERS = [
-  // Selection and hover visual effects (any filter in attrs)
-  '$.attrs.*.filter',
-
-  // Port visibility (any port in any group): InfraPortStateService toggles both
-  '$.ports.items[*].attrs.circle.style.visibility',
-  '$.ports.groups.*.attrs.circle.style.visibility',
-  '$.ports.items[*].attrs.text.style.visibility',
-  '$.ports.groups.*.attrs.text.style.visibility',
-
-  // Z-order (always a side effect of other operations)
-  '$.zIndex',
-
-  // Tools (AntV X6 selection/manipulation UI)
-  '$.tools',
-  '$.tools[*]',
-] as const;
 
 /**
  * Properties that should be REMOVED from cells before adding to history or persistence.
@@ -128,207 +98,6 @@ export class JSONPathMatcher {
 }
 
 /**
- * Extract all property paths from a change object
- * Flattens nested object into dot-notation paths
- * @param onlyLeafPaths If true, only returns leaf paths (actual changed values), not intermediate paths
- */
-export function extractPropertyPaths(
-  obj: Record<string, any>,
-  prefix = '',
-  onlyLeafPaths = false,
-): Set<string> {
-  const paths = new Set<string>();
-
-  for (const key in obj) {
-    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
-
-    const path = prefix ? `${prefix}.${key}` : key;
-    const value = obj[key];
-
-    // Recursively extract from nested objects
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
-      // Add intermediate path only if not leaf-only mode
-      if (!onlyLeafPaths) {
-        paths.add(path);
-      }
-      const nestedPaths = extractPropertyPaths(value, path, onlyLeafPaths);
-      nestedPaths.forEach(p => paths.add(p));
-    }
-    // Handle arrays
-    else if (Array.isArray(value)) {
-      // Add intermediate path only if not leaf-only mode
-      if (!onlyLeafPaths) {
-        paths.add(path);
-      }
-      value.forEach((item, index) => {
-        const arrayPath = `${path}[${index}]`;
-
-        if (item && typeof item === 'object') {
-          const nestedPaths = extractPropertyPaths(item, arrayPath, onlyLeafPaths);
-          nestedPaths.forEach(p => paths.add(p));
-        } else {
-          // Leaf value in array
-          paths.add(arrayPath);
-        }
-      });
-    }
-    // Leaf value (primitive or null)
-    else {
-      paths.add(path);
-    }
-  }
-
-  return paths;
-}
-
-/**
- * Determine if property changes should trigger history/persistence
- *
- * Returns false if ALL changed properties are in the exclusion list.
- * Returns true if ANY changed property is NOT in the exclusion list.
- */
-export function shouldTriggerHistoryOrPersistence(previousCell: Cell, currentCell: Cell): boolean {
-  // Build a change object containing only changed properties
-  const changes = buildChangeObject(previousCell, currentCell);
-
-  // Extract only leaf property paths (actual changed values, not intermediate paths)
-  // This prevents intermediate paths like 'attrs' or 'attrs.body' from being checked
-  const changedPaths = extractPropertyPaths(changes, '', true);
-
-  if (changedPaths.size === 0) {
-    // No changes detected
-    return false;
-  }
-
-  // Check if ALL changed paths are excluded
-  const allExcluded = Array.from(changedPaths).every(path =>
-    JSONPathMatcher.matchesAny(path, EXCLUDE_FROM_HISTORY_TRIGGERS),
-  );
-
-  // Trigger history/persistence if at least one property is NOT excluded
-  return !allExcluded;
-}
-
-/**
- * Build an object containing only the changed properties between two cells
- * Recursively compares nested objects to only include actually changed leaf values
- */
-function buildChangeObject(
-  previous: Cell | Record<string, any>,
-  current: Cell | Record<string, any>,
-): Record<string, any> {
-  const changes: Record<string, any> = {};
-
-  // Compare all keys in current cell
-  for (const key in current) {
-    if (!Object.prototype.hasOwnProperty.call(current, key)) continue;
-
-    const currentValue = current[key];
-    const previousValue = previous[key];
-
-    if (deepEqual(previousValue, currentValue)) continue;
-
-    const change = compareValues(previousValue, currentValue);
-    if (change !== undefined) {
-      changes[key] = change;
-    }
-  }
-
-  // Check for deleted keys (in previous but not in current)
-  for (const key in previous) {
-    if (!Object.prototype.hasOwnProperty.call(previous, key)) continue;
-    if (!(key in current)) {
-      changes[key] = undefined; // Deletion
-    }
-  }
-
-  return changes;
-}
-
-/**
- * Compare two non-equal values and return the change representation.
- * Returns undefined if there's no meaningful change to record.
- */
-function compareValues(previousValue: any, currentValue: any): any {
-  // Handle arrays - compare element by element
-  if (Array.isArray(currentValue) && Array.isArray(previousValue)) {
-    return compareArrayElements(previousValue, currentValue);
-  }
-
-  // If both are plain objects, recursively compare
-  if (areBothPlainObjects(previousValue, currentValue)) {
-    const nestedChanges = buildChangeObject(previousValue, currentValue);
-    return Object.keys(nestedChanges).length > 0 ? nestedChanges : undefined;
-  }
-
-  // Primitive value changed, one side is null/undefined, or types differ
-  return currentValue;
-}
-
-/**
- * Compare two arrays element by element, returning only changed elements.
- * Returns undefined if no elements changed.
- */
-function compareArrayElements(previousArr: any[], currentArr: any[]): any[] | undefined {
-  const arrayChanges: any[] = [];
-  const maxLength = Math.max(currentArr.length, previousArr.length);
-
-  for (let i = 0; i < maxLength; i++) {
-    if (i >= currentArr.length) {
-      arrayChanges[i] = undefined; // Element was removed
-    } else if (i >= previousArr.length) {
-      arrayChanges[i] = currentArr[i]; // Element was added
-    } else if (!deepEqual(previousArr[i], currentArr[i])) {
-      arrayChanges[i] = areBothPlainObjects(previousArr[i], currentArr[i])
-        ? buildChangeObject(previousArr[i], currentArr[i])
-        : currentArr[i];
-    }
-  }
-
-  return arrayChanges.some(item => item !== undefined) ? arrayChanges : undefined;
-}
-
-/**
- * Check if both values are non-null, non-array objects (plain objects).
- */
-function areBothPlainObjects(a: any, b: any): boolean {
-  return (
-    a != null &&
-    b != null &&
-    typeof a === 'object' &&
-    typeof b === 'object' &&
-    !Array.isArray(a) &&
-    !Array.isArray(b)
-  );
-}
-
-/**
- * Deep equality check for objects
- */
-function deepEqual(a: any, b: any): boolean {
-  if (a === b) return true;
-  if (a == null || b == null) return false;
-  if (typeof a !== typeof b) return false;
-
-  if (typeof a === 'object') {
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-
-    if (Array.isArray(a)) {
-      if (a.length !== b.length) return false;
-      return a.every((item, index) => deepEqual(item, b[index]));
-    }
-
-    const keysA = Object.keys(a);
-    const keysB = Object.keys(b);
-    if (keysA.length !== keysB.length) return false;
-
-    return keysA.every(key => deepEqual(a[key], b[key]));
-  }
-
-  return false;
-}
-
-/**
  * Remove excluded properties from a cell (deep clone and sanitize)
  *
  * Creates a new cell object with excluded properties removed based on
@@ -411,13 +180,6 @@ function removePropertyRecursive(
  */
 export function sanitizeCells(cells: Cell[]): Cell[] {
   return cells.map(cell => sanitizeCell(cell));
-}
-
-/**
- * Check if a specific property path should be excluded from triggers
- */
-export function isPropertyExcludedFromTriggers(propertyPath: string): boolean {
-  return JSONPathMatcher.matchesAny(propertyPath, EXCLUDE_FROM_HISTORY_TRIGGERS);
 }
 
 /**

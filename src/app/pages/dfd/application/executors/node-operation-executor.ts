@@ -5,7 +5,6 @@
  * - Creating new nodes with proper styling and configuration
  * - Updating existing nodes with validation
  * - Deleting nodes and handling connected edges
- * - Providing undo/redo data for history tracking
  */
 
 import { Observable, of, throwError } from 'rxjs';
@@ -26,9 +25,6 @@ import {
   DeleteNodeOperation,
   NodeData,
 } from '../../types/graph-operation.types';
-import { Cell } from '../../../../core/types/websocket-message.types';
-import { captureCellForHistory } from '../../utils/cell-extraction.util';
-import { normalizeCell } from '../../utils/cell-normalization.util';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
 
 export class NodeOperationExecutor implements OperationExecutor {
@@ -96,24 +92,20 @@ export class NodeOperationExecutor implements OperationExecutor {
       const isRetroactive = operation.metadata?.['retroactive'] === true;
 
       if (existingNode && isRetroactive) {
-        // Node already exists (created by X6 or user interaction), just capture state for history
+        // Node already exists (created by X6 or user interaction), nothing to add
         this.logger.debugComponent(
           'NodeOperationExecutor',
-          'Retroactive node creation - node already exists, capturing state',
+          'Retroactive node creation - node already exists',
           {
             nodeId,
           },
         );
-
-        const currentState = this._captureCellState(graph, nodeId);
 
         return of({
           success: true,
           operationType: 'create-node',
           affectedCellIds: [nodeId],
           timestamp: Date.now(),
-          previousState: [], // No previous state for create
-          currentState: currentState ? [currentState] : [],
           metadata: {
             nodeId,
             nodeType: nodeData.nodeType,
@@ -155,9 +147,6 @@ export class NodeOperationExecutor implements OperationExecutor {
         // addedNode.addCssClass(finalNodeData.style['cssClass']);
       }
 
-      // Capture current state for history
-      const currentState = this._captureCellState(graph, actualNodeId);
-
       this.logger.debugComponent('NodeOperationExecutor', 'Node created successfully', {
         nodeId: actualNodeId,
         nodeType: finalNodeData.nodeType,
@@ -169,8 +158,6 @@ export class NodeOperationExecutor implements OperationExecutor {
         operationType: 'create-node',
         affectedCellIds: [actualNodeId],
         timestamp: Date.now(),
-        previousState: [], // No previous state for create operation
-        currentState: currentState ? [currentState] : [],
         metadata: {
           nodeId: actualNodeId,
           nodeType: finalNodeData.nodeType,
@@ -214,17 +201,7 @@ export class NodeOperationExecutor implements OperationExecutor {
         });
       }
 
-      // Use pre-captured state from metadata if available (for label changes where
-      // the graph has already been updated before the operation runs), otherwise
-      // capture from the current graph state
-      const previousState = operation.metadata?.['previousCellState']
-        ? (operation.metadata['previousCellState'] as Cell)
-        : this._captureCellState(graph, nodeId);
-
       const changedProperties = this._applyNodeUpdates(node, updates);
-
-      // Capture current state after all changes
-      const currentState = this._captureCellState(graph, nodeId);
 
       this.logger.debugComponent('NodeOperationExecutor', 'Node updated successfully', {
         nodeId,
@@ -237,8 +214,6 @@ export class NodeOperationExecutor implements OperationExecutor {
         operationType: 'update-node',
         affectedCellIds: [nodeId],
         timestamp: Date.now(),
-        previousState: previousState ? [previousState] : [],
-        currentState: currentState ? [currentState] : [],
         metadata: {
           nodeId,
           changedProperties,
@@ -292,9 +267,6 @@ export class NodeOperationExecutor implements OperationExecutor {
         });
       }
 
-      // Capture previous state (node + connected edges + children) before deletion
-      const previousState = this._captureCascadedState(graph, nodeId);
-
       // Capture metadata before deletion
       const connectedEdges = graph.getConnectedEdges(node) || [];
       const connectedEdgeIds = connectedEdges.map(edge => edge.id);
@@ -338,11 +310,6 @@ export class NodeOperationExecutor implements OperationExecutor {
         operationType: 'delete-node',
         affectedCellIds: [nodeId, ...connectedEdgeIds, ...childNodeIds],
         timestamp: Date.now(),
-        previousState,
-        // The children stay, under a new parent
-        currentState: childNodeIds
-          .map(id => this._captureCellState(graph, id))
-          .filter(state => state !== null),
         metadata: {
           nodeId,
           connectedEdgesCount: connectedEdgeIds.length,
@@ -571,54 +538,5 @@ export class NodeOperationExecutor implements OperationExecutor {
     }
 
     return null; // No validation errors
-  }
-
-  /**
-   * Capture the current state of a node for history tracking
-   */
-  private _captureCellState(graph: Graph, nodeId: string): Cell | null {
-    const node = graph.getCellById(nodeId);
-    if (!node || !node.isNode?.()) {
-      return null;
-    }
-
-    return normalizeCell(captureCellForHistory(node));
-  }
-
-  /**
-   * Capture state for a node, its connected edges, and direct embedded children.
-   * Children state is captured so undo can restore embedding relationships.
-   * Uses normalizeCell to ensure consistency with persistence filtering.
-   */
-  private _captureCascadedState(graph: Graph, nodeId: string): Cell[] {
-    const states: Cell[] = [];
-
-    // Capture the node itself
-    const nodeState = this._captureCellState(graph, nodeId);
-    if (nodeState) {
-      states.push(nodeState);
-    }
-
-    // Capture connected edges and embedded children
-    const node = graph.getCellById(nodeId);
-    if (node && node.isNode?.()) {
-      const connectedEdges = graph.getConnectedEdges(node) || [];
-      connectedEdges.forEach(edge => {
-        states.push(normalizeCell(captureCellForHistory(edge)));
-      });
-
-      // Capture direct children state (for undo to restore embeddings)
-      const children = node.getChildren?.() || [];
-      children.forEach(child => {
-        if (child.isNode?.()) {
-          const childState = this._captureCellState(graph, child.id);
-          if (childState) {
-            states.push(childState);
-          }
-        }
-      });
-    }
-
-    return states;
   }
 }

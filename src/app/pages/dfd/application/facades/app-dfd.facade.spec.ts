@@ -1,11 +1,11 @@
 /**
  * Test suite for AppDfdFacade.
  *
- * AppDfdFacade is a coordinator that delegates to 14 injected services. This
+ * AppDfdFacade is a coordinator that delegates to injected services. This
  * suite covers the delegation and predicate surface — infrastructure setup,
  * connection/embedding validation, clipboard, selection, z-order, and the
  * cell-type predicates — by asserting the facade forwards to the right
- * collaborator. The X6-heavy drag/reconnection/label-change handlers are out
+ * collaborator. The X6-heavy reconnection/label-change handlers are out
  * of scope, as is cell deletion beyond the empty-selection early return.
  */
 
@@ -37,7 +37,6 @@ describe('AppDfdFacade', () => {
   let infraNodeService: Record<string, Mock>;
   let appEdgeService: Record<string, Mock>;
   let appExportService: Record<string, Mock>;
-  let historyCoordinator: Record<string, Mock>;
   let infraEmbeddingService: Record<string, Mock>;
   let graphOperationManager: Record<string, Mock>;
   let appStateService: Record<string, Mock>;
@@ -84,7 +83,6 @@ describe('AppDfdFacade', () => {
       removeNodeEdges: vi.fn(),
     };
     appExportService = {};
-    historyCoordinator = {};
     infraEmbeddingService = {
       validateEmbedding: vi.fn(() => ({ isValid: true })),
       calculateEmbeddingDepth: vi.fn(() => 0),
@@ -100,7 +98,6 @@ describe('AppDfdFacade', () => {
       infraNodeService as never,
       appEdgeService as never,
       appExportService as never,
-      historyCoordinator as never,
       infraEmbeddingService as never,
       graphOperationManager as never,
       appStateService as never,

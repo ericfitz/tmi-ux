@@ -34,7 +34,6 @@ import { InfraNodeService } from '../../infrastructure/services/infra-node.servi
 import { AppEdgeService } from '../services/app-edge.service';
 import { AppExportService } from '../services/app-export.service';
 import { AppStateService } from '../services/app-state.service';
-import { AppOperationStateManager } from '../services/app-operation-state-manager.service';
 import { InfraEmbeddingService } from '../../infrastructure/services/infra-embedding.service';
 import { AppGraphOperationManager } from '../services/app-graph-operation-manager.service';
 import {
@@ -60,7 +59,6 @@ export class AppDfdFacade {
     private readonly infraNodeService: InfraNodeService,
     private readonly appEdgeService: AppEdgeService,
     private readonly appExportService: AppExportService,
-    private readonly historyCoordinator: AppOperationStateManager,
     private readonly infraEmbeddingService: InfraEmbeddingService,
     private readonly graphOperationManager: AppGraphOperationManager,
     private readonly appStateService: AppStateService,
@@ -180,7 +178,6 @@ export class AppDfdFacade {
       timestamp: Date.now(),
       priority: 'normal',
       nodeData,
-      includeInHistory: true,
       metadata: {
         retroactive: true, // Flag to indicate node already exists
       },
@@ -340,7 +337,6 @@ export class AppDfdFacade {
       source: 'user-interaction' as const,
       timestamp: Date.now(),
       priority: 'normal' as const,
-      includeInHistory: true,
     };
     // Edges first, so a selected edge is not already gone with its node; then
     // nodes deepest first, so children go before their parents.
@@ -594,13 +590,6 @@ export class AppDfdFacade {
   }
 
   /**
-   * Observable that emits when drag operations complete (for history tracking)
-   */
-  get dragCompletions$(): Observable<any> {
-    return this.historyCoordinator.dragCompletions$;
-  }
-
-  /**
    * Observable that emits when cell labels change (for history tracking)
    */
   get cellLabelChanged$(): Observable<any> {
@@ -630,7 +619,6 @@ export class AppDfdFacade {
       cellType: 'node' | 'edge';
       oldLabel: string;
       newLabel: string;
-      previousCellState?: any;
     },
     diagramId: string,
   ): Observable<void> {
@@ -647,7 +635,7 @@ export class AppDfdFacade {
    * Handle node label change
    */
   private _handleNodeLabelChange(
-    change: { cellId: string; oldLabel: string; newLabel: string; previousCellState?: any },
+    change: { cellId: string; oldLabel: string; newLabel: string },
     graph: any,
     diagramId: string,
   ): Observable<void> {
@@ -666,10 +654,6 @@ export class AppDfdFacade {
       nodeId: change.cellId,
       updates: {
         label: change.newLabel,
-      },
-      includeInHistory: true,
-      metadata: {
-        previousCellState: change.previousCellState,
       },
     };
 
@@ -703,7 +687,7 @@ export class AppDfdFacade {
    * Handle edge label change
    */
   private _handleEdgeLabelChange(
-    change: { cellId: string; oldLabel: string; newLabel: string; previousCellState?: any },
+    change: { cellId: string; oldLabel: string; newLabel: string },
     graph: any,
     diagramId: string,
   ): Observable<void> {
@@ -722,10 +706,6 @@ export class AppDfdFacade {
       edgeId: change.cellId,
       updates: {
         label: change.newLabel,
-      },
-      includeInHistory: true,
-      metadata: {
-        previousCellState: change.previousCellState,
       },
     };
 
@@ -766,7 +746,6 @@ export class AppDfdFacade {
       oldPortId: string | undefined;
       newNodeId: string | undefined;
       newPortId: string | undefined;
-      previousCellState?: any;
     },
     diagramId: string,
   ): Observable<void> {
@@ -789,7 +768,6 @@ export class AppDfdFacade {
       oldPortId: string | undefined;
       newNodeId: string | undefined;
       newPortId: string | undefined;
-      previousCellState?: any;
     },
     graph: any,
     diagramId: string,
@@ -818,10 +796,6 @@ export class AppDfdFacade {
           cell: reconnection.newNodeId,
           port: reconnection.newPortId,
         },
-      },
-      includeInHistory: true,
-      metadata: {
-        previousCellState: reconnection.previousCellState,
       },
     };
 
@@ -865,7 +839,6 @@ export class AppDfdFacade {
       oldPortId: string | undefined;
       newNodeId: string | undefined;
       newPortId: string | undefined;
-      previousCellState?: any;
     },
     graph: any,
     diagramId: string,
@@ -894,10 +867,6 @@ export class AppDfdFacade {
           cell: reconnection.newNodeId,
           port: reconnection.newPortId,
         },
-      },
-      includeInHistory: true,
-      metadata: {
-        previousCellState: reconnection.previousCellState,
       },
     };
 
@@ -940,7 +909,6 @@ export class AppDfdFacade {
       nodeId: string;
       oldParentId: string | null;
       newParentId: string | null;
-      previousCellState?: any;
     },
     diagramId: string,
   ): Observable<void> {
@@ -961,10 +929,6 @@ export class AppDfdFacade {
       nodeId: change.nodeId,
       updates: {
         parent: change.newParentId,
-      },
-      includeInHistory: true,
-      metadata: {
-        previousCellState: change.previousCellState,
       },
     };
 

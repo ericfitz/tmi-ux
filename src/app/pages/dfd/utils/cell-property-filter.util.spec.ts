@@ -5,11 +5,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   JSONPathMatcher,
-  extractPropertyPaths,
-  shouldTriggerHistoryOrPersistence,
   sanitizeCell,
   sanitizeCells,
-  isPropertyExcludedFromTriggers,
   isPropertySanitized,
   sanitizeCellForApi,
   sanitizeCellsForApi,
@@ -17,7 +14,6 @@ import {
   CANONICAL_EDGE_SHAPE,
   normalizeEdgeShape,
   normalizeCellShapes,
-  EXCLUDE_FROM_HISTORY_TRIGGERS,
   SANITIZE_FROM_CELLS,
 } from './cell-property-filter.util';
 import { Cell } from '../../../core/types/websocket-message.types';
@@ -137,235 +133,6 @@ describe('Cell Property Filter Utility', () => {
         expect(JSONPathMatcher.matchesAny('attrs.body.stroke', patterns)).toBe(false);
         expect(JSONPathMatcher.matchesAny('position.x', patterns)).toBe(false);
       });
-    });
-  });
-
-  describe('extractPropertyPaths()', () => {
-    it('should extract simple property paths', () => {
-      const obj = {
-        id: 'node1',
-        zIndex: 10,
-      };
-      const paths = extractPropertyPaths(obj);
-      expect(paths.has('id')).toBe(true);
-      expect(paths.has('zIndex')).toBe(true);
-    });
-
-    it('should extract nested property paths (all paths)', () => {
-      const obj = {
-        attrs: {
-          body: {
-            filter: 'blur(5px)',
-            fill: '#fff',
-          },
-        },
-      };
-      const paths = extractPropertyPaths(obj, '', false); // All paths including intermediates
-      expect(paths.has('attrs')).toBe(true);
-      expect(paths.has('attrs.body')).toBe(true);
-      expect(paths.has('attrs.body.filter')).toBe(true);
-      expect(paths.has('attrs.body.fill')).toBe(true);
-    });
-
-    it('should extract only leaf paths when requested', () => {
-      const obj = {
-        attrs: {
-          body: {
-            filter: 'blur(5px)',
-            fill: '#fff',
-          },
-        },
-      };
-      const paths = extractPropertyPaths(obj, '', true); // Only leaf paths
-      expect(paths.has('attrs')).toBe(false);
-      expect(paths.has('attrs.body')).toBe(false);
-      expect(paths.has('attrs.body.filter')).toBe(true); // Leaf
-      expect(paths.has('attrs.body.fill')).toBe(true); // Leaf
-    });
-
-    it('should extract array paths with indices (all paths)', () => {
-      const obj = {
-        tools: [{ name: 'button-remove' }, { name: 'boundary' }],
-      };
-      const paths = extractPropertyPaths(obj, '', false);
-      expect(paths.has('tools')).toBe(true);
-      expect(paths.has('tools[0]')).toBe(false); // Not added for objects in arrays
-      expect(paths.has('tools[0].name')).toBe(true);
-      expect(paths.has('tools[1]')).toBe(false); // Not added for objects in arrays
-      expect(paths.has('tools[1].name')).toBe(true);
-    });
-
-    it('should extract complex nested paths', () => {
-      const obj = {
-        ports: {
-          items: [
-            {
-              attrs: {
-                circle: {
-                  style: {
-                    visibility: 'visible',
-                  },
-                },
-              },
-            },
-          ],
-        },
-      };
-      const paths = extractPropertyPaths(obj);
-      expect(paths.has('ports.items[0].attrs.circle.style.visibility')).toBe(true);
-    });
-  });
-
-  describe('shouldTriggerHistoryOrPersistence()', () => {
-    it('should return false if only excluded properties changed', () => {
-      const previousCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        attrs: {
-          body: {
-            filter: 'none',
-            fill: '#fff',
-          },
-        },
-      };
-
-      const currentCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        attrs: {
-          body: {
-            filter: 'blur(5px)', // Only filter changed (excluded)
-            fill: '#fff',
-          },
-        },
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(previousCell, currentCell)).toBe(false);
-    });
-
-    it('should return false if only zIndex changed', () => {
-      const previousCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        zIndex: 1,
-      };
-
-      const currentCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        zIndex: 5, // Only zIndex changed (excluded)
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(previousCell, currentCell)).toBe(false);
-    });
-
-    it('should return false if only tools property changed', () => {
-      const previousCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-      };
-
-      const currentCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        tools: [{ name: 'button-remove' }], // Tools added (excluded)
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(previousCell, currentCell)).toBe(false);
-    });
-
-    it('should return true if any non-excluded property changed', () => {
-      const previousCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        attrs: {
-          body: {
-            filter: 'none',
-            fill: '#fff',
-          },
-        },
-      };
-
-      const currentCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        attrs: {
-          body: {
-            filter: 'blur(5px)', // Excluded change
-            fill: '#000', // Non-excluded change (fill color)
-          },
-        },
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(previousCell, currentCell)).toBe(true);
-    });
-
-    it('should return true if position changed', () => {
-      const previousCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        position: { x: 100, y: 100 },
-      };
-
-      const currentCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        position: { x: 200, y: 100 }, // Position changed (not excluded)
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(previousCell, currentCell)).toBe(true);
-    });
-
-    it('should return false if no changes detected', () => {
-      const cell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        position: { x: 100, y: 100 },
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(cell, cell)).toBe(false);
-    });
-
-    it('should return false if only port visibility changed', () => {
-      const previousCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        ports: {
-          items: [
-            {
-              id: 'port1',
-              attrs: {
-                circle: {
-                  style: {
-                    visibility: 'hidden',
-                  },
-                },
-              },
-            },
-          ],
-        },
-      };
-
-      const currentCell: Cell = {
-        id: 'node1',
-        shape: 'rect',
-        ports: {
-          items: [
-            {
-              id: 'port1',
-              attrs: {
-                circle: {
-                  style: {
-                    visibility: 'visible', // Port visibility changed (excluded)
-                  },
-                },
-              },
-            },
-          ],
-        },
-      };
-
-      expect(shouldTriggerHistoryOrPersistence(previousCell, currentCell)).toBe(false);
     });
   });
 
@@ -563,28 +330,6 @@ describe('Cell Property Filter Utility', () => {
     });
   });
 
-  describe('isPropertyExcludedFromTriggers()', () => {
-    it('should return true for excluded property paths', () => {
-      expect(isPropertyExcludedFromTriggers('attrs.body.filter')).toBe(true);
-      expect(isPropertyExcludedFromTriggers('attrs.text.filter')).toBe(true);
-      expect(isPropertyExcludedFromTriggers('attrs.line.filter')).toBe(true);
-      expect(isPropertyExcludedFromTriggers('zIndex')).toBe(true);
-      expect(isPropertyExcludedFromTriggers('tools')).toBe(true);
-      expect(isPropertyExcludedFromTriggers('ports.items[0].attrs.text.style.visibility')).toBe(
-        true,
-      );
-      expect(isPropertyExcludedFromTriggers('ports.groups.top.attrs.text.style.visibility')).toBe(
-        true,
-      );
-    });
-
-    it('should return false for non-excluded property paths', () => {
-      expect(isPropertyExcludedFromTriggers('attrs.body.fill')).toBe(false);
-      expect(isPropertyExcludedFromTriggers('position.x')).toBe(false);
-      expect(isPropertyExcludedFromTriggers('size.width')).toBe(false);
-    });
-  });
-
   describe('isPropertySanitized()', () => {
     it('should return true for sanitized property paths', () => {
       expect(isPropertySanitized('attrs.body.filter')).toBe(true);
@@ -602,18 +347,6 @@ describe('Cell Property Filter Utility', () => {
   });
 
   describe('Configuration constants', () => {
-    it('EXCLUDE_FROM_HISTORY_TRIGGERS should contain expected patterns', () => {
-      const patterns = Array.from(EXCLUDE_FROM_HISTORY_TRIGGERS);
-      // Uses wildcard pattern for all filter properties in attrs
-      expect(patterns).toContain('$.attrs.*.filter');
-      expect(patterns).toContain('$.zIndex');
-      expect(patterns).toContain('$.tools');
-      expect(patterns).toContain('$.tools[*]');
-      // Port visibility patterns
-      expect(patterns).toContain('$.ports.items[*].attrs.circle.style.visibility');
-      expect(patterns).toContain('$.ports.groups.*.attrs.circle.style.visibility');
-    });
-
     it('SANITIZE_FROM_CELLS should contain expected patterns', () => {
       const patterns = Array.from(SANITIZE_FROM_CELLS);
       // Uses wildcard pattern for all filter properties in attrs

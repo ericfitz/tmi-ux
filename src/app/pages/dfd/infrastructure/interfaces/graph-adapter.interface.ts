@@ -20,11 +20,6 @@ export interface IGraphAdapter {
   nodeRemoved$: Observable<{ nodeId: string; node: Node }>;
 
   /**
-   * Observable for node movement events
-   */
-  nodeMoved$: Observable<{ nodeId: string; position: Point; previous: Point }>;
-
-  /**
    * Observable for edge addition events
    */
   edgeAdded$: Observable<Edge>;

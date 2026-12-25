@@ -8,7 +8,6 @@ import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
-import { Cell } from '../../../../core/types/websocket-message.types';
 import { BaseOperationExecutor } from './base-operation-executor';
 import {
   GraphOperation,
@@ -88,7 +87,7 @@ export class BatchOperationExecutor extends BaseOperationExecutor {
     const executionObservables = operations.map(op => this.executeIndividualOperation(op, context));
 
     return forkJoin(executionObservables).pipe(
-      map(results => this.createBatchResult(batchOperation, results, context)),
+      map(results => this.createBatchResult(batchOperation, results)),
       catchError(error => {
         // If any operation fails, we need to handle rollback
         this.logger.error('Batch operation failed, may need rollback', {
@@ -128,7 +127,6 @@ export class BatchOperationExecutor extends BaseOperationExecutor {
   private createBatchResult(
     batchOperation: BatchOperation,
     individualResults: OperationResult[],
-    { graph }: OperationContext,
   ): OperationResult {
     const successfulResults = individualResults.filter(r => r.success);
     const failedResults = individualResults.filter(r => !r.success);
@@ -137,19 +135,6 @@ export class BatchOperationExecutor extends BaseOperationExecutor {
     individualResults.forEach(result => {
       result.affectedCellIds.forEach(id => allAffectedCellIds.add(id));
     });
-
-    // Operations in a batch can touch the same cell. History needs each cell
-    // once: as it was before the first operation, and as the last one left it.
-    const previousById = new Map<string, Cell>();
-    const currentById = new Map<string, Cell>();
-    for (const { previousState, currentState } of individualResults) {
-      previousState?.forEach(cell => {
-        if (!previousById.has(cell.id)) previousById.set(cell.id, cell);
-      });
-      currentState?.forEach(cell => currentById.set(cell.id, cell));
-    }
-    const allPreviousStates = [...previousById.values()];
-    const allCurrentStates = [...currentById.values()].filter(cell => graph.getCellById(cell.id));
 
     const success = failedResults.length === 0;
     const metadata = {
@@ -176,17 +161,7 @@ export class BatchOperationExecutor extends BaseOperationExecutor {
         },
       );
 
-      const result = this.createSuccessResult(
-        batchOperation,
-        Array.from(allAffectedCellIds),
-        metadata,
-      );
-
-      return {
-        ...result,
-        previousState: allPreviousStates,
-        currentState: allCurrentStates,
-      };
+      return this.createSuccessResult(batchOperation, Array.from(allAffectedCellIds), metadata);
     } else {
       const error = `Batch operation partially failed: ${failedResults.length}/${batchOperation.operations.length} operations failed`;
 
@@ -205,8 +180,6 @@ export class BatchOperationExecutor extends BaseOperationExecutor {
         timestamp: Date.now(),
         error,
         metadata,
-        previousState: allPreviousStates,
-        currentState: allCurrentStates,
       };
     }
   }

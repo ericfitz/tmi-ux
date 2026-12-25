@@ -52,7 +52,6 @@ export interface GraphOperation {
   readonly timestamp: number;
   readonly providerId?: string;
   readonly metadata?: Record<string, unknown>;
-  readonly includeInHistory?: boolean;
 }
 
 /**
@@ -66,7 +65,7 @@ export interface NodeData {
   readonly label?: string;
   readonly style?: Record<string, any>;
   readonly properties?: Record<string, any>;
-  /** Recorded for history only: the caller has already re-parented the node. */
+  /** The caller has already re-parented the node; the operation gets it recorded. */
   readonly parent?: string | null;
 }
 
@@ -221,8 +220,6 @@ export interface OperationResult {
   readonly warnings?: string[];
   readonly metadata?: Record<string, any>;
   readonly undoOperation?: GraphOperation;
-  readonly previousState?: Cell[]; // State before operation
-  readonly currentState?: Cell[]; // State after operation
 }
 
 /**
