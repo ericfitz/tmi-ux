@@ -302,6 +302,27 @@ describe('PermissionsDialogComponent', () => {
 
       expect(() => component.setAsOwner(0)).not.toThrow();
     });
+
+    it('should not make an owner of the id a row had at its previous provider', () => {
+      component.permissionsTable = { renderRows: vi.fn() } as never;
+      component.ngOnInit();
+      const row = component.permissionsDataSource.data[0] as AuthorizationWithSubject;
+      Object.assign(row, {
+        provider: 'github',
+        provider_id: '1234567890',
+        email: 'user@example.com',
+        _subject: 'user@example.com',
+      });
+
+      component.updatePermissionProvider(0, { value: 'google' });
+      component.setAsOwner(0);
+
+      expect(component.data.owner).toMatchObject({
+        provider: 'google',
+        provider_id: 'user@example.com',
+      });
+    });
+
     // #895: the typed subject lives only in _subject until save parses it, so an
     // unsaved row promoted to owner used to yield provider_id: '' and a 400 that
     // discarded every other permission edit in the dialog.
