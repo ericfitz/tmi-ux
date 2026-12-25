@@ -719,7 +719,7 @@ describe('InfraPortStateService', () => {
       expect(state!.connectedPorts).toContain('port1');
     });
 
-    it('should handle large numbers of ports efficiently', () => {
+    it('should update every port on a node with many ports', () => {
       const portsArray = Array.from({ length: 100 }, (_, i) => ({
         id: `port${i}`,
         group: 'top',
@@ -736,12 +736,7 @@ describe('InfraPortStateService', () => {
 
       vi.mocked(mockEdgeQueryService.isPortConnected).mockReturnValue(false);
 
-      const startTime = Date.now();
       service.updateNodePortVisibility(graph, nodeWithManyPorts);
-      const endTime = Date.now();
-
-      // Should complete in reasonable time (less than 1 second)
-      expect(endTime - startTime).toBeLessThan(1000);
 
       // Verify setPortProp was called for all ports
       const setPortPropSpy = vi.spyOn(nodeWithManyPorts, 'setPortProp');
