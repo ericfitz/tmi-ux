@@ -1487,7 +1487,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                   mode: 'create',
                   diagramId: this.dfdId || undefined,
                   cellId: cellId,
-                  diagrams: cellData.diagrams,
+                  diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
                   cells: cellData.cells,
                   assets:
                     threatModel.assets?.map(a => ({ id: a.id, name: a.name, type: a.type })) || [],
@@ -1582,7 +1582,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             threatModelId: this.threatModelId || undefined,
             diagramId: this.dfdId || undefined,
             diagramName: this.diagramName || undefined,
-            diagrams: cellData.diagrams,
+            diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
             cells: cellData.cells,
           };
 

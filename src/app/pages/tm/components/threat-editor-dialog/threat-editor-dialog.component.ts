@@ -22,11 +22,13 @@ import { TooltipAriaLabelDirective } from '@app/shared/imports';
 import { MatSelectModule } from '@angular/material/select';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { Threat } from '../../models/threat-model.model';
+import { Threat, ThreatModel } from '../../models/threat-model.model';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
-import { Subscription } from 'rxjs';
-import { skip } from 'rxjs/operators';
+import { Observable, of, Subscription } from 'rxjs';
+import { catchError, map, skip, startWith, switchMap, tap } from 'rxjs/operators';
+import { ThreatModelService } from '../../services/threat-model.service';
+import { CellDataExtractionService } from '../../../../shared/services/cell-data-extraction.service';
 import { FrameworkModel } from '../../../../shared/models/framework.model';
 import {
   FieldOption,
@@ -136,6 +138,8 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
   currentDirection: 'ltr' | 'rtl' = 'ltr';
   // Dropdown options
   assetOptions: AssetOption[] = [];
+  diagramOptions: DiagramOption[] = [];
+  cellOptions: CellOption[] = [];
   threatTypeOptions: string[] = [];
   severityOptions: FieldOption[] = [];
 
@@ -159,6 +163,8 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     private translocoService: TranslocoService,
     @Inject(MAT_DIALOG_DATA) public data: ThreatEditorDialogData,
     private dialog: MatDialog,
+    private threatModelService: ThreatModelService,
+    private cellDataExtractionService: CellDataExtractionService,
   ) {
     this.threatForm = this.fb.group({
       name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -270,10 +276,10 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
         currentAssetOption = this.data.assets.find(asset => asset.id === currentAssetId) || null;
       }
 
-      // If found, add current asset as second option
-      if (currentAssetOption) {
-        this.assetOptions.push(currentAssetOption);
-      }
+      // Keep a saved asset that was not supplied, so saving does not drop it
+      this.assetOptions.push(
+        currentAssetOption ?? { id: currentAssetId, name: currentAssetId, type: '' },
+      );
     }
 
     // Add remaining assets from input (excluding the current one already added), sorted alphabetically by name
@@ -333,6 +339,7 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     this._initializeDialogTitleAndDefaults();
     this._initializeFormValues();
     this._populateFormFromThreat();
+    this._initializeDiagramAndCellOptions();
 
     // Force translations to be applied
     this.forceTranslationUpdate();
@@ -442,14 +449,6 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
       },
     );
 
-    let assetIdValue = this.NOT_ASSOCIATED_VALUE;
-    if (this.data.threat.asset_id) {
-      const assetExists = this.data.assets?.some(asset => asset.id === this.data.threat!.asset_id);
-      if (assetExists) {
-        assetIdValue = this.data.threat.asset_id;
-      }
-    }
-
     const migratedSeverity = migrateFieldValue(
       this.data.threat.severity,
       'threatEditor.threatSeverity',
@@ -477,7 +476,7 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
 
     this.threatForm.patchValue({
       name: this.data.threat.name,
-      asset_id: assetIdValue,
+      asset_id: this.data.threat.asset_id || this.NOT_ASSOCIATED_VALUE,
       description: this.data.threat.description || '',
       severity: migratedSeverity,
       threat_type: this.data.threat.threat_type || [],
@@ -500,6 +499,69 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     if (this.isViewOnly) {
       this.threatForm.disable();
     }
+  }
+
+  /**
+   * Fill the diagram and cell pickers and reload the cells when the diagram changes.
+   * A saved id that is not among the choices stays selectable, so saving keeps it.
+   */
+  private _initializeDiagramAndCellOptions(): void {
+    const diagramControl = this.threatForm.controls['diagram_id'];
+    const cellControl = this.threatForm.controls['cell_id'];
+    const diagramId = diagramControl.value as string;
+
+    const diagrams = this.data.diagrams ?? [];
+    this.diagramOptions =
+      diagramId && !diagrams.some(d => d.id === diagramId)
+        ? [...diagrams, { id: diagramId, name: diagramId }]
+        : diagrams;
+
+    this._subscriptions.add(
+      (diagramControl.valueChanges as Observable<string>)
+        .pipe(
+          tap(() => cellControl.setValue(this.NOT_ASSOCIATED_VALUE)),
+          startWith(diagramId),
+          switchMap(id => this._loadCells(id)),
+        )
+        .subscribe(cells => {
+          const cellId = cellControl.value as string;
+          this.cellOptions =
+            cellId && !cells.some(c => c.id === cellId)
+              ? [...cells, { id: cellId, label: cellId }]
+              : cells;
+        }),
+    );
+  }
+
+  /**
+   * Cells of a diagram: those the opener supplied (the DFD editor's live cells),
+   * otherwise the stored diagram's. Emits an empty list while loading.
+   */
+  private _loadCells(diagramId: string): Observable<CellOption[]> {
+    if (!diagramId) {
+      return of([]);
+    }
+
+    const supplied = (this.data.cells ?? []).filter(c => c.diagramId === diagramId);
+    if (supplied.length > 0) {
+      return of(supplied);
+    }
+
+    return this.threatModelService.getDiagramById(this.data.threatModelId, diagramId).pipe(
+      map(diagram =>
+        diagram
+          ? this.cellDataExtractionService.extractFromThreatModel({
+              id: this.data.threatModelId,
+              diagrams: [diagram],
+            } as ThreatModel).cells
+          : [],
+      ),
+      catchError(error => {
+        this.logger.error('Failed to load diagram cells', error);
+        return of([]);
+      }),
+      startWith([]),
+    );
   }
 
   /**

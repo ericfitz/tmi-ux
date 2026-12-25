@@ -23,6 +23,8 @@ describe('ThreatEditorDialogComponent', () => {
   };
   let mockTransloco: TranslocoService;
   let mockDialog: { open: ReturnType<typeof vi.fn> };
+  let mockThreatModelService: { getDiagramById: ReturnType<typeof vi.fn> };
+  let mockCellExtraction: { extractFromThreatModel: ReturnType<typeof vi.fn> };
 
   function build(data: ThreatEditorDialogData): ThreatEditorDialogComponent {
     return new ThreatEditorDialogComponent(
@@ -33,6 +35,8 @@ describe('ThreatEditorDialogComponent', () => {
       mockTransloco,
       data,
       mockDialog as never,
+      mockThreatModelService as never,
+      mockCellExtraction as never,
     );
   }
 
@@ -71,6 +75,13 @@ describe('ThreatEditorDialogComponent', () => {
       setActiveLang: vi.fn(),
     } as unknown as TranslocoService;
     mockDialog = { open: vi.fn() };
+    mockThreatModelService = { getDiagramById: vi.fn(() => of({ id: 'd2' })) };
+    mockCellExtraction = {
+      extractFromThreatModel: vi.fn(() => ({
+        diagrams: [],
+        cells: [{ id: 'c2', label: 'Stored cell', diagramId: 'd2' }],
+      })),
+    };
   });
 
   describe('construction', () => {
@@ -229,6 +240,55 @@ describe('ThreatEditorDialogComponent', () => {
       expect(result.asset_id).toBe('a1');
       expect(result.diagram_id).toBe('d1');
       expect(result.cell_id).toBe('c1');
+    });
+  });
+
+  describe('diagram and cell pickers', () => {
+    const data = (threat: Partial<Threat>): ThreatEditorDialogData => ({
+      threatModelId: 'tm-1',
+      mode: 'edit',
+      threat: makeThreat(threat),
+      diagrams: [
+        { id: 'd1', name: 'Live' },
+        { id: 'd2', name: 'Stored' },
+      ],
+      cells: [{ id: 'c1', label: 'Live cell', diagramId: 'd1' }],
+    });
+
+    it('lists the supplied cells of the selected diagram', () => {
+      const component = build(data({ diagram_id: 'd1', cell_id: 'c1' }));
+      component.ngOnInit();
+
+      expect(component.cellOptions.map(c => c.id)).toEqual(['c1']);
+      expect(mockThreatModelService.getDiagramById).not.toHaveBeenCalled();
+    });
+
+    it('resets the cell and loads stored cells when the diagram changes', () => {
+      const component = build(data({ diagram_id: 'd1', cell_id: 'c1' }));
+      component.ngOnInit();
+
+      component.threatForm.controls['diagram_id'].setValue('d2');
+
+      expect(component.threatForm.controls['cell_id'].value).toBe('');
+      expect(mockThreatModelService.getDiagramById).toHaveBeenCalledWith('tm-1', 'd2');
+      expect(component.cellOptions.map(c => c.id)).toEqual(['c2']);
+    });
+
+    it('keeps saved ids that are not among the choices', () => {
+      const component = build(data({ diagram_id: 'gone', cell_id: 'gone-cell', asset_id: 'a9' }));
+      mockCellExtraction.extractFromThreatModel.mockReturnValue({ diagrams: [], cells: [] });
+      component.ngOnInit();
+
+      expect(component.diagramOptions.map(d => d.id)).toContain('gone');
+      expect(component.cellOptions.map(c => c.id)).toEqual(['gone-cell']);
+
+      component.onSubmit();
+
+      expect(mockDialogRef.close.mock.calls[0][0]).toMatchObject({
+        diagram_id: 'gone',
+        cell_id: 'gone-cell',
+        asset_id: 'a9',
+      });
     });
   });
 
