@@ -168,19 +168,21 @@ export class AppDiagramLoadingService {
       } finally {
         // Also after a load that threw: history would otherwise take the cells
         // that did not load for deletions and send them to collaborators.
-        this.historyService.clear();
-        this.logger.debugComponent(
-          'AppDiagramLoadingService',
-          'Cleared AppHistoryService history after diagram load',
-        );
-
-        // Restore isApplyingRemoteChange flag if it was modified
-        if (!wasApplyingRemoteChange) {
-          this.appStateService.setApplyingRemoteChange(false);
+        try {
+          this.historyService.clear();
           this.logger.debugComponent(
             'AppDiagramLoadingService',
-            'Cleared isApplyingRemoteChange flag - broadcasts restored',
+            'Cleared AppHistoryService history after diagram load',
           );
+        } finally {
+          // Restore isApplyingRemoteChange flag if it was modified
+          if (!wasApplyingRemoteChange) {
+            this.appStateService.setApplyingRemoteChange(false);
+            this.logger.debugComponent(
+              'AppDiagramLoadingService',
+              'Cleared isApplyingRemoteChange flag - broadcasts restored',
+            );
+          }
         }
       }
     } catch (error) {

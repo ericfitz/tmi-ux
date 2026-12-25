@@ -118,10 +118,15 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _totalErrors = 0;
 
   // Fields, so that the functions removed are the ones that were added.
-  private readonly _onGestureStart = (): void => {
+  private readonly _onGestureStart = (event: Event): void => {
+    // Only the primary button drags; a touch has no button.
+    if (event.type === 'mousedown' && (event as MouseEvent).button !== 0) return;
     if (!this._state$.value.readOnly) this.appHistoryService.beginGesture();
   };
-  private readonly _onGestureEnd = (): void => {
+  private readonly _onGestureEnd = (event: Event): void => {
+    // Another button or finger is still down.
+    if (event.type === 'mouseup' && (event as MouseEvent).buttons !== 0) return;
+    if ((event as Partial<TouchEvent>).touches?.length) return;
     if (!this._state$.value.readOnly) this.appHistoryService.endGesture();
   };
 
@@ -1160,14 +1165,18 @@ export class AppDfdOrchestrator implements OnDestroy {
    */
 
   /**
-   * A gesture runs from a press in the diagram to the release anywhere. The
+   * A gesture runs from a press in the diagram to the release anywhere, or to a
+   * context menu, which can swallow the release (Control-click on macOS). The
    * listeners are capture-phase because X6's vertex handles stop these events.
    */
-  private _gestureListeners(container: HTMLElement): [EventTarget, string, () => void][] {
+  private _gestureListeners(
+    container: HTMLElement,
+  ): [EventTarget, string, (event: Event) => void][] {
     return [
       [container, 'mousedown', this._onGestureStart],
       [container, 'touchstart', this._onGestureStart],
       [container, 'dblclick', this._onGestureEnd],
+      [container, 'contextmenu', this._onGestureEnd],
       [document, 'mouseup', this._onGestureEnd],
       [document, 'touchend', this._onGestureEnd],
       [document, 'touchcancel', this._onGestureEnd],

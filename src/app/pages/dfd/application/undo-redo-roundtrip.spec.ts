@@ -428,7 +428,11 @@ describe('undo/redo round trip', () => {
     const ids = (cells: Cell[]): string[] => cells.map(cell => cell.id).sort();
 
     /** A completed user operation, as the component's edit sites send one. */
-    function complete(nodeId = 'a', source: OperationSource = 'user-interaction'): void {
+    function complete(
+      nodeId = 'a',
+      source: OperationSource = 'user-interaction',
+      updates: object = {},
+    ): void {
       orchestrator
         .executeOperation({
           id: `op-${nodeId}`,
@@ -437,7 +441,7 @@ describe('undo/redo round trip', () => {
           priority: 'normal',
           timestamp: 0,
           nodeId,
-          updates: {},
+          updates,
         } as GraphOperation)
         .subscribe();
     }
@@ -527,13 +531,11 @@ describe('undo/redo round trip', () => {
     });
 
     it.each([
-      ['data-asset', { _data_asset_ids: ['asset-1'] }],
+      ['data-asset', { data_assets: ['asset-1'] }],
       ['metadata', { _metadata: [{ key: 'new', value: 'x' }] }],
-    ])('records a %s edit', async (_name, data) => {
-      await expectOneEntry(() => {
-        node.setData(data, { silent: true, overwrite: true });
-        complete();
-      });
+    ])('records a %s edit', async (_name, properties) => {
+      const entry = await expectOneEntry(() => complete('a', 'user-interaction', { properties }));
+      expect(entry.cells).toMatchObject([{ data: properties }]);
     });
 
     it('records the cells a partly failed deletion did delete', async () => {
@@ -607,17 +609,82 @@ describe('undo/redo round trip', () => {
     it.each(['touchend', 'touchcancel'])('ends a touch drag on %s', async type => {
       // X6 listens for these too and reads the pointer from the touches.
       const touches = [{ clientX: 0, clientY: 0 }];
-      const touch = (target: Element, name: string): boolean =>
+      // A lifted finger is in `changedTouches` only.
+      const touch = (target: Element, name: string, down: object[]): boolean =>
         target.dispatchEvent(
-          Object.assign(new Event(name, { bubbles: true }), { changedTouches: touches, touches }),
+          Object.assign(new Event(name, { bubbles: true }), {
+            changedTouches: touches,
+            touches: down,
+          }),
         );
       await expectOneEntry(() => {
-        touch(container, 'touchstart');
+        touch(container, 'touchstart', touches);
         expect(history.isGestureActive).toBe(true);
         move();
-        touch(document.body, type);
+        touch(document.body, type, []);
         expect(history.isGestureActive).toBe(false);
       });
+    });
+
+    const mouse = (target: Element, type: string, init: MouseEventInit): boolean =>
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, ...init }));
+
+    it('starts no gesture on a right-button press', () => {
+      mouse(container, 'mousedown', { button: 2, buttons: 2 });
+      expect(history.isGestureActive).toBe(false);
+    });
+
+    it('keeps one gesture while another mouse button is released', async () => {
+      const entry = await expectOneEntry(() => {
+        press();
+        move();
+        vi.useFakeTimers();
+        mouse(container, 'mousedown', { button: 2, buttons: 3 });
+        mouse(document.body, 'mouseup', { button: 2, buttons: 1 });
+        vi.runAllTimers();
+        vi.useRealTimers();
+        node.setPosition(70, 80, { ui: true });
+        release();
+      });
+      expect(entry.cells).toMatchObject([{ position: { x: 70, y: 80 } }]);
+    });
+
+    it('keeps one gesture while another finger is still down', async () => {
+      const finger = { clientX: 0, clientY: 0 };
+      const touch = (target: Element, type: string, touches: object[]): boolean =>
+        target.dispatchEvent(
+          Object.assign(new Event(type, { bubbles: true }), { changedTouches: [finger], touches }),
+        );
+      const entry = await expectOneEntry(() => {
+        touch(container, 'touchstart', [finger]);
+        move();
+        vi.useFakeTimers();
+        touch(container, 'touchstart', [finger, finger]);
+        touch(document.body, 'touchend', [finger]);
+        vi.runAllTimers();
+        vi.useRealTimers();
+        node.setPosition(70, 80, { ui: true });
+        touch(document.body, 'touchend', []);
+      });
+      expect(entry.cells).toMatchObject([{ position: { x: 70, y: 80 } }]);
+    });
+
+    it('keeps undo working after a Control-click whose release a menu swallows', async () => {
+      history.clear();
+      drag();
+      await settle();
+      mouse(container, 'mousedown', { button: 0, buttons: 1, ctrlKey: true });
+      mouse(container, 'contextmenu', { button: 0, buttons: 1, ctrlKey: true });
+      await undo();
+      expect(node.getPosition()).toEqual({ x: 10, y: 20 });
+    });
+
+    it('changes no port label in read-only mode', () => {
+      const before = snapshot();
+      component<{ onPortLabelChanged(event: object): void }>({
+        isReadOnlyMode: true,
+      }).onPortLabelChanged({ nodeId: 'a', portId: 'right', text: 'x', position: 'top' });
+      expect(snapshot()).toEqual(before);
     });
 
     it('records once at the next release when a release is lost', async () => {
@@ -732,6 +799,7 @@ describe('undo/redo round trip', () => {
       );
 
       expect(entry.previousCells).toMatchObject([{ source: { cell: 'a', port: 'right' } }]);
+      expect(entry.cells).toMatchObject([{ source: { cell: 'b', port: 'right' } }]);
       expect(reconnected).toHaveBeenCalledOnce();
       expect(added).not.toHaveBeenCalled();
     });

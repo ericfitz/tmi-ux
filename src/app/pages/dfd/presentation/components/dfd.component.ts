@@ -2302,6 +2302,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onPortLabelChanged(event: PortLabelChangeEvent): void {
+    if (this.isReadOnlyMode) return;
+
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
 
