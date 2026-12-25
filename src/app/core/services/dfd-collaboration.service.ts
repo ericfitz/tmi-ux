@@ -635,9 +635,10 @@ export class DfdCollaborationService implements OnDestroy {
 
   /**
    * Leave the current collaboration session (for non-owners)
+   * @param afterRejectedEdits True when the editor does this because of rejected edits; the message then says so
    * @returns Observable<boolean> indicating success or failure
    */
-  public leaveSession(): Observable<boolean> {
+  public leaveSession(afterRejectedEdits = false): Observable<boolean> {
     this._logger.info('Leaving collaboration session');
 
     if (!this._currentSession) {
@@ -647,7 +648,7 @@ export class DfdCollaborationService implements OnDestroy {
 
     if (this.isCurrentUserHost()) {
       this._logger.info('host leaving - this will end the session for all users');
-      return this.endCollaboration();
+      return this.endCollaboration(afterRejectedEdits);
     }
 
     // The server handles participant tracking when the WebSocket disconnects
@@ -658,7 +659,9 @@ export class DfdCollaborationService implements OnDestroy {
 
     // Clean up local state and show solo transition
     this._cleanupSessionState();
-    this._notificationService?.showSoloTransition('left').subscribe();
+    this._notificationService
+      ?.showSoloTransition(afterRejectedEdits ? 'left_after_rejections' : 'left')
+      .subscribe();
 
     return new Observable<boolean>(observer => {
       observer.next(true);
@@ -668,9 +671,11 @@ export class DfdCollaborationService implements OnDestroy {
 
   /**
    * End the current collaboration session (for owners)
+   * @param afterRejectedEdits True when the editor does this because of rejected edits; the message then says so
    * @returns Observable<boolean> indicating success or failure
    */
-  public endCollaboration(): Observable<boolean> {
+  public endCollaboration(afterRejectedEdits = false): Observable<boolean> {
+    const reason = afterRejectedEdits ? 'ended_after_rejections' : 'ended_by_you';
     this._logger.info('Ending collaboration session');
 
     if (!this._currentSession) {
@@ -714,7 +719,7 @@ export class DfdCollaborationService implements OnDestroy {
           });
 
           // Show solo transition notification
-          this._notificationService?.showSoloTransition('ended_by_you').subscribe();
+          this._notificationService?.showSoloTransition(reason).subscribe();
         }),
         map(() => true),
         catchError((error: unknown) => {
@@ -737,7 +742,7 @@ export class DfdCollaborationService implements OnDestroy {
           });
 
           // Show solo transition notification even on error
-          this._notificationService?.showSoloTransition('ended_by_you').subscribe();
+          this._notificationService?.showSoloTransition(reason).subscribe();
 
           return throwError(() => error);
         }),

@@ -754,6 +754,25 @@ describe('DfdCollaborationService', () => {
       expect(mockNotificationService.showSoloTransition).toHaveBeenCalledWith('ended_by_you');
     });
 
+    it('leaveSession after rejected edits leaves without ending the session for others', () => {
+      arrangeParticipantSession();
+      service.leaveSession(true).subscribe();
+      expect(mockThreatModelService.endDiagramCollaborationSession).not.toHaveBeenCalled();
+      expect(mockNotificationService.showSoloTransition).toHaveBeenCalledExactlyOnceWith(
+        'left_after_rejections',
+      );
+    });
+
+    it('leaveSession after rejected edits ends the session when the user is the host', () => {
+      arrangeHostSession();
+      vi.spyOn(service, 'isCurrentUserHost').mockReturnValue(true);
+      service.leaveSession(true).subscribe();
+      expect(mockThreatModelService.endDiagramCollaborationSession).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.showSoloTransition).toHaveBeenCalledExactlyOnceWith(
+        'ended_after_rejections',
+      );
+    });
+
     it('endCollaboration cleans up and messages even when the REST call fails', () => {
       arrangeHostSession();
       mockThreatModelService.endDiagramCollaborationSession.mockReturnValue(

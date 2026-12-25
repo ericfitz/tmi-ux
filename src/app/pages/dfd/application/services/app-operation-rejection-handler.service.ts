@@ -4,13 +4,13 @@
  * This service coordinates the complete rejection handling flow:
  * - Receives operation_rejected messages from WebSocket
  * - Clears history and reloads the diagram from the server (ADR 0009)
- * - Implements circuit breaker to exit collaboration on repeated failures
+ * - Leaves the collaboration session after repeated rejections
  * - Logs batched rejection notifications
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { Subject, Subscription } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { EMPTY, Subject, Subscription } from 'rxjs';
+import { finalize, switchMap, take, takeUntil } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
@@ -28,11 +28,6 @@ interface RejectionEvent {
   affected_cells?: string[];
   requires_resync: boolean;
   timestamp: string;
-}
-
-interface RejectionRecord {
-  timestamp: number;
-  reason: string;
 }
 
 /** Lookup map for rejection reason to notification severity */
@@ -59,12 +54,10 @@ export class AppOperationRejectionHandler implements OnDestroy {
   private readonly _destroy$ = new Subject<void>();
   private _subscription = new Subscription();
 
-  // Track rejections for circuit breaker
-  private _recentRejections: RejectionRecord[] = [];
-  private _recentResyncs = 0;
-  private _lastResyncWindowStart = Date.now();
-  private readonly MAX_REJECTIONS_PER_MINUTE = 5;
-  private readonly MAX_RESYNCS_PER_MINUTE = 3;
+  // Times (ms) of the rejections within the window
+  private _recentRejections: number[] = [];
+  private _leavingSession = false;
+  private readonly MAX_REJECTIONS_PER_MINUTE = 3;
   private readonly REJECTION_WINDOW_MS = 60000; // 1 minute
 
   private _initialized = false;
@@ -133,20 +126,18 @@ export class AppOperationRejectionHandler implements OnDestroy {
       requires_resync: event.requires_resync,
     });
 
-    // Track rejection for circuit breaker
-    this._recentRejections.push({ timestamp: Date.now(), reason: event.reason });
+    this._recentRejections.push(Date.now());
     this._cleanupOldRejections();
-
-    // Check circuit breaker
-    if (this._shouldTripCircuitBreaker()) {
-      this._tripCircuitBreaker();
-      return;
-    }
 
     // Add to pending notifications (will be batched)
     this._addPendingNotification(event);
 
-    this._resync();
+    this.historyService.clear();
+    this.resyncService.triggerResync();
+
+    if (!this._leavingSession && this._recentRejections.length > this.MAX_REJECTIONS_PER_MINUTE) {
+      this._leaveSessionAfterReload();
+    }
   }
 
   /**
@@ -176,11 +167,10 @@ export class AppOperationRejectionHandler implements OnDestroy {
 
     const count = this._pendingNotifications.length;
     const firstEvent = this._pendingNotifications[0];
-    const requiresResync = this._pendingNotifications.some(e => e.requires_resync);
 
     this.logger.info('Showing batched rejection notifications', { count });
 
-    const notification = this._buildNotification(count, firstEvent, requiresResync);
+    const notification = this._buildNotification(count, firstEvent);
 
     this.logger.warn('Rejection notification', notification);
 
@@ -197,8 +187,7 @@ export class AppOperationRejectionHandler implements OnDestroy {
   private _buildNotification(
     count: number,
     firstEvent: RejectionEvent,
-    requiresResync: boolean,
-  ): { title: string; message: string; severity: string; requiresResync: boolean; action: string } {
+  ): { title: string; message: string; severity: string } {
     const severity = this._getSeverity(firstEvent.reason);
     const baseTitle = this._getTitle(firstEvent.reason);
 
@@ -213,74 +202,38 @@ export class AppOperationRejectionHandler implements OnDestroy {
       title,
       message,
       severity,
-      requiresResync,
-      action: requiresResync ? 'Resync Diagram' : 'None',
     };
   }
 
   /**
-   * Clear history and reload the diagram from the server
+   * Leave the collaboration session once the pending reload has finished. A host cannot leave
+   * without ending the session for everyone; that is accepted here (ADR 0009).
+   *
+   * The reload comes first: after leaving, saves send the whole canvas over REST, which would
+   * persist the rejected edit. If the reload fails, the user stays in the session.
    */
-  private _resync(): void {
-    // Track resync for circuit breaker
-    const now = Date.now();
-    if (now - this._lastResyncWindowStart > this.REJECTION_WINDOW_MS) {
-      // Reset window
-      this._lastResyncWindowStart = now;
-      this._recentResyncs = 0;
-    }
-
-    this._recentResyncs++;
-
-    // Check if too many resyncs
-    if (this._recentResyncs > this.MAX_RESYNCS_PER_MINUTE) {
-      this._tripCircuitBreaker();
-      return;
-    }
-
-    // Clear history
-    this.historyService.clear();
-
-    // Note: In real implementation, show notification
-    this.logger.warn('Diagram resynchronizing after rejected operation');
-
-    // Trigger resync (returns void)
-    this.resyncService.triggerResync();
-  }
-
-  /**
-   * Check if circuit breaker should trip
-   */
-  private _shouldTripCircuitBreaker(): boolean {
-    return (
-      this._recentRejections.length > this.MAX_REJECTIONS_PER_MINUTE ||
-      this._recentResyncs > this.MAX_RESYNCS_PER_MINUTE
-    );
-  }
-
-  /**
-   * Trip circuit breaker - exit collaboration due to repeated failures
-   */
-  private _tripCircuitBreaker(): void {
-    this.logger.error('Circuit breaker tripped - too many rejections or resyncs', {
+  private _leaveSessionAfterReload(): void {
+    this._leavingSession = true;
+    this.logger.error('Too many rejected operations - leaving the collaboration session', {
       rejectionCount: this._recentRejections.length,
-      resyncCount: this._recentResyncs,
     });
 
-    // Note: In real implementation, show error notification
-    this.logger.error(
-      'Collaboration error: Too many conflicts detected. Leaving collaboration session.',
-    );
-
-    // Exit collaboration
-    this.collaborationService.endCollaboration().subscribe({
-      next: () => {
-        this.logger.info('Successfully left collaboration session');
-      },
-      error: error => {
-        this.logger.error('Failed to end collaboration', { error });
-      },
-    });
+    this.resyncService.resyncCompleted$
+      .pipe(
+        take(1),
+        takeUntil(this._destroy$),
+        switchMap(result =>
+          result.success ? this.collaborationService.leaveSession(true) : EMPTY,
+        ),
+        finalize(() => {
+          this._leavingSession = false;
+          this._recentRejections = [];
+        }),
+      )
+      .subscribe({
+        next: () => this.logger.info('Left the collaboration session after rejected operations'),
+        error: error => this.logger.error('Failed to leave the collaboration session', { error }),
+      });
   }
 
   /**
@@ -288,7 +241,7 @@ export class AppOperationRejectionHandler implements OnDestroy {
    */
   private _cleanupOldRejections(): void {
     const cutoff = Date.now() - this.REJECTION_WINDOW_MS;
-    this._recentRejections = this._recentRejections.filter(r => r.timestamp > cutoff);
+    this._recentRejections = this._recentRejections.filter(time => time > cutoff);
   }
 
   /**

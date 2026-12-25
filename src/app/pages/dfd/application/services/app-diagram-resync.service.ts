@@ -9,7 +9,7 @@
 
 import { Injectable, OnDestroy } from '@angular/core';
 import { Observable, Subject, timer, of, throwError } from 'rxjs';
-import { debounceTime, switchMap, catchError, tap, takeUntil, finalize } from 'rxjs/operators';
+import { switchMap, catchError, tap, takeUntil, finalize } from 'rxjs/operators';
 import { Graph } from '@antv/x6';
 
 import { LoggerService } from '../../../../core/services/logger.service';
@@ -138,14 +138,16 @@ export class AppDiagramResyncService implements OnDestroy {
   }
 
   /**
-   * Setup the debounced resync pipeline
+   * Setup the debounced resync pipeline. A new trigger also cancels a reload in flight, so when
+   * resyncCompleted$ emits, no other reload is pending.
    */
   private _setupDebouncedResync(): void {
     this._resyncTrigger$
       .pipe(
+        switchMap(() =>
+          timer(this._config.debounceMs).pipe(switchMap(() => this._performResyncWithRetries())),
+        ),
         takeUntil(this._destroy$),
-        debounceTime(this._config.debounceMs),
-        switchMap(() => this._performResyncWithRetries()),
       )
       .subscribe({
         next: result => {
@@ -167,18 +169,6 @@ export class AppDiagramResyncService implements OnDestroy {
    * Perform resynchronization with retry logic
    */
   private _performResyncWithRetries(): Observable<ResyncResult> {
-    if (this._isResyncInProgress) {
-      this.logger.debugComponent(
-        'AppDiagramResyncService',
-        'Resync already in progress, skipping duplicate request',
-      );
-      return of({
-        success: false,
-        error: 'Resync already in progress',
-        timestamp: Date.now(),
-      });
-    }
-
     return this._performResync().pipe(catchError(error => this._retryResync(error, 0)));
   }
 

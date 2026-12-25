@@ -811,9 +811,11 @@
     },
     "soloTransition": {
       "disconnected": "La session de collaboration a pris fin ou la connexion a été perdue—vous travaillez maintenant individuellement. Vous pouvez rejoindre depuis le bouton de collaboration.",
+      "endedAfterRejections": "La session de collaboration a pris fin pour tous, car le serveur a rejeté plusieurs de vos modifications—vous travaillez maintenant individuellement. Le diagramme a été rechargé.",
       "endedByYou": "Vous avez mis fin à la session de collaboration—vous travaillez maintenant individuellement.",
       "error": "La session de collaboration a pris fin en raison d’une erreur—vous travaillez maintenant individuellement.",
-      "left": "Vous avez quitté la session de collaboration—vous travaillez maintenant individuellement."
+      "left": "Vous avez quitté la session de collaboration—vous travaillez maintenant individuellement.",
+      "leftAfterRejections": "Vous avez quitté la session de collaboration, car le serveur a rejeté plusieurs de vos modifications—vous travaillez maintenant individuellement. Le diagramme a été rechargé."
     },
     "startCollaboration": "Démarrer la collaboration",
     "takeBackPresenter": "Reprendre le rôle de présentateur",

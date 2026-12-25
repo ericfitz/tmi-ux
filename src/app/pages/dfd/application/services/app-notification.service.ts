@@ -709,15 +709,21 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
   showSoloTransition(reason: SoloTransitionReason): Observable<void> {
     const keyByReason: Record<SoloTransitionReason, string> = {
       left: 'collaboration.soloTransition.left',
+      left_after_rejections: 'collaboration.soloTransition.leftAfterRejections',
       ended_by_you: 'collaboration.soloTransition.endedByYou',
+      ended_after_rejections: 'collaboration.soloTransition.endedAfterRejections',
       disconnected: 'collaboration.soloTransition.disconnected',
       error: 'collaboration.soloTransition.error',
     };
     const message = this._transloco.translate(keyByReason[reason]);
 
-    if (reason === 'disconnected') {
-      // Warning level with extended duration: the message is long and the user needs
-      // time to read it before deciding whether to rejoin.
+    if (
+      reason === 'disconnected' ||
+      reason === 'left_after_rejections' ||
+      reason === 'ended_after_rejections'
+    ) {
+      // Warning level with extended duration: the user did not choose this, and the message
+      // is long and needs time to read.
       return this.showPreset('warning', message, { duration: 6000 });
     }
 

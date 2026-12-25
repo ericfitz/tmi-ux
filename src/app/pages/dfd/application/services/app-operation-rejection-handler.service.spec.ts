@@ -34,9 +34,10 @@ describe('AppOperationRejectionHandler', () => {
   };
   let mockResyncService: {
     triggerResync: ReturnType<typeof vi.fn>;
+    resyncCompleted$: Subject<any>;
   };
   let mockCollaborationService: {
-    endCollaboration: ReturnType<typeof vi.fn>;
+    leaveSession: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -60,10 +61,11 @@ describe('AppOperationRejectionHandler', () => {
 
     mockResyncService = {
       triggerResync: vi.fn(),
+      resyncCompleted$: new Subject(),
     };
 
     mockCollaborationService = {
-      endCollaboration: vi.fn(() => of({})),
+      leaveSession: vi.fn(() => of(true)),
     };
 
     service = new AppOperationRejectionHandler(
@@ -240,14 +242,13 @@ describe('AppOperationRejectionHandler', () => {
     });
   });
 
-  describe('Circuit Breaker', () => {
+  describe('Rejection limit', () => {
     beforeEach(() => {
       service.initialize();
     });
 
-    it('should trip circuit breaker after too many rejections', () => {
-      // Send 6 rejections (limit is 5)
-      for (let i = 1; i <= 6; i++) {
+    function reject(count: number): void {
+      for (let i = 1; i <= count; i++) {
         mockWebsocketAdapter.operationRejected$.next({
           operation_id: `op-${i}`,
           reason: 'conflict_detected',
@@ -256,93 +257,76 @@ describe('AppOperationRejectionHandler', () => {
           timestamp: new Date().toISOString(),
         });
       }
+    }
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Circuit breaker tripped - too many rejections or resyncs',
-        expect.objectContaining({
-          rejectionCount: 6,
-        }),
-      );
-      expect(mockCollaborationService.endCollaboration).toHaveBeenCalled();
+    it('should stay in the session at the limit', () => {
+      reject(3);
+      mockResyncService.resyncCompleted$.next({ success: true });
+
+      expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
     });
 
-    it('should clean up old rejections outside time window', async () => {
-      // Send 3 rejections
-      for (let i = 1; i <= 3; i++) {
-        mockWebsocketAdapter.operationRejected$.next({
-          operation_id: `op-${i}`,
-          reason: 'conflict_detected',
-          message: `Operation conflict ${i}`,
-          requires_resync: false,
-          timestamp: new Date().toISOString(),
-        });
-      }
+    it('should reload for the rejection over the limit, then leave the session', () => {
+      reject(4);
 
-      // Advance past 1 minute window
+      expect(mockResyncService.triggerResync).toHaveBeenCalledTimes(4);
+      expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
+
+      mockResyncService.resyncCompleted$.next({ success: true });
+
+      expect(mockCollaborationService.leaveSession).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('should stay in the session when the reload fails, then count again', () => {
+      reject(4);
+      mockResyncService.resyncCompleted$.next({ success: false });
+      mockResyncService.resyncCompleted$.next({ success: true });
+      expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
+
+      reject(4);
+      mockResyncService.resyncCompleted$.next({ success: true });
+      expect(mockCollaborationService.leaveSession).toHaveBeenCalledTimes(1);
+    });
+
+    it('should leave once when more rejections arrive before the reload finishes', () => {
+      reject(10);
+      mockResyncService.resyncCompleted$.next({ success: true });
+
+      expect(mockCollaborationService.leaveSession).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['leaving succeeds', () => of(true)],
+      ['leaving fails', () => throwError(() => new Error('End failed'))],
+    ])('should start counting again after %s', (_name, leaveResult) => {
+      mockCollaborationService.leaveSession.mockImplementation(leaveResult);
+      reject(4);
+      mockResyncService.resyncCompleted$.next({ success: true });
+
+      reject(3);
+      mockResyncService.resyncCompleted$.next({ success: true });
+      expect(mockCollaborationService.leaveSession).toHaveBeenCalledTimes(1);
+
+      reject(1);
+      mockResyncService.resyncCompleted$.next({ success: true });
+      expect(mockCollaborationService.leaveSession).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not count rejections older than a minute', async () => {
+      reject(3);
       await vi.advanceTimersByTimeAsync(61000);
+      reject(3);
+      mockResyncService.resyncCompleted$.next({ success: true });
 
-      // Send 3 more rejections (should not trip breaker as old ones expired)
-      for (let i = 4; i <= 6; i++) {
-        mockWebsocketAdapter.operationRejected$.next({
-          operation_id: `op-${i}`,
-          reason: 'conflict_detected',
-          message: `Operation conflict ${i}`,
-          requires_resync: false,
-          timestamp: new Date().toISOString(),
-        });
-      }
-
-      // Should NOT have tripped circuit breaker
-      expect(mockLogger.error).not.toHaveBeenCalledWith(
-        'Circuit breaker tripped - too many rejections or resyncs',
-        expect.any(Object),
-      );
+      expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
     });
 
-    it('should trip the breaker once on too many resyncs and resync no further', () => {
-      // 4 rejections: 3 resyncs are allowed, the 4th trips
-      for (let i = 1; i <= 4; i++) {
-        mockWebsocketAdapter.operationRejected$.next({
-          operation_id: `op-${i}`,
-          reason: 'conflict_detected',
-          message: `Operation conflict ${i}`,
-          requires_resync: false,
-          timestamp: new Date().toISOString(),
-        });
-      }
+    it('should not leave after the editor is destroyed', () => {
+      reject(4);
+      service.ngOnDestroy();
+      mockResyncService.resyncCompleted$.next({ success: true });
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Circuit breaker tripped - too many rejections or resyncs',
-        expect.objectContaining({
-          resyncCount: 4,
-        }),
-      );
-      expect(mockCollaborationService.endCollaboration).toHaveBeenCalledTimes(1);
-      expect(mockResyncService.triggerResync).toHaveBeenCalledTimes(3);
-    });
-
-    it('should log collaboration end error on failure', () => {
-      mockCollaborationService.endCollaboration.mockReturnValue(
-        throwError(() => new Error('End failed')),
-      );
-
-      // Send 6 rejections to trip breaker
-      for (let i = 1; i <= 6; i++) {
-        mockWebsocketAdapter.operationRejected$.next({
-          operation_id: `op-${i}`,
-          reason: 'conflict_detected',
-          message: `Operation conflict ${i}`,
-          requires_resync: false,
-          timestamp: new Date().toISOString(),
-        });
-      }
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'Failed to end collaboration',
-        expect.objectContaining({
-          error: expect.any(Error),
-        }),
-      );
+      expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
     });
   });
 
@@ -443,26 +427,6 @@ describe('AppOperationRejectionHandler', () => {
         'Rejection notification',
         expect.objectContaining({
           title: 'Permission Denied',
-        }),
-      );
-    });
-
-    it('should show resync action when required', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Conflict',
-        requires_resync: true,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        'Rejection notification',
-        expect.objectContaining({
-          action: 'Resync Diagram',
-          requiresResync: true,
         }),
       );
     });

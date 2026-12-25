@@ -807,9 +807,11 @@
     },
     "soloTransition": {
       "disconnected": "Sesi kolaborasi berakhir atau koneksi terputus — Anda sekarang bekerja sendiri. Anda dapat bergabung kembali melalui tombol kolaborasi.",
+      "endedAfterRejections": "Sesi kolaborasi berakhir untuk semua orang karena server menolak beberapa perubahan Anda — Anda sekarang bekerja sendiri. Diagram telah dimuat ulang.",
       "endedByYou": "Anda mengakhiri sesi kolaborasi — Anda sekarang bekerja sendiri.",
       "error": "Sesi kolaborasi berakhir karena kesalahan — Anda sekarang bekerja sendiri.",
-      "left": "Anda meninggalkan sesi kolaborasi — Anda sekarang bekerja sendiri."
+      "left": "Anda meninggalkan sesi kolaborasi — Anda sekarang bekerja sendiri.",
+      "leftAfterRejections": "Anda meninggalkan sesi kolaborasi karena server menolak beberapa perubahan Anda — Anda sekarang bekerja sendiri. Diagram telah dimuat ulang."
     },
     "startCollaboration": "Mulai Kolaborasi",
     "takeBackPresenter": "Ambil Kembali Presenter",
