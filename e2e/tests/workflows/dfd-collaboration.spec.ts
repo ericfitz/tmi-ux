@@ -95,11 +95,10 @@ test.describe.serial('DFD Collaboration', () => {
 
   test.afterAll(async () => {
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName);
-    } catch {
-      // Best effort cleanup
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('a collaborative node drag keeps the stored label and data', async () => {

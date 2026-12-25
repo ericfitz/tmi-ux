@@ -4,7 +4,6 @@ import { ThreatModelFlow } from '../../flows/threat-model.flow';
 import { ThreatFlow } from '../../flows/threat.flow';
 import { TmEditPage } from '../../pages/tm-edit.page';
 import { ThreatPage } from '../../pages/threat-page.page';
-import { DashboardPage } from '../../pages/dashboard.page';
 
 /**
  * Threat editing integration test.
@@ -23,7 +22,6 @@ test.describe.serial('Threat Editing', () => {
   let threatFlow: ThreatFlow;
   let tmEditPage: TmEditPage;
   let threatPage: ThreatPage;
-  let dashboardPage: DashboardPage;
 
   const testTmName = `E2E Threat Test TM ${Date.now()}`;
   const testThreatName = `E2E Test Threat ${Date.now()}`;
@@ -38,7 +36,6 @@ test.describe.serial('Threat Editing', () => {
     threatFlow = new ThreatFlow(page);
     tmEditPage = new TmEditPage(page);
     threatPage = new ThreatPage(page);
-    dashboardPage = new DashboardPage(page);
 
     // Login and create a threat model for testing
     await new AuthFlow(page).loginAs('test-user');
@@ -47,16 +44,11 @@ test.describe.serial('Threat Editing', () => {
 
   test.afterAll(async () => {
     test.setTimeout(60000);
-    // Clean up: navigate to dashboard and delete the TM
     try {
-      await page.goto('/dashboard');
-      await dashboardPage.waitForReady();
-      await threatModelFlow.deleteFromDashboard(testTmName);
-      await expect(dashboardPage.tmCard(testTmName)).toHaveCount(0, { timeout: 10000 });
-    } catch {
-      // Best effort cleanup — don't fail the suite
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('create a threat', async () => {

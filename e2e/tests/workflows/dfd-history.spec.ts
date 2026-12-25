@@ -50,11 +50,10 @@ test.describe.serial('DFD Editor History', () => {
 
   test.afterAll(async () => {
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName);
-    } catch {
-      // Best effort cleanup
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('undo/redo chain: add 3 nodes, undo each, redo each', async () => {

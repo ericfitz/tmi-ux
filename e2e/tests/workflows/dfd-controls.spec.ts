@@ -51,11 +51,10 @@ test.describe.serial('DFD Editor Controls', () => {
     // may not show a just-created TM if they aren't also assigned as
     // its security reviewer, so UI-driven cleanup is unreliable here.
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName);
-    } catch {
-      // Best effort cleanup
+      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('add actor node via toolbar', async () => {

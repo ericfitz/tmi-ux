@@ -1,6 +1,7 @@
 import { test, expect, BrowserContext, Page } from '@playwright/test';
 import { AuthFlow } from '../../flows/auth.flow';
 import { ProjectFlow } from '../../flows/project.flow';
+import { deleteByNameViaApi } from '../../helpers/api-cleanup';
 import { TeamFlow } from '../../flows/team.flow';
 import { MetadataFlow } from '../../flows/metadata.flow';
 import { ProjectsPage } from '../../pages/projects.page';
@@ -48,26 +49,16 @@ test.describe.serial('Project Workflows', () => {
 
   test.afterAll(async () => {
     try {
-      await page.goto('/projects');
-      await page.waitForLoadState('networkidle');
-      for (const name of [updatedProjectName, relatedProjectName]) {
-        const count = await projectsPage.projectRow(name).count();
-        if (count > 0) {
-          await projectFlow.deleteProject(name);
-        }
+      // Projects first: a team that still has projects cannot be deleted.
+      for (const name of [testProjectName, updatedProjectName, relatedProjectName]) {
+        await deleteByNameViaApi(page, 'projects', name, { missingOk: true });
       }
-    } catch {
-      /* best effort */
+      for (const name of [testTeamName, altTeamName]) {
+        await deleteByNameViaApi(page, 'teams', name, { missingOk: true });
+      }
+    } finally {
+      await context.close();
     }
-    try {
-      await page.goto('/teams');
-      await page.waitForLoadState('networkidle');
-      await teamFlow.deleteTeam(testTeamName);
-      await teamFlow.deleteTeam(altTeamName);
-    } catch {
-      /* best effort */
-    }
-    await context.close();
   });
 
   test('Project CRUD', async () => {
@@ -138,7 +129,7 @@ test.describe.serial('Project Workflows', () => {
 
     // Save
     const responsePromise = page.waitForResponse(
-      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH',
     );
     await rpDialog.save();
     await responsePromise;
@@ -153,7 +144,7 @@ test.describe.serial('Project Workflows', () => {
     // Remove the reviewer row
     await reviewerParty.getByTestId('responsible-parties-remove-button').click();
     const removeResponse = page.waitForResponse(
-      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH',
     );
     await rpDialog.save();
     await removeResponse;
@@ -180,7 +171,7 @@ test.describe.serial('Project Workflows', () => {
     await projectFlow.addRelatedProject(relatedProjectName, 'related');
 
     const responsePromise = page.waitForResponse(
-      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH',
     );
     await relatedDialog.save();
     await responsePromise;
@@ -195,7 +186,7 @@ test.describe.serial('Project Workflows', () => {
     // Remove
     await relatedDialog.removeButton(0).click();
     const removeResponse = page.waitForResponse(
-      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/projects/') && resp.request().method() === 'PATCH',
     );
     await relatedDialog.save();
     await removeResponse;
@@ -207,12 +198,7 @@ test.describe.serial('Project Workflows', () => {
     await relatedDialog.cancel();
     await page.locator('mat-dialog-container').waitFor({ state: 'hidden' });
 
-    // Cleanup the extra project
-    try {
-      await projectFlow.deleteProject(relatedProjectName);
-    } catch {
-      /* best effort */
-    }
+    await projectFlow.deleteProject(relatedProjectName);
   });
 
   test('Project metadata', async () => {

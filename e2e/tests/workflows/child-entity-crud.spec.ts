@@ -9,7 +9,6 @@ import { MetadataFlow } from '../../flows/metadata.flow';
 import { PermissionsFlow } from '../../flows/permissions.flow';
 import { MetadataDialog } from '../../dialogs/metadata.dialog';
 import { PermissionsDialog } from '../../dialogs/permissions.dialog';
-import { DashboardPage } from '../../pages/dashboard.page';
 import { NotePage } from '../../pages/note-page.page';
 
 test.describe.serial('Child Entity CRUD', () => {
@@ -18,7 +17,6 @@ test.describe.serial('Child Entity CRUD', () => {
   let context: BrowserContext;
   let page: Page;
   let tmFlow: ThreatModelFlow;
-  let dashboard: DashboardPage;
 
   const testTmName = `E2E Entity CRUD TM ${Date.now()}`;
 
@@ -27,22 +25,17 @@ test.describe.serial('Child Entity CRUD', () => {
     context = await browser.newContext();
     page = await context.newPage();
     tmFlow = new ThreatModelFlow(page);
-    dashboard = new DashboardPage(page);
 
     await new AuthFlow(page).loginAs('test-user');
     await tmFlow.createFromDashboard(testTmName);
   });
 
   test.afterAll(async () => {
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
     try {
-      await tmFlow.deleteFromDashboard(testTmName);
-      await expect(dashboard.tmCard(testTmName)).toHaveCount(0, { timeout: 10000 });
-    } catch {
-      /* best effort */
+      await tmFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('asset CRUD', async () => {

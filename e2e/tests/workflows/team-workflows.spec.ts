@@ -1,5 +1,6 @@
 import { test, expect, BrowserContext, Page } from '@playwright/test';
 import { AuthFlow } from '../../flows/auth.flow';
+import { deleteByNameViaApi } from '../../helpers/api-cleanup';
 import { TeamFlow } from '../../flows/team.flow';
 import { MetadataFlow } from '../../flows/metadata.flow';
 import { TeamsPage } from '../../pages/teams.page';
@@ -34,18 +35,12 @@ test.describe.serial('Team Workflows', () => {
 
   test.afterAll(async () => {
     try {
-      await page.goto('/teams');
-      await page.waitForLoadState('networkidle');
-      for (const name of [updatedTeamName, relatedTeamName]) {
-        const count = await teamsPage.teamRow(name).count();
-        if (count > 0) {
-          await teamFlow.deleteTeam(name);
-        }
+      for (const name of [testTeamName, updatedTeamName, relatedTeamName]) {
+        await deleteByNameViaApi(page, 'teams', name, { missingOk: true });
       }
-    } catch {
-      /* best effort */
+    } finally {
+      await context.close();
     }
-    await context.close();
   });
 
   test('Team CRUD', async () => {
@@ -87,7 +82,7 @@ test.describe.serial('Team Workflows', () => {
 
     // Save members
     const responsePromise = page.waitForResponse(
-      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH',
     );
     await membersDialog.save();
     await responsePromise;
@@ -95,16 +90,14 @@ test.describe.serial('Team Workflows', () => {
 
     // Reopen and verify the new member is present alongside the team creator
     await teamFlow.openMembers(updatedTeamName);
-    const reviewerRow = membersDialog
-      .memberRows()
-      .filter({ hasText: 'test-reviewer@tmi.local' });
+    const reviewerRow = membersDialog.memberRows().filter({ hasText: 'test-reviewer@tmi.local' });
     await expect(reviewerRow).toHaveCount(1, { timeout: 5000 });
     const initialCount = await membersDialog.memberRows().count();
 
     // Remove the reviewer row
     await reviewerRow.getByTestId('team-members-remove-button').click();
     const removeResponse = page.waitForResponse(
-      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH',
     );
     await membersDialog.save();
     await removeResponse;
@@ -131,7 +124,7 @@ test.describe.serial('Team Workflows', () => {
 
     // Save
     const responsePromise = page.waitForResponse(
-      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH',
     );
     await rpDialog.save();
     await responsePromise;
@@ -146,7 +139,7 @@ test.describe.serial('Team Workflows', () => {
     // Remove just the reviewer row
     await reviewerParty.getByTestId('responsible-parties-remove-button').click();
     const removeResponse = page.waitForResponse(
-      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH',
     );
     await rpDialog.save();
     await removeResponse;
@@ -173,7 +166,7 @@ test.describe.serial('Team Workflows', () => {
     await teamFlow.addRelatedTeam(relatedTeamName, 'dependency');
 
     const responsePromise = page.waitForResponse(
-      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH',
     );
     await relatedDialog.save();
     await responsePromise;
@@ -188,7 +181,7 @@ test.describe.serial('Team Workflows', () => {
     // Remove
     await relatedDialog.removeButton(0).click();
     const removeResponse = page.waitForResponse(
-      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH'
+      resp => resp.url().includes('/teams/') && resp.request().method() === 'PATCH',
     );
     await relatedDialog.save();
     await removeResponse;
@@ -200,12 +193,7 @@ test.describe.serial('Team Workflows', () => {
     await relatedDialog.cancel();
     await page.locator('mat-dialog-container').waitFor({ state: 'hidden' });
 
-    // Cleanup
-    try {
-      await teamFlow.deleteTeam(relatedTeamName);
-    } catch {
-      /* best effort */
-    }
+    await teamFlow.deleteTeam(relatedTeamName);
   });
 
   test('Team metadata', async () => {
