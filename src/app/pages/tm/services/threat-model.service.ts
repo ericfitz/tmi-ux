@@ -2178,8 +2178,16 @@ export class ThreatModelService implements OnDestroy {
 
           return this.startDiagramCollaborationSession(threatModelId, diagramId).pipe(
             map(session => {
-              this.logger.info('Session created successfully', { sessionId: session.session_id });
-              return { session, isNewSession: true };
+              // POST also returns an existing session (200) if someone else created it
+              // after our GET, so "new" means we are its host.
+              const isNewSession =
+                session.host?.provider === this.authService.userIdp &&
+                session.host?.provider_id === this.authService.providerId;
+              this.logger.info('Session ready after POST', {
+                sessionId: session.session_id,
+                isNewSession,
+              });
+              return { session, isNewSession };
             }),
             catchError((error: unknown) => {
               this.logger.error('Smart session handler failed during session creation', {

@@ -2522,7 +2522,8 @@ describe('ThreatModelService', () => {
 
     it('startOrJoinDiagramCollaborationSession creates a new session when none exists', () =>
       new Promise<void>((resolve, reject) => {
-        const newSession = { session_id: 's2' };
+        const newSession = { session_id: 's2', host: { provider: 'google', provider_id: 'me' } };
+        Object.assign(authService, { userIdp: 'google', providerId: 'me' });
         // GET resolves to {} (no session), POST creates one.
         vi.mocked(apiService.get).mockReturnValue(of({}));
         vi.mocked(apiService.post).mockReturnValue(of(newSession));
@@ -2535,6 +2536,26 @@ describe('ThreatModelService', () => {
                 `threat_models/${tmId}/diagrams/${diagramId}/collaborate`,
                 {},
               );
+              resolve();
+            } catch (e) {
+              reject(e instanceof Error ? e : new Error(String(e)));
+            }
+          },
+          error: err => reject(err instanceof Error ? err : new Error(String(err))),
+        });
+      }));
+
+    it('startOrJoinDiagramCollaborationSession reports a join when POST returns another host session', () =>
+      new Promise<void>((resolve, reject) => {
+        const session = { session_id: 's3', host: { provider: 'google', provider_id: 'them' } };
+        Object.assign(authService, { userIdp: 'google', providerId: 'me' });
+        vi.mocked(apiService.get).mockReturnValue(of({}));
+        vi.mocked(apiService.post).mockReturnValue(of(session));
+
+        service.startOrJoinDiagramCollaborationSession(tmId, diagramId).subscribe({
+          next: result => {
+            try {
+              expect(result).toEqual({ session, isNewSession: false });
               resolve();
             } catch (e) {
               reject(e instanceof Error ? e : new Error(String(e)));
