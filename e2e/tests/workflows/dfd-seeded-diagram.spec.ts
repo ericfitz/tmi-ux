@@ -121,12 +121,13 @@ test.describe.serial('DFD Seeded Diagram Verification', () => {
     const nodeCountAfter = await dfdEditorPage.getNodeCount();
     expect(nodeCountAfter).toBe(nodeCountBefore);
 
-    // Close the diagram to navigate back to TM edit page
-    await diagramFlow.closeDiagram();
+    // Leave with a page load, not the close button: closing saves a thumbnail onto
+    // the shared seeded diagram, which changes the TM edit page's visual baseline.
+    await openSeededTm();
   });
 
   test('Simple DFD: verify node and edge counts', async () => {
-    // We're on the TM edit page after closing the Complex DFD
+    // We're on the TM edit page after leaving the Complex DFD
     await diagramFlow.openFromTmEdit('Simple DFD');
 
     // Wait for all 3 nodes to load
@@ -147,8 +148,5 @@ test.describe.serial('DFD Seeded Diagram Verification', () => {
     expect(labels).toContain('End User');
     expect(labels).toContain('Web App');
     expect(labels).toContain('Database');
-
-    // Close the diagram
-    await diagramFlow.closeDiagram();
   });
 });
