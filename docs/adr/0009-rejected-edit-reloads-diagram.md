@@ -14,11 +14,13 @@ stores that ID, so the rejected entry was never found and the diagram was always
 ## Decision
 
 A rejected edit always reloads the diagram from the server. The code that undid only the rejected
-edit is deleted. The limit of three reloads per minute, after which the editor leaves the
-collaboration session, stays.
+edit is deleted. The limits on repeated rejections, after which the editor ends the collaboration
+session, stay.
 
 ## Consequences
 
 - A rejection clears the undo history.
 - Edits made after the rejected one that the server has not accepted are lost in the reload, as
   before.
+- The rejection that reaches a limit does not reload the diagram, so that edit stays on the canvas,
+  as before.
