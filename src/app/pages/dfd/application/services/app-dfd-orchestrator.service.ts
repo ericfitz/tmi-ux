@@ -127,6 +127,8 @@ export class AppDfdOrchestrator implements OnDestroy {
     // Another button or finger is still down.
     if (event.type === 'mouseup' && (event as MouseEvent).buttons !== 0) return;
     if ((event as Partial<TouchEvent>).touches?.length) return;
+    // A right press or a long press mid-drag opens a menu too; the drag goes on.
+    if (event.type === 'contextmenu' && !(event as MouseEvent).ctrlKey) return;
     if (!this._state$.value.readOnly) this.appHistoryService.endGesture();
   };
 
@@ -1165,8 +1167,8 @@ export class AppDfdOrchestrator implements OnDestroy {
    */
 
   /**
-   * A gesture runs from a press in the diagram to the release anywhere, or to a
-   * context menu, which can swallow the release (Control-click on macOS). The
+   * A gesture runs from a press in the diagram to the release anywhere, or to the
+   * context menu of a Control-click (macOS), which can swallow the release. The
    * listeners are capture-phase because X6's vertex handles stop these events.
    */
   private _gestureListeners(

@@ -623,6 +623,7 @@ describe('undo/redo round trip', () => {
         move();
         vi.useFakeTimers();
         mouse(container, 'mousedown', { button: 2, buttons: 3 });
+        mouse(container, 'contextmenu', { button: 2, buttons: 3 });
         mouse(document.body, 'mouseup', { button: 2, buttons: 1 });
         vi.runAllTimers();
         vi.useRealTimers();
