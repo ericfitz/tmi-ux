@@ -71,6 +71,9 @@ export class DfdCommandService {
       threat_type: threatData.threat_type,
       asset_id: threatData.asset_id,
       issue_uri: threatData.issue_uri,
+      mitigation: threatData.mitigation,
+      include_in_report: threatData.include_in_report,
+      timmy_enabled: threatData.timmy_enabled,
     };
 
     // Use the dedicated createThreat endpoint

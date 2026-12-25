@@ -56,6 +56,9 @@ describe('DfdCommandService', () => {
         threat_type: 'Spoofing',
         asset_id: 'a-1',
         issue_uri: 'http://issue',
+        mitigation: 'Validate input',
+        include_in_report: false,
+        timmy_enabled: false,
       };
 
       service.createThreat('tm-123', result);
@@ -73,6 +76,9 @@ describe('DfdCommandService', () => {
         threat_type: 'Spoofing',
         asset_id: 'a-1',
         issue_uri: 'http://issue',
+        mitigation: 'Validate input',
+        include_in_report: false,
+        timmy_enabled: false,
       });
     });
 

@@ -152,6 +152,8 @@ export class TmThreatCrudService {
       'priority',
       'issue_uri',
       'include_in_report',
+      'mitigation',
+      'timmy_enabled',
     ]);
     return data;
   }
