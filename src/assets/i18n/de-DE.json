@@ -2012,8 +2012,8 @@
     "noCellsInDiagram": "Dieses Diagramm enthält keine Zellen.",
     "noDiagramsInThreatModel": "Dieses Bedrohungsmodell enthält keine Diagramme.",
     "notAssociatedWithAsset": "Nicht mit einem Asset verknüpft.",
-    "notAssociatedWithCell": "Nicht mit einer Zelle verknüpft.",
-    "notAssociatedWithDiagram": "Nicht mit einem Diagramm verknüpft.",
+    "notAssociatedWithCell": "Nicht mit einer Zelle verknüpft",
+    "notAssociatedWithDiagram": "Nicht mit einem Diagramm verknüpft",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2154,6 +2154,7 @@
     "idLabel": "{{common.id}}",
     "importError": "Bedrohungsmodell konnte nicht importiert werden: {{error}}.",
     "importFormatError": "Ungültiges Bedrohungsmodellformat: erforderliche Felder fehlen (ID, Name).",
+    "importPartial": "Bedrohungsmodell importiert, aber einige Elemente konnten nicht importiert werden: {{name}}.",
     "importSuccess": "Bedrohungsmodell erfolgreich importiert: {{name}}.",
     "importValidationError": "Validierung des Bedrohungsmodells fehlgeschlagen: {{errors}}.",
     "importing": "Bedrohungsmodell wird importiert...",

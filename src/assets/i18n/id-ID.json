@@ -2009,8 +2009,8 @@
     "noCellsInDiagram": "Diagram ini tidak memiliki sel.",
     "noDiagramsInThreatModel": "Model ancaman ini tidak memiliki diagram.",
     "notAssociatedWithAsset": "Tidak terkait dengan aset.",
-    "notAssociatedWithCell": "Tidak Terkait dengan Sel.",
-    "notAssociatedWithDiagram": "Tidak Terkait dengan Diagram.",
+    "notAssociatedWithCell": "Tidak Terkait dengan Sel",
+    "notAssociatedWithDiagram": "Tidak Terkait dengan Diagram",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2151,6 +2151,7 @@
     "idLabel": "{{common.id}}",
     "importError": "Gagal mengimpor model ancaman: {{error}}.",
     "importFormatError": "Format model ancaman tidak valid: field wajib tidak ditemukan (ID, name).",
+    "importPartial": "Model ancaman diimpor, tetapi beberapa item gagal diimpor: {{name}}.",
     "importSuccess": "Model ancaman berhasil diimpor: {{name}}.",
     "importValidationError": "Validasi model ancaman gagal: {{errors}}.",
     "importing": "Mengimpor model ancaman...",

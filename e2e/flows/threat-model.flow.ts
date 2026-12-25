@@ -51,7 +51,7 @@ export class ThreatModelFlow {
    * Leaked threat models are not harmless. They accumulate on the dashboard
    * until the seeded TM is pushed off the first page and unrelated specs fail.
    */
-  async deleteByNameViaApi(name: string, options: { missingOk?: boolean } = {}): Promise<void> {
-    await deleteByNameViaApi(this.page, 'threat_models', name, options);
+  async deleteByNameViaApi(name: string): Promise<void> {
+    await deleteByNameViaApi(this.page, 'threat_models', name);
   }
 }

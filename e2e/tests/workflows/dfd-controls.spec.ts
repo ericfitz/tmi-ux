@@ -51,7 +51,7 @@ test.describe.serial('DFD Editor Controls', () => {
     // may not show a just-created TM if they aren't also assigned as
     // its security reviewer, so UI-driven cleanup is unreliable here.
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+      await threatModelFlow.deleteByNameViaApi(testTmName);
     } finally {
       await context.close();
     }

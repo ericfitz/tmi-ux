@@ -254,7 +254,7 @@ test.describe.serial('Triage Workflows', () => {
       }
       const tmFlow = new ThreatModelFlow(page);
       for (const name of createdTmNames.splice(0)) {
-        await tmFlow.deleteByNameViaApi(name, { missingOk: true }).catch((error: unknown) => {
+        await tmFlow.deleteByNameViaApi(name).catch((error: unknown) => {
           failures.push(String(error));
         });
       }

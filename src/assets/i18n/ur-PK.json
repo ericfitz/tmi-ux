@@ -2012,8 +2012,8 @@
     "noCellsInDiagram": "اس خاکے میں کوئی سیل نہیں ہے۔",
     "noDiagramsInThreatModel": "اس تھریٹ ماڈل میں کوئی خاکے نہیں ہیں۔",
     "notAssociatedWithAsset": "کسی اثاثے سے منسلک نہیں۔",
-    "notAssociatedWithCell": "کسی سیل سے منسلک نہیں۔",
-    "notAssociatedWithDiagram": "کسی خاکے سے منسلک نہیں۔",
+    "notAssociatedWithCell": "کسی سیل سے منسلک نہیں",
+    "notAssociatedWithDiagram": "کسی خاکے سے منسلک نہیں",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2154,6 +2154,7 @@
     "idLabel": "{{common.id}}",
     "importError": "تھریٹ ماڈل درآمد کرنے میں ناکامی: {{error}}۔",
     "importFormatError": "غلط تھریٹ ماڈل فارمیٹ: ضروری فیلڈز غائب ہیں (ID، نام)۔",
+    "importPartial": "تھریٹ ماڈل درآمد ہو گیا، لیکن کچھ آئٹمز درآمد نہیں ہو سکے: {{name}}۔",
     "importSuccess": "تھریٹ ماڈل کامیابی سے درآمد کیا گیا: {{name}}۔",
     "importValidationError": "تھریٹ ماڈل توثیق ناکام: {{errors}}۔",
     "importing": "خطرے کا ماڈل درآمد ہو رہا ہے...",

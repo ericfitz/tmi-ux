@@ -874,7 +874,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         .toPromise();
 
       if (result) {
-        this.navigateToImportedModel(result.model);
+        this.navigateToImportedModel(result.model, result.hasFailures);
       }
     } catch (error) {
       this.logger.error('Failed to import threat model', error);
@@ -888,11 +888,12 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  private navigateToImportedModel(model: ThreatModel): void {
+  private navigateToImportedModel(model: ThreatModel, hasFailures: boolean): void {
+    const key = hasFailures ? 'threatModels.importPartial' : 'threatModels.importSuccess';
     this.snackBar.open(
-      this.transloco.translate('threatModels.importSuccess', { name: model.name }),
+      this.transloco.translate(key, { name: model.name }),
       this.transloco.translate('common.close'),
-      { duration: 3000 },
+      hasFailures ? { duration: 8000, panelClass: ['warning-snackbar'] } : { duration: 3000 },
     );
 
     void this.router.navigate(['/tm', model.id]);

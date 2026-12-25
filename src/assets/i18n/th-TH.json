@@ -2151,6 +2151,7 @@
     "idLabel": "{{common.id}}",
     "importError": "ไม่สามารถนำเข้า Threat Model ได้: {{error}}",
     "importFormatError": "รูปแบบ Threat Model ไม่ถูกต้อง: ขาดฟิลด์ที่จำเป็น (ID, ชื่อ)",
+    "importPartial": "นำเข้าโมเดลภัยคุกคามแล้ว แต่บางรายการนำเข้าไม่สำเร็จ: {{name}}",
     "importSuccess": "นำเข้า Threat Model สำเร็จ: {{name}}",
     "importValidationError": "การตรวจสอบ Threat Model ล้มเหลว: {{errors}}",
     "importing": "กำลังนำเข้าแบบจำลองภัยคุกคาม...",

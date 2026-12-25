@@ -41,7 +41,7 @@ test.describe.serial('DFD edge bend', () => {
 
   test.afterAll(async () => {
     try {
-      await threatModelFlow.deleteByNameViaApi(tmName, { missingOk: true });
+      await threatModelFlow.deleteByNameViaApi(tmName);
     } finally {
       await context.close();
     }

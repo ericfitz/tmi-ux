@@ -17175,7 +17175,7 @@
         "classes": [],
         "context": "<th mat-header-cell *matHeaderCellDef>{{ 'common.actions' | transloco }}</th>",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 307
+        "line": 309
       },
       {
         "classes": [],
@@ -17517,7 +17517,7 @@
         "classes": [],
         "context": "<span>{{ 'common.addons' | transloco }}</span>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 521
+        "line": 517
       },
       {
         "classes": [],
@@ -17994,13 +17994,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.cancel' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 371
+        "line": 373
       },
       {
         "classes": [],
         "context": "<span [transloco]=\"'common.cancel'\">Close</span>",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 373
+        "line": 375
       },
       {
         "classes": [],
@@ -18030,19 +18030,19 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.cancel' | transloco\"",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 149
+        "line": 180
       },
       {
         "classes": [],
         "context": "{{ 'common.cancel' | transloco }}",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 152
+        "line": 183
       },
       {
         "classes": [],
         "context": "'common.cancel',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 625
+        "line": 687
       },
       {
         "classes": [],
@@ -18227,8 +18227,14 @@
       {
         "classes": [],
         "context": "<mat-label>{{ 'common.cellId' | transloco }}</mat-label>",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 107
+      },
+      {
+        "classes": [],
+        "context": "<mat-label>{{ 'common.cellId' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 496
+        "line": 492
       }
     ]
   },
@@ -18524,13 +18530,13 @@
         "classes": [],
         "context": "this.transloco.translate('common.close'),",
         "file": "src/app/pages/dashboard/dashboard.component.ts",
-        "line": 894
+        "line": 895
       },
       {
         "classes": [],
         "context": "this.snackBar.open(message, this.transloco.translate('common.close'), {",
         "file": "src/app/pages/dashboard/dashboard.component.ts",
-        "line": 902
+        "line": 903
       },
       {
         "classes": [],
@@ -18734,19 +18740,19 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.close' | transloco\"",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 176
+        "line": 207
       },
       {
         "classes": [],
         "context": "{{ 'common.close' | transloco }}",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 178
+        "line": 209
       },
       {
         "classes": [],
         "context": "'common.close',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 627
+        "line": 689
       },
       {
         "classes": [],
@@ -18758,49 +18764,49 @@
         "classes": [],
         "context": "'common.close',",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.spec.ts",
-        "line": 365
+        "line": 366
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 691
+        "line": 686
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 701
+        "line": 696
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close') || 'Close',",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 773
+        "line": 768
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close') || 'Close',",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 782
+        "line": 777
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 809
+        "line": 804
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 852
+        "line": 847
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.close'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 870
+        "line": 865
       },
       {
         "classes": [],
@@ -19076,7 +19082,7 @@
         "classes": [],
         "context": "this.translocoService.translate('common.copiedToClipboard'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 869
+        "line": 864
       },
       {
         "classes": [],
@@ -19571,19 +19577,19 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.delete' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 329
+        "line": 331
       },
       {
         "classes": [],
         "context": "[attr.aria-label]=\"'common.delete' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 331
+        "line": 333
       },
       {
         "classes": [],
         "context": "<span>{{ 'common.delete' | transloco }}</span>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 526
+        "line": 522
       },
       {
         "classes": [],
@@ -19703,7 +19709,7 @@
         "classes": [],
         "context": "this.translocoService.translate('common.deleteFailed') || 'Delete failed',",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 781
+        "line": 776
       }
     ]
   },
@@ -19890,7 +19896,7 @@
         "classes": [],
         "context": "this.translocoService.translate('common.deletedSuccessfully') ||",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 771
+        "line": 766
       }
     ]
   },
@@ -20063,8 +20069,14 @@
       {
         "classes": [],
         "context": "<mat-label>{{ 'common.diagramId' | transloco }}</mat-label>",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 89
+      },
+      {
+        "classes": [],
+        "context": "<mat-label>{{ 'common.diagramId' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 484
+        "line": 480
       }
     ]
   },
@@ -20307,7 +20319,7 @@
         "classes": [],
         "context": "this.dialogTitle = 'common.editThreat';",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 390
+        "line": 397
       }
     ]
   },
@@ -21291,13 +21303,13 @@
         "classes": [],
         "context": "'common.metadataLoadFailed',",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.spec.ts",
-        "line": 364
+        "line": 365
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.metadataLoadFailed'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 808
+        "line": 803
       },
       {
         "classes": [],
@@ -21381,7 +21393,7 @@
         "classes": [],
         "context": "<mat-label>{{ 'common.mitigation' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 456
+        "line": 452
       },
       {
         "classes": [],
@@ -21405,7 +21417,7 @@
         "classes": [],
         "context": "[placeholder]=\"'common.mitigationPlaceholder' | transloco\"",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 462
+        "line": 458
       }
     ]
   },
@@ -21617,7 +21629,7 @@
         "classes": [],
         "context": "<span [transloco]=\"'common.noAddonsAvailable'\">No addons available</span>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 535
+        "line": 531
       },
       {
         "classes": [],
@@ -21917,7 +21929,7 @@
         "classes": [],
         "context": "<mat-option [value]=\"null\">{{ 'common.none' | transloco }}</mat-option>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 282
+        "line": 278
       },
       {
         "classes": [],
@@ -21965,13 +21977,13 @@
         "classes": [],
         "context": "<mat-option [value]=\"null\">{{ 'common.notSet' | transloco }}</mat-option>",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 133
+        "line": 164
       },
       {
         "classes": [],
         "context": "<mat-option [value]=\"null\">{{ 'common.notSet' | transloco }}</mat-option>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 257
+        "line": 253
       },
       {
         "classes": [],
@@ -22031,7 +22043,7 @@
         "classes": [],
         "context": "'common.objectTypes.asset',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 620
+        "line": 682
       },
       {
         "classes": [],
@@ -23213,7 +23225,7 @@
         "classes": [],
         "context": "objectName: `${this.translocoService.translate('common.objectTypes.threat')}: ${this.threat.name} (${this.threat.id})`,",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 827
+        "line": 822
       },
       {
         "classes": [],
@@ -23607,7 +23619,7 @@
         "classes": [],
         "context": ": ('common.permissions' | transloco)",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 84
+        "line": 86
       },
       {
         "classes": [],
@@ -23631,7 +23643,7 @@
         "classes": [],
         "context": "<mat-label>{{ 'common.priority' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 280
+        "line": 276
       },
       {
         "classes": [],
@@ -23790,7 +23802,7 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.readOnly' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 91
+        "line": 93
       },
       {
         "classes": [],
@@ -23868,7 +23880,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.readOnlyTooltip' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 90
+        "line": 92
       },
       {
         "classes": [],
@@ -23996,13 +24008,13 @@
         "classes": [],
         "context": "<span class=\"info-label\">{{ 'common.roles.owner' | transloco }}:</span>",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 102
+        "line": 104
       },
       {
         "classes": [],
         "context": "'common.roles.owner' | transloco",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 287
+        "line": 289
       }
     ]
   },
@@ -24026,7 +24038,7 @@
         "classes": [],
         "context": "'common.roles.reader' | transloco",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 293
+        "line": 295
       }
     ]
   },
@@ -24050,7 +24062,7 @@
         "classes": [],
         "context": "'common.roles.writer' | transloco",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 290
+        "line": 292
       }
     ]
   },
@@ -24177,13 +24189,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.save' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 383
+        "line": 385
       },
       {
         "classes": [],
         "context": "<span [transloco]=\"'common.save'\">Save</span>",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 385
+        "line": 387
       },
       {
         "classes": [],
@@ -24201,19 +24213,19 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.save' | transloco\"",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 162
+        "line": 193
       },
       {
         "classes": [],
         "context": "{{ 'common.save' | transloco }}",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 165
+        "line": 196
       },
       {
         "classes": [],
         "context": "'common.save',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 626
+        "line": 688
       },
       {
         "classes": [],
@@ -24315,13 +24327,13 @@
         "classes": [],
         "context": "this.translocoService.translate('common.saveFailed'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 700
+        "line": 695
       },
       {
         "classes": [],
         "context": "this.translocoService.translate('common.saveFailed'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 851
+        "line": 846
       }
     ]
   },
@@ -24345,7 +24357,7 @@
         "classes": [],
         "context": "this.translocoService.translate('common.savedSuccessfully'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 690
+        "line": 685
       }
     ]
   },
@@ -24373,7 +24385,7 @@
         "classes": [],
         "context": "<mat-label>{{ 'common.score' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 267
+        "line": 263
       },
       {
         "classes": [],
@@ -24581,19 +24593,19 @@
         "classes": [],
         "context": "<mat-label>{{ 'common.severity' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 127
+        "line": 158
       },
       {
         "classes": [],
         "context": "'common.severity',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 623
+        "line": 685
       },
       {
         "classes": [],
         "context": "<mat-label>{{ 'common.severity' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 255
+        "line": 251
       },
       {
         "classes": [],
@@ -24795,7 +24807,7 @@
         "classes": [],
         "context": "{{ 'common.subjectTypes.group' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 172
+        "line": 174
       }
     ]
   },
@@ -24813,7 +24825,7 @@
         "classes": [],
         "context": "{{ 'common.subjectTypes.user' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 164
+        "line": 166
       }
     ]
   },
@@ -24879,19 +24891,19 @@
         "classes": [],
         "context": "<mat-label>{{ 'common.threatDescription' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 90
+        "line": 121
       },
       {
         "classes": [],
         "context": "'common.threatDescription',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 621
+        "line": 683
       },
       {
         "classes": [],
         "context": "<mat-label>{{ 'common.threatDescription' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 226
+        "line": 222
       }
     ]
   },
@@ -24909,13 +24921,13 @@
         "classes": [],
         "context": "placeholder=\"{{ 'common.threatDescriptionPlaceholder' | transloco }}\"",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 96
+        "line": 127
       },
       {
         "classes": [],
         "context": "[placeholder]=\"'common.threatDescriptionPlaceholder' | transloco\"",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 231
+        "line": 227
       }
     ]
   },
@@ -24946,7 +24958,7 @@
         "classes": [],
         "context": "'common.threatName',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 619
+        "line": 681
       },
       {
         "classes": [],
@@ -24970,13 +24982,13 @@
         "classes": [],
         "context": "<mat-label>{{ 'common.threatType' | transloco }}</mat-label>",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 110
+        "line": 141
       },
       {
         "classes": [],
         "context": "'common.threatType',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 622
+        "line": 684
       },
       {
         "classes": [],
@@ -25068,7 +25080,7 @@
         "classes": [],
         "context": "{{ 'common.type' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 131
+        "line": 133
       }
     ]
   },
@@ -25110,7 +25122,7 @@
         "classes": [],
         "context": "this.translocoService.translate('common.unsavedChangesWarning') ||",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 659
+        "line": 654
       },
       {
         "classes": [],
@@ -25303,15 +25315,15 @@
       },
       {
         "classes": [],
-        "context": "{{ 'common.validation.maxLength' | transloco: { max: 100 } }}",
+        "context": "{{ 'common.validation.maxLength' | transloco: { max: 256 } }}",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
         "line": 68
       },
       {
         "classes": [],
-        "context": "{{ 'common.validation.maxLength' | transloco: { max: 500 } }}",
+        "context": "{{ 'common.validation.maxLength' | transloco: { max: 2048 } }}",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
-        "line": 101
+        "line": 132
       },
       {
         "classes": [],
@@ -25323,13 +25335,13 @@
         "classes": [],
         "context": "{{ 'common.validation.maxLength' | transloco: { max: 2048 } }}",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 236
+        "line": 232
       },
       {
         "classes": [],
         "context": "{{ 'common.validation.maxLength' | transloco: { max: 1024 } }}",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 466
+        "line": 462
       },
       {
         "classes": [],
@@ -25818,7 +25830,7 @@
         "classes": [],
         "context": "? ('common.viewPermissions' | transloco)",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 83
+        "line": 85
       }
     ]
   },
@@ -25836,7 +25848,7 @@
         "classes": [],
         "context": "this.dialogTitle = 'common.viewThreat';",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 392
+        "line": 399
       }
     ]
   },
@@ -28894,7 +28906,7 @@
         "classes": [],
         "context": "{{ 'cvssCalculator.openCalculator' | transloco }}",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 437
+        "line": 433
       }
     ]
   },
@@ -29166,7 +29178,7 @@
         "classes": [],
         "context": "{{ 'cwePicker.addCwe' | transloco }}",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 393
+        "line": 389
       }
     ]
   },
@@ -29202,7 +29214,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'cwePicker.chooseCwe' | transloco\"",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 389
+        "line": 385
       }
     ]
   },
@@ -33753,19 +33765,19 @@
         "classes": [],
         "context": "expect(msg).toBe('documentSources.callback.error');",
         "file": "src/app/core/services/content-token.service.spec.ts",
-        "line": 216
+        "line": 229
       },
       {
         "classes": [],
         "context": "expect(mockTransloco.translate).toHaveBeenCalledWith('documentSources.callback.error', {",
         "file": "src/app/core/services/content-token.service.spec.ts",
-        "line": 217
+        "line": 230
       },
       {
         "classes": [],
         "context": ": transloco.translate('documentSources.callback.error', {",
         "file": "src/app/core/services/content-token.service.ts",
-        "line": 164
+        "line": 169
       },
       {
         "classes": [],
@@ -33827,25 +33839,25 @@
         "classes": [],
         "context": "expect(msg).toBe('documentSources.callback.notConfigured');",
         "file": "src/app/core/services/content-token.service.spec.ts",
-        "line": 204
+        "line": 217
       },
       {
         "classes": [],
         "context": "expect(mockTransloco.translate).toHaveBeenCalledWith('documentSources.callback.notConfigured', {",
         "file": "src/app/core/services/content-token.service.spec.ts",
-        "line": 205
+        "line": 218
       },
       {
         "classes": [],
         "context": "expect(mockTransloco.translate).toHaveBeenCalledWith('documentSources.callback.notConfigured', {",
         "file": "src/app/core/services/content-token.service.spec.ts",
-        "line": 229
+        "line": 242
       },
       {
         "classes": [],
         "context": "? transloco.translate('documentSources.callback.notConfigured', { source: sourceName })",
         "file": "src/app/core/services/content-token.service.ts",
-        "line": 163
+        "line": 168
       },
       {
         "classes": [],
@@ -34119,7 +34131,7 @@
         "classes": [],
         "context": "key === 'documentSources.googleDrive.name' ? 'Google Drive' : key,",
         "file": "src/app/core/services/content-token.service.spec.ts",
-        "line": 193
+        "line": 206
       },
       {
         "classes": [],
@@ -34799,7 +34811,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.cannotEmbedIntoTextBox';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1634
+        "line": 1665
       }
     ]
   },
@@ -34817,7 +34829,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.circularEmbeddingPrevented';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1636
+        "line": 1667
       }
     ]
   },
@@ -34835,7 +34847,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.securityBoundaryRestriction';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1638
+        "line": 1669
       }
     ]
   },
@@ -43020,7 +43032,7 @@
         "classes": [],
         "context": "{{ 'ssvcCalculator.openCalculator' | transloco }}",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 320
+        "line": 316
       }
     ]
   },
@@ -48819,30 +48831,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -48861,7 +48873,7 @@
         "classes": [],
         "context": "{{ 'threatEditor.addMapping' | transloco }}",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 356
+        "line": 352
       }
     ]
   },
@@ -48879,13 +48891,13 @@
         "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136
+        "line": 158
       },
       {
         "classes": [],
         "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367
+        "line": 374
       }
     ]
   },
@@ -48905,7 +48917,7 @@
         ],
         "context": "<span class=\"mapping-label\">{{ 'threatEditor.cvss' | transloco }}</span>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 403
+        "line": 399
       }
     ]
   },
@@ -48963,30 +48975,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49045,30 +49057,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49127,30 +49139,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49209,30 +49221,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49253,7 +49265,7 @@
         ],
         "context": "<span class=\"mapping-label\">{{ 'threatEditor.cweMappings' | transloco }}</span>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 364
+        "line": 360
       }
     ]
   },
@@ -49309,7 +49321,7 @@
         ],
         "context": "<span class=\"mapping-label\">{{ 'threatEditor.frameworkMappings' | transloco }}</span>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 329
+        "line": 325
       }
     ]
   },
@@ -49363,7 +49375,7 @@
         "classes": [],
         "context": "<mat-hint>{{ 'threatEditor.noCellsInDiagram' | transloco }}</mat-hint>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 508
+        "line": 504
       }
     ]
   },
@@ -49381,7 +49393,7 @@
         "classes": [],
         "context": "<mat-hint>{{ 'threatEditor.noDiagramsInThreatModel' | transloco }}</mat-hint>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 491
+        "line": 487
       }
     ]
   },
@@ -49399,19 +49411,19 @@
         "classes": [],
         "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258
+        "line": 264
       },
       {
         "classes": [],
         "context": "'threatEditor.notAssociatedWithAsset',",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 624
+        "line": 686
       },
       {
         "classes": [],
         "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 422
+        "line": 427
       }
     ]
   },
@@ -49422,20 +49434,26 @@
     "found_by": "fully-qualified",
     "needs_translator_comment": false,
     "surfaces": [
-      "general"
+      "label"
     ],
     "uses": [
       {
         "classes": [],
-        "context": "label: this.translocoService.translate('threatEditor.notAssociatedWithCell'),",
-        "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 410
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110
       },
       {
         "classes": [],
         "context": "label: this.translocoService.translate('threatEditor.notAssociatedWithCell'),",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
-        "line": 491
+        "line": 415
+      },
+      {
+        "classes": [],
+        "context": "label: this.translocoService.translate('threatEditor.notAssociatedWithCell'),",
+        "file": "src/app/pages/tm/components/threat-page/threat-page.component.ts",
+        "line": 500
       }
     ]
   },
@@ -49446,9 +49464,15 @@
     "found_by": "fully-qualified",
     "needs_translator_comment": false,
     "surfaces": [
-      "general"
+      "label"
     ],
     "uses": [
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96
+      },
       {
         "classes": [],
         "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithDiagram'),",
@@ -49471,7 +49495,7 @@
         "classes": [],
         "context": "'threatEditor.sections.classification' | transloco",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 247
+        "line": 243
       }
     ]
   },
@@ -49507,7 +49531,7 @@
         "classes": [],
         "context": "'threatEditor.sections.diagramReferences' | transloco",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 477
+        "line": 473
       }
     ]
   },
@@ -49525,7 +49549,7 @@
         "classes": [],
         "context": "'threatEditor.sections.mitigation' | transloco",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 449
+        "line": 445
       }
     ]
   },
@@ -49561,7 +49585,7 @@
         "classes": [],
         "context": "<mat-hint>{{ 'threatEditor.selectDiagramFirst' | transloco }}</mat-hint>",
         "file": "src/app/pages/tm/components/threat-page/threat-page.component.html",
-        "line": 506
+        "line": 502
       }
     ]
   },
@@ -49619,30 +49643,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49701,30 +49725,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49783,30 +49807,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49865,30 +49889,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -49947,30 +49971,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50029,30 +50053,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50111,30 +50135,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50193,30 +50217,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50275,30 +50299,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50357,30 +50381,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50457,30 +50481,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50593,30 +50617,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50675,30 +50699,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50775,30 +50799,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50875,30 +50899,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -50957,30 +50981,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51039,30 +51063,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51121,30 +51145,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51203,30 +51227,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51285,30 +51309,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51367,30 +51391,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51449,30 +51473,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51531,30 +51555,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51613,30 +51637,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51695,30 +51719,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51777,30 +51801,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51859,30 +51883,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -51941,30 +51965,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52023,30 +52047,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52105,30 +52129,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52187,30 +52211,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52269,30 +52293,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52351,30 +52375,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52433,30 +52457,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52515,30 +52539,30 @@
       },
       {
         "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithDiagram' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 96,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
+        "context": "{{ 'threatEditor.notAssociatedWithCell' | transloco }}",
+        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.html",
+        "line": 110,
+        "partial_match": "medium"
+      },
+      {
+        "classes": [],
         "context": "expect(component.dialogTitle).toBe('threatEditor.createNewThreat');",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.spec.ts",
-        "line": 136,
+        "line": 158,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "this.severityOptions = getFieldOptions('threatEditor.threatSeverity', this.translocoService);",
         "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 247,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "name: this.translocoService.translate('threatEditor.notAssociatedWithAsset'),",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 258,
-        "partial_match": "medium"
-      },
-      {
-        "classes": [],
-        "context": "this.dialogTitle = 'threatEditor.createNewThreat';",
-        "file": "src/app/pages/tm/components/threat-editor-dialog/threat-editor-dialog.component.ts",
-        "line": 367,
+        "line": 253,
         "partial_match": "medium"
       }
     ]
@@ -52557,13 +52581,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'threatModels.addPermission' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 360
+        "line": 362
       },
       {
         "classes": [],
         "context": "<span [transloco]=\"'threatModels.addPermission'\">Add Permission</span>",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 363
+        "line": 365
       }
     ]
   },
@@ -53411,6 +53435,24 @@
       }
     ]
   },
+  "threatModels.importPartial": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "const key = hasFailures ? 'threatModels.importPartial' : 'threatModels.importSuccess';",
+        "file": "src/app/pages/dashboard/dashboard.component.ts",
+        "line": 892
+      }
+    ]
+  },
   "threatModels.importSuccess": {
     "ambiguous_word": false,
     "confidence": "high",
@@ -53423,9 +53465,9 @@
     "uses": [
       {
         "classes": [],
-        "context": "this.transloco.translate('threatModels.importSuccess', { name: model.name }),",
+        "context": "const key = hasFailures ? 'threatModels.importPartial' : 'threatModels.importSuccess';",
         "file": "src/app/pages/dashboard/dashboard.component.ts",
-        "line": 893
+        "line": 892
       }
     ]
   },
@@ -53607,7 +53649,7 @@
         "classes": [],
         "context": "{{ 'threatModels.noPermissions' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 347
+        "line": 349
       }
     ]
   },
@@ -53743,7 +53785,7 @@
         "classes": [],
         "context": "{{ 'threatModels.permissionsProvider' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 194
+        "line": 196
       }
     ]
   },
@@ -53767,7 +53809,7 @@
         "classes": [],
         "context": "return 'threatModels.permissionsProviderPrincipalUnsupported';",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 877
+        "line": 886
       }
     ]
   },
@@ -53785,7 +53827,7 @@
         "classes": [],
         "context": "{{ 'threatModels.permissionsRole' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 275
+        "line": 277
       }
     ]
   },
@@ -53803,7 +53845,7 @@
         "classes": [],
         "context": "{{ 'threatModels.permissionsSubject' | transloco }}",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 234
+        "line": 236
       }
     ]
   },
@@ -53821,7 +53863,7 @@
         "classes": [],
         "context": "? 'threatModels.permissionsSubjectPlaceholderGroup'",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 783
+        "line": 785
       }
     ]
   },
@@ -53839,7 +53881,7 @@
         "classes": [],
         "context": ": 'threatModels.permissionsSubjectPlaceholderUser';",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 784
+        "line": 786
       }
     ]
   },
@@ -53869,7 +53911,7 @@
         "classes": [],
         "context": "return 'threatModels.permissionsSubjectRequired';",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 879
+        "line": 888
       }
     ]
   },
@@ -54422,13 +54464,13 @@
         "classes": [],
         "context": "[matTooltip]=\"'threatModels.setAsOwner' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 315
+        "line": 317
       },
       {
         "classes": [],
         "context": "[attr.aria-label]=\"'threatModels.setAsOwner' | transloco\"",
         "file": "src/app/pages/tm/components/permissions-dialog/permissions-dialog.component.ts",
-        "line": 320
+        "line": 322
       }
     ]
   },

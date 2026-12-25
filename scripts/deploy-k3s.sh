@@ -64,7 +64,8 @@ echo ""
 
 # Pre-flight: the cluster must be reachable and the registry service present.
 kubectl --context "$K3S_CONTEXT" get svc registry -n "$NAMESPACE" >/dev/null
-if ! docker info 2>/dev/null | grep -A5 "Insecure Registries" | grep -q "$K3S_REGISTRY"; then
+INSECURE_REGISTRIES=$(docker info 2>/dev/null | grep -A5 "Insecure Registries" || true)
+if ! grep -q "$K3S_REGISTRY" <<<"$INSECURE_REGISTRIES"; then
   echo "Docker daemon does not list ${K3S_REGISTRY} as an insecure registry; push will fail." >&2
   echo "See the tmi repo's k3s node setup notes." >&2
   exit 1

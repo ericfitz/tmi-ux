@@ -2007,8 +2007,8 @@
     "noCellsInDiagram": "이 다이어그램에 셀이 없습니다.",
     "noDiagramsInThreatModel": "이 위협 모델에 다이어그램이 없습니다.",
     "notAssociatedWithAsset": "자산과 연결되지 않음.",
-    "notAssociatedWithCell": "셀과 연결되지 않음.",
-    "notAssociatedWithDiagram": "다이어그램과 연결되지 않음.",
+    "notAssociatedWithCell": "셀과 연결되지 않음",
+    "notAssociatedWithDiagram": "다이어그램과 연결되지 않음",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2149,6 +2149,7 @@
     "idLabel": "{{common.id}}",
     "importError": "위협 모델 가져오기 실패: {{error}}.",
     "importFormatError": "잘못된 위협 모델 형식: 필수 필드 누락 (ID, name).",
+    "importPartial": "위협 모델을 가져왔지만 일부 항목을 가져오지 못했습니다: {{name}}.",
     "importSuccess": "위협 모델을 성공적으로 가져왔습니다: {{name}}.",
     "importValidationError": "위협 모델 유효성 검사 실패: {{errors}}.",
     "importing": "위협 모델 가져오는 중...",

@@ -36,7 +36,7 @@ test.describe.serial('Team Workflows', () => {
   test.afterAll(async () => {
     try {
       for (const name of [testTeamName, updatedTeamName, relatedTeamName]) {
-        await deleteByNameViaApi(page, 'teams', name, { missingOk: true });
+        await deleteByNameViaApi(page, 'teams', name);
       }
     } finally {
       await context.close();

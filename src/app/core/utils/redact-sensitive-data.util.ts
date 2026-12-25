@@ -24,8 +24,8 @@ const PROTOTYPE_POLLUTION_KEYS = new Set(['__proto__', 'constructor', 'prototype
 export interface RedactOptions {
   /**
    * When true, Authorization headers get special handling:
-   * Bearer tokens show the prefix ("Bearer ****...****") while
-   * other authorization values are fully redacted with token masking.
+   * Bearer tokens keep the scheme ("Bearer [REDACTED]") while
+   * other authorization values are replaced entirely.
    */
   isHeaderContext?: boolean;
 }
@@ -63,16 +63,13 @@ function redactValue(key: string, value: unknown, options: RedactOptions): unkno
   const isAuthorizationField = lowerKey === 'authorization';
 
   if (isAuthorizationField && options.isHeaderContext) {
-    if (typeof value === 'string' && value.length > 0) {
-      return value.startsWith('Bearer ')
-        ? `Bearer ${redactToken(value.substring(7))}`
-        : redactToken(value);
-    }
-    return '[REDACTED]';
+    return typeof value === 'string' && value.startsWith('Bearer ')
+      ? 'Bearer [REDACTED]'
+      : '[REDACTED]';
   }
 
   if (SENSITIVE_KEYS.some(sensitiveKey => lowerKey.includes(sensitiveKey))) {
-    return typeof value === 'string' && value.length > 0 ? redactToken(value) : '[REDACTED]';
+    return '[REDACTED]';
   }
 
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
@@ -80,21 +77,4 @@ function redactValue(key: string, value: unknown, options: RedactOptions): unkno
   }
 
   return value;
-}
-
-/**
- * Redact a token while showing first and last few characters for debugging.
- * Tokens 8 characters or shorter are fully redacted.
- *
- * @param token The token string to redact
- * @returns Redacted token string (e.g., "abcd************wxyz")
- */
-export function redactToken(token: string): string {
-  if (token.length <= 8) {
-    return '[REDACTED]';
-  }
-  const start = token.substring(0, 4);
-  const end = token.substring(token.length - 4);
-  const middle = '*'.repeat(Math.min(12, token.length - 8));
-  return `${start}${middle}${end}`;
 }

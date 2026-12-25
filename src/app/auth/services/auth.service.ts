@@ -921,9 +921,7 @@ export class AuthService {
 
       // Enforce strict CSRF state validation for all flows
       if (!decodedStoredState || decodedStoredState.csrf !== decodedReceivedState.csrf) {
-        this.logger.error(
-          `State parameter mismatch for ${providerId || 'unknown'} provider: received CSRF "${decodedReceivedState.csrf}", stored CSRF "${decodedStoredState?.csrf}"`,
-        );
+        this.logger.error(`State parameter mismatch for ${providerId || 'unknown'} provider`);
         this.handleAuthError({
           code: 'invalid_state',
           message: 'Invalid state parameter, possible CSRF attack',

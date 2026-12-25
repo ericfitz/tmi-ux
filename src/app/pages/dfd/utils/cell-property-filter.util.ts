@@ -12,6 +12,7 @@
 
 import { Cell } from '../../../core/types/websocket-message.types';
 import type { components } from '@app/generated/api-types';
+import { filterMetadataList } from '../../tm/services/import/api-shape-filters';
 
 /**
  * Properties that should NOT trigger history recording or persistence
@@ -763,7 +764,6 @@ function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown
   return filtered;
 }
 
-type ApiMetadata = components['schemas']['Metadata'];
 type ApiPoint = components['schemas']['Point'];
 type ApiEdgeTerminal = components['schemas']['EdgeTerminal'];
 type ApiPortConfiguration = components['schemas']['PortConfiguration'];
@@ -791,7 +791,6 @@ const EDGE_TERMINAL_KEYS = { cell: true, port: true } as const satisfies Record<
   keyof ApiEdgeTerminal,
   true
 >;
-const METADATA_KEYS = { key: true, value: true } as const satisfies Record<keyof ApiMetadata, true>;
 const POINT_KEYS = { x: true, y: true } as const satisfies Record<keyof ApiPoint, true>;
 const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies Record<
   keyof ApiPortConfiguration,
@@ -901,13 +900,7 @@ function filterCellData(
   }
   const { _metadata, ...rest } = data;
   if (Array.isArray(_metadata)) {
-    return {
-      ...rest,
-      _metadata: _metadata
-        .filter(isPlainObject)
-        .map(item => pickKeys(item, Object.keys(METADATA_KEYS)))
-        .filter(item => item['value'] !== ''),
-    };
+    return { ...rest, _metadata: filterMetadataList(_metadata) };
   }
   if (logger) {
     logger.warn(`Invalid 'data._metadata' removed from cell`, { cellId, property: '_metadata' });

@@ -8,18 +8,16 @@ export type NamedCollection = 'threat_models' | 'teams' | 'projects';
  * Deletes every entity with this exact name through the API, using the page's
  * session. Unlike the UI, this does not depend on list filters or pagination.
  *
- * Throws when the list or a DELETE fails, or when nothing matched, so a leak is
- * visible. With `missingOk`, finding nothing is success: use it in after-hooks,
- * where the test may have failed before creating the entity.
+ * Throws when the list or a DELETE fails, so a leak is visible. Finding nothing
+ * is success: the test may have failed before creating the entity.
  */
 export async function deleteByNameViaApi(
   page: Page,
   collection: NamedCollection,
   name: string,
-  options: { missingOk?: boolean } = {},
 ): Promise<void> {
   const reason = await page.evaluate(
-    async ({ api, collection, name, missingOk }) => {
+    async ({ api, collection, name }) => {
       const list = await fetch(`${api}/${collection}?limit=100&name=${encodeURIComponent(name)}`, {
         credentials: 'include',
       });
@@ -29,7 +27,6 @@ export async function deleteByNameViaApi(
         { id: string; name: string }[] | undefined
       >;
       const matches = (body[collection] ?? []).filter(item => item.name === name);
-      if (matches.length === 0) return missingOk ? '' : 'nothing matched the name';
       for (const { id } of matches) {
         const res = await fetch(`${api}/${collection}/${id}`, {
           method: 'DELETE',
@@ -39,7 +36,7 @@ export async function deleteByNameViaApi(
       }
       return '';
     },
-    { api: testConfig.apiUrl, collection, name, missingOk: options.missingOk ?? false },
+    { api: testConfig.apiUrl, collection, name },
   );
   if (reason) {
     throw new Error(`Failed to clean up ${collection} "${name}": ${reason}`);

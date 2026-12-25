@@ -2009,8 +2009,8 @@
     "noCellsInDiagram": "此图表没有单元格。",
     "noDiagramsInThreatModel": "此威胁模型没有图表。",
     "notAssociatedWithAsset": "未关联资产。",
-    "notAssociatedWithCell": "未关联单元格。",
-    "notAssociatedWithDiagram": "未关联图表。",
+    "notAssociatedWithCell": "未关联单元格",
+    "notAssociatedWithDiagram": "未关联图表",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2151,6 +2151,7 @@
     "idLabel": "{{common.id}}",
     "importError": "导入威胁模型失败：{{error}}。",
     "importFormatError": "无效的威胁模型格式：缺少必填字段（ID、name）。",
+    "importPartial": "威胁模型已导入，但部分项目导入失败：{{name}}。",
     "importSuccess": "威胁模型导入成功：{{name}}。",
     "importValidationError": "威胁模型验证失败：{{errors}}。",
     "importing": "正在导入威胁模型...",

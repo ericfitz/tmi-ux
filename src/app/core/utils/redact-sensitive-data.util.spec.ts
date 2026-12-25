@@ -1,28 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { redactSensitiveData, redactToken } from './redact-sensitive-data.util';
-
-describe('redactToken', () => {
-  it('should fully redact tokens 8 chars or shorter', () => {
-    expect(redactToken('short')).toBe('[REDACTED]');
-    expect(redactToken('12345678')).toBe('[REDACTED]');
-  });
-
-  it('should show first 4 and last 4 characters for longer tokens', () => {
-    const result = redactToken('abcdefghijklmnop');
-    expect(result).toMatch(/^abcd\*+mnop$/);
-  });
-
-  it('should cap middle masking at 12 asterisks', () => {
-    const longToken = 'a'.repeat(100);
-    const result = redactToken(longToken);
-    expect(result).toBe('aaaa************aaaa');
-  });
-
-  it('should handle 9-char token (minimum partial redaction)', () => {
-    const result = redactToken('123456789');
-    expect(result).toBe('1234*6789');
-  });
-});
+import { redactSensitiveData } from './redact-sensitive-data.util';
 
 describe('redactSensitiveData', () => {
   it('should return non-object input as-is', () => {
@@ -69,8 +46,8 @@ describe('redactSensitiveData', () => {
       x_api_key_header: 'key-value-12345',
     }) as Record<string, unknown>;
 
-    expect(result['my_password_field']).toMatch(/^.{4}\*+.{4}$/);
-    expect(result['x_api_key_header']).toMatch(/^.{4}\*+.{4}$/);
+    expect(result['my_password_field']).toBe('[REDACTED]');
+    expect(result['x_api_key_header']).toBe('[REDACTED]');
   });
 
   it('should case-insensitively match sensitive keys', () => {

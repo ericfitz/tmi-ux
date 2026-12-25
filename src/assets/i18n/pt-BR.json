@@ -2044,8 +2044,8 @@
     "noCellsInDiagram": "Este diagrama não possui células.",
     "noDiagramsInThreatModel": "Este modelo de ameaças não possui diagramas.",
     "notAssociatedWithAsset": "Não associado a um ativo.",
-    "notAssociatedWithCell": "Não associado a uma célula.",
-    "notAssociatedWithDiagram": "Não associado a um diagrama.",
+    "notAssociatedWithCell": "Não associado a uma célula",
+    "notAssociatedWithDiagram": "Não associado a um diagrama",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2186,6 +2186,7 @@
     "idLabel": "{{common.id}}",
     "importError": "Falha ao importar modelo de ameaças: {{error}}.",
     "importFormatError": "Formato de modelo de ameaças inválido: campos obrigatórios ausentes (ID, nome).",
+    "importPartial": "Modelo de ameaças importado, mas alguns itens não puderam ser importados: {{name}}.",
     "importSuccess": "Modelo de ameaças importado com sucesso: {{name}}.",
     "importValidationError": "Falha na validação do modelo de ameaças: {{errors}}.",
     "importing": "Importando modelo de ameacas...",

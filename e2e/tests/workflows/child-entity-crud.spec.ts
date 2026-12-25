@@ -32,7 +32,7 @@ test.describe.serial('Child Entity CRUD', () => {
 
   test.afterAll(async () => {
     try {
-      await tmFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+      await tmFlow.deleteByNameViaApi(testTmName);
     } finally {
       await context.close();
     }

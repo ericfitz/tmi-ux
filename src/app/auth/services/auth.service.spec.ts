@@ -677,6 +677,9 @@ describe('AuthService', () => {
 
       result$.subscribe(result => {
         expect(result).toBe(false);
+        expect(JSON.stringify(loggerService.error.mock.calls)).not.toContain(
+          'original-state-value',
+        );
         expect(handleAuthErrorSpy).toHaveBeenCalledWith({
           code: 'invalid_state',
           message: 'Invalid state parameter, possible CSRF attack',

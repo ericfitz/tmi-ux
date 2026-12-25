@@ -2012,8 +2012,8 @@
     "noCellsInDiagram": "এই ডায়াগ্রামে কোনো সেল নেই।",
     "noDiagramsInThreatModel": "এই হুমকি মডেলে কোনো ডায়াগ্রাম নেই।",
     "notAssociatedWithAsset": "কোনো সম্পদের সাথে সংযুক্ত নয়।",
-    "notAssociatedWithCell": "কোনো সেলের সাথে সংযুক্ত নয়।",
-    "notAssociatedWithDiagram": "কোনো ডায়াগ্রামের সাথে সংযুক্ত নয়।",
+    "notAssociatedWithCell": "কোনো সেলের সাথে সংযুক্ত নয়",
+    "notAssociatedWithDiagram": "কোনো ডায়াগ্রামের সাথে সংযুক্ত নয়",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2154,6 +2154,7 @@
     "idLabel": "{{common.id}}",
     "importError": "Threat model আমদানি করতে ব্যর্থ হয়েছে: {{error}}।",
     "importFormatError": "অবৈধ threat model ফরম্যাট: প্রয়োজনীয় ক্ষেত্র অনুপস্থিত (ID, নাম)।",
+    "importPartial": "থ্রেট মডেল ইমপোর্ট হয়েছে, কিন্তু কিছু আইটেম ইমপোর্ট করা যায়নি: {{name}}।",
     "importSuccess": "Threat model সফলভাবে আমদানি করা হয়েছে: {{name}}।",
     "importValidationError": "Threat model যাচাইকরণ ব্যর্থ হয়েছে: {{errors}}।",
     "importing": "থ্রেট মডেল ইম্পোর্ট করা হচ্ছে...",
