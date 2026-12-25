@@ -162,6 +162,8 @@ type ExportFormat = 'png' | 'jpeg' | 'svg';
     AppDiagramService, // Diagram data management service
     AppDiagramLoadingService, // Diagram loading service
     AppRemoteOperationHandler, // Remote operation handler service
+    // Keep AppHistoryService before WebSocketPersistenceStrategy: closing the
+    // editor broadcasts the last edit, and services are destroyed in this order.
     AppHistoryService, // Custom history service for undo/redo
     AppGraphOperationManager, // Operation manager service
     AppPersistenceCoordinator, // Simplified persistence coordination service

@@ -481,7 +481,7 @@ export class AppHistoryService implements OnDestroy {
    * Returns number of operations undone
    */
   undoUntilOperationId(operationId: string): Observable<{ undoCount: number; success: boolean }> {
-    // A pending edit is newer than the target, so it is undone too.
+    // A pending edit is newer than the target, so outside a gesture it is undone too.
     this.flushPending();
 
     // First, scan to verify the operation exists

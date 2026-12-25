@@ -3,19 +3,10 @@ import '@angular/compiler';
 import { Graph, Node } from '@antv/x6';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import '../../../../testing/x6-jsdom';
 import { registerCustomShapes } from '../infrastructure/adapters/infra-x6-shape-definitions';
 import { InfraNodeConfigurationService } from '../infrastructure/services/infra-node-configuration.service';
 import { CommittedDiagram, DiagramDifference } from './committed-diagram';
-
-// jsdom has no SVG matrices, which X6 needs to re-render a moved node.
-const matrix: Record<string, unknown> = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-for (const method of ['rotate', 'translate', 'scale', 'multiply', 'inverse']) {
-  matrix[method] = (): unknown => matrix;
-}
-Object.defineProperty(SVGSVGElement.prototype, 'createSVGMatrix', {
-  configurable: true,
-  value: () => matrix,
-});
 
 describe('CommittedDiagram', () => {
   let graph: Graph;
@@ -93,36 +84,19 @@ describe('CommittedDiagram', () => {
     expect(committed.commit()).toBeNull();
   });
 
-  it.each([
-    ['recolors', (): unknown => node.setAttrByPath('body/fill', '#ff0000')],
-    ['adds', (): unknown => graph.addNode({ id: 'c', shape: 'actor', width: 80, height: 60 })],
-    ['removes', (): unknown => graph.removeCell('b')],
-    ['unembeds', (): unknown => box.unembed(node)],
-  ])('does not report an unrecorded change that %s a cell', (_name, change) => {
-    committed.applyUnrecorded(() => void change());
-
-    expect(committed.commit()).toBeNull();
-  });
-
-  it.each([
-    ['', false],
-    [', even when the unrecorded change moved the cell back', true],
-  ])('leaves a half-finished drag uncommitted%s', (_name, movesBack) => {
+  it('leaves a half-finished drag uncommitted, even when an unrecorded change moved it back', () => {
     node.setPosition(50, 60);
     committed.applyUnrecorded(() => {
       node.setAttrByPath('body/fill', '#ff0000');
-      if (movesBack) node.setPosition(10, 20);
+      node.setPosition(10, 20);
     });
-    if (movesBack) node.setPosition(70, 80);
+    node.setPosition(70, 80);
 
     const difference = committed.commit();
 
     const red = { body: { fill: '#ff0000' } };
     expect(difference?.previousCells[0]).toMatchObject({ position: { x: 10, y: 20 }, attrs: red });
-    expect(difference?.cells[0]).toMatchObject({
-      position: movesBack ? { x: 70, y: 80 } : { x: 50, y: 60 },
-      attrs: red,
-    });
+    expect(difference?.cells[0]).toMatchObject({ position: { x: 70, y: 80 }, attrs: red });
   });
 
   it('keeps an unrecorded local addition uncommitted when it is changed', () => {

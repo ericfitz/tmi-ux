@@ -35,69 +35,6 @@ export const SANITIZE_FROM_CELLS = [
 ] as const;
 
 /**
- * Simple JSON path matcher
- * Supports:
- * - Dot notation: $.attrs.body.filter
- * - Array wildcards: $.ports.items[*].attrs
- * - Object wildcards: $.ports.groups.*.attrs
- * - Prefix matching: $.tools[*] matches tools[0], tools[0].name, etc.
- */
-export class JSONPathMatcher {
-  /**
-   * Convert JSON path to regex pattern
-   * If pattern ends with a wildcard, it matches any path starting with that prefix
-   */
-  private static pathToRegex(path: string, allowPrefixMatch: boolean = true): RegExp {
-    // Remove leading $. if present
-    let pattern = path.replace(/^\$\./, '');
-
-    // Check if pattern ends with a wildcard (for prefix matching)
-    const endsWithWildcard = pattern.endsWith('[*]') || pattern.endsWith('.*');
-
-    // Use placeholders for wildcards before escaping metacharacters
-    // This ensures wildcards are preserved through the escaping process
-    const ARRAY_WILDCARD = '\x00ARRAY_WILDCARD\x00';
-    const OBJECT_WILDCARD = '\x00OBJECT_WILDCARD\x00';
-
-    // Replace wildcards with placeholders
-    pattern = pattern.replace(/\[\*\]/g, ARRAY_WILDCARD);
-    pattern = pattern.replace(/\.\*/g, OBJECT_WILDCARD);
-
-    // Escape all regex metacharacters (including backslashes) for safe regex construction
-    // This prevents regex injection if untrusted input is ever passed to this method
-    pattern = pattern.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-
-    // Restore wildcards with their regex equivalents
-    pattern = pattern.replace(new RegExp(ARRAY_WILDCARD, 'g'), '\\[\\d+\\]');
-    pattern = pattern.replace(new RegExp(OBJECT_WILDCARD, 'g'), '\\.[^.\\[]+');
-
-    // If pattern ends with wildcard and prefix matching is allowed,
-    // match the prefix and anything after it
-    if (endsWithWildcard && allowPrefixMatch) {
-      return new RegExp(`^${pattern}(?:\\.|$)`);
-    }
-
-    // Otherwise, exact match
-    return new RegExp(`^${pattern}$`);
-  }
-
-  /**
-   * Check if a property path matches a JSON path pattern
-   */
-  static matches(propertyPath: string, jsonPathPattern: string): boolean {
-    const regex = this.pathToRegex(jsonPathPattern);
-    return regex.test(propertyPath);
-  }
-
-  /**
-   * Check if any of multiple patterns match
-   */
-  static matchesAny(propertyPath: string, jsonPathPatterns: readonly string[]): boolean {
-    return jsonPathPatterns.some(pattern => this.matches(propertyPath, pattern));
-  }
-}
-
-/**
  * Remove excluded properties from a cell (deep clone and sanitize)
  *
  * Creates a new cell object with excluded properties removed based on
@@ -180,13 +117,6 @@ function removePropertyRecursive(
  */
 export function sanitizeCells(cells: Cell[]): Cell[] {
   return cells.map(cell => sanitizeCell(cell));
-}
-
-/**
- * Check if a specific property path should be sanitized
- */
-export function isPropertySanitized(propertyPath: string): boolean {
-  return JSONPathMatcher.matchesAny(propertyPath, SANITIZE_FROM_CELLS);
 }
 
 // =============================================================================

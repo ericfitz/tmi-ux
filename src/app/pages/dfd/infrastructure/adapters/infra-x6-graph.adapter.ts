@@ -995,8 +995,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Capture old label before changing
     const oldLabel = this.getCellLabel(cell);
 
-    // Batch all label changes into a single history command
-    // This ensures multiple attribute changes are grouped as one undoable operation
+    // Make the attribute changes in one X6 batch
     this._graph.batchUpdate(() => {
       setCellLabel(cell, text);
     });

@@ -55,6 +55,22 @@ import { InfraVisualEffectsService } from '../infrastructure/services/infra-visu
 import { InfraDfdWebsocketAdapter } from '../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { DfdStateStore } from '../state/dfd.state';
 
+function updateNode(
+  nodeId = 'a',
+  source: OperationSource = 'user-interaction',
+  updates: object = {},
+): GraphOperation {
+  return {
+    id: `op-${nodeId}`,
+    type: 'update-node',
+    source,
+    priority: 'normal',
+    timestamp: 0,
+    nodeId,
+    updates,
+  } as GraphOperation;
+}
+
 describe('undo/redo round trip', () => {
   let graph: Graph;
   let container: HTMLElement;
@@ -312,21 +328,11 @@ describe('undo/redo round trip', () => {
   });
 
   it('restores a port label change', async () => {
-    const op = (): GraphOperation =>
-      ({
-        id: 'op',
-        type: 'update-node',
-        source: 'user-interaction',
-        priority: 'normal',
-        timestamp: 0,
-        nodeId: 'a',
-        updates: {},
-      }) as GraphOperation;
     await expectRoundTrip(() => {
       const portId = node.getPorts()[0].id!;
       node.setPortProp(portId, 'attrs/circle/style/visibility', 'visible');
       node.setPortProp(portId, 'label', { text: 'in', position: { name: 'outside' } });
-      return op();
+      return updateNode();
     });
     // Snapshots omit port visibility; restoring one must not show every port.
     expect(node.prop('ports/groups/top/attrs/circle/style/visibility')).toBe('hidden');
@@ -336,20 +342,7 @@ describe('undo/redo round trip', () => {
   it('restores a cleared parent and leaves later changes to other properties alone', async () => {
     const parent = graph.getCellById('b') as Node;
     parent.addChild(node);
-    await firstValueFrom(
-      manager.execute(
-        {
-          id: 'op',
-          type: 'update-node',
-          source: 'user-interaction',
-          priority: 'normal',
-          timestamp: 0,
-          nodeId: 'a',
-          updates: {},
-        } as GraphOperation,
-        context,
-      ),
-    );
+    await firstValueFrom(manager.execute(updateNode(), context));
     history.flushPending();
     node.setData({ _metadata: [{ key: 'later', value: '1' }] });
 
@@ -433,17 +426,7 @@ describe('undo/redo round trip', () => {
       source: OperationSource = 'user-interaction',
       updates: object = {},
     ): void {
-      orchestrator
-        .executeOperation({
-          id: `op-${nodeId}`,
-          type: 'update-node',
-          source,
-          priority: 'normal',
-          timestamp: 0,
-          nodeId,
-          updates,
-        } as GraphOperation)
-        .subscribe();
+      orchestrator.executeOperation(updateNode(nodeId, source, updates)).subscribe();
     }
 
     /** One entry for the edit, which undo takes back and redo applies again. */
@@ -717,20 +700,7 @@ describe('undo/redo round trip', () => {
       expect(history.isGestureActive).toBe(false);
       move();
       release();
-      manager
-        .execute(
-          {
-            id: 'op',
-            type: 'update-node',
-            source: 'user-interaction',
-            priority: 'normal',
-            timestamp: 0,
-            nodeId: 'a',
-            updates: {},
-          } as GraphOperation,
-          context,
-        )
-        .subscribe();
+      manager.execute(updateNode(), context).subscribe();
       await settle();
       expect(history.getUndoStack()).toHaveLength(0);
     });

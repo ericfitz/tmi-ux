@@ -193,8 +193,8 @@ export class AppDfdFacade {
       permissions: [],
     };
 
-    // Execute the operation to record in history
-    // The executor will detect the node already exists and just capture state
+    // The node is already in the graph: completing this operation is what records
+    // it in history
     return this.graphOperationManager.execute(operation, context).pipe(
       tap(result => {
         if (!result.success) {

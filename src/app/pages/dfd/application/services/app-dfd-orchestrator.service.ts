@@ -1345,7 +1345,7 @@ export class AppDfdOrchestrator implements OnDestroy {
     }
 
     this.appHistoryService.record(
-      this._mapToHistoryOperationType(operation.type, operation),
+      this._mapToHistoryOperationType(operation),
       this._generateOperationDescription(operation, result.affectedCellIds.length),
       operation.id,
     );
@@ -1432,10 +1432,6 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _describeUpdateOperation(operation: GraphOperation, cellCount: number): string | null {
     if (operation.type === 'update-node') {
       const { updates } = operation as UpdateNodeOperation;
-      if (updates.position && !updates.size) {
-        return cellCount > 1 ? `Move ${cellCount} Nodes` : 'Move Node';
-      }
-      if (updates.size && !updates.position) return 'Resize Node';
       if (updates.label !== undefined) return 'Edit Label';
       if (updates.properties) {
         return cellCount > 1 ? `Update ${cellCount} Cells` : 'Update Properties';
@@ -1445,7 +1441,6 @@ export class AppDfdOrchestrator implements OnDestroy {
     if (operation.type === 'update-edge') {
       const { updates } = operation as UpdateEdgeOperation;
       if (updates.label !== undefined) return 'Edit Label';
-      if (updates.vertices) return 'Adjust Edge Path';
       if (updates.source || updates.target) return 'Reconnect Edge';
     }
 
@@ -1456,22 +1451,12 @@ export class AppDfdOrchestrator implements OnDestroy {
    * Map GraphOperation type to HistoryOperationType
    * Provides detailed mapping including inference from update operations
    */
-  private _mapToHistoryOperationType(
-    opType: string,
-    operation?: GraphOperation,
-  ): HistoryOperationType {
+  private _mapToHistoryOperationType(operation: GraphOperation): HistoryOperationType {
     // For node update operations, infer more specific history type from what changed
-    if (opType === 'update-node' && operation) {
+    if (operation.type === 'update-node') {
       const updateOp = operation as UpdateNodeOperation;
       const updates = updateOp.updates;
 
-      // Infer specific operation types
-      if (updates.position && !updates.size) {
-        return 'move-node';
-      }
-      if (updates.size && !updates.position) {
-        return 'resize-node';
-      }
       if (updates.label !== undefined) {
         return 'change-label';
       }
@@ -1481,15 +1466,12 @@ export class AppDfdOrchestrator implements OnDestroy {
     }
 
     // For edge update operations, infer more specific history type
-    if (opType === 'update-edge' && operation) {
+    if (operation.type === 'update-edge') {
       const updateOp = operation as UpdateEdgeOperation;
       const updates = updateOp.updates;
 
       if (updates.label !== undefined) {
         return 'change-label';
-      }
-      if (updates.vertices) {
-        return 'change-vertices';
       }
       if (updates.source || updates.target) {
         return 'change-edge-endpoint';
@@ -1508,7 +1490,7 @@ export class AppDfdOrchestrator implements OnDestroy {
       'load-diagram': 'batch', // Load is essentially a batch of adds
     };
 
-    return typeMap[opType] || 'change-properties';
+    return typeMap[operation.type] || 'change-properties';
   }
 
   /**

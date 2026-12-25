@@ -19,16 +19,7 @@ import { AppGraphOperationManager } from './app-graph-operation-manager.service'
 import { RestoreCellsExecutor } from '../executors/restore-cells-executor';
 import { registerCustomShapes } from '../../infrastructure/adapters/infra-x6-shape-definitions';
 import { partialMock } from '@testing/partial-mock';
-
-// jsdom has no SVG matrices, which X6 needs to re-render a moved node.
-const matrix: Record<string, unknown> = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-for (const method of ['rotate', 'translate', 'scale', 'multiply', 'inverse']) {
-  matrix[method] = (): unknown => matrix;
-}
-Object.defineProperty(SVGSVGElement.prototype, 'createSVGMatrix', {
-  configurable: true,
-  value: () => matrix,
-});
+import '../../../../../testing/x6-jsdom';
 
 describe('AppHistoryService', () => {
   let service: AppHistoryService;

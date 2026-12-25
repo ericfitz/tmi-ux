@@ -4,10 +4,8 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import {
-  JSONPathMatcher,
   sanitizeCell,
   sanitizeCells,
-  isPropertySanitized,
   sanitizeCellForApi,
   sanitizeCellsForApi,
   isEdgeShape,
@@ -71,71 +69,6 @@ interface TestCell extends Cell {
 }
 
 describe('Cell Property Filter Utility', () => {
-  describe('JSONPathMatcher', () => {
-    describe('matches()', () => {
-      it('should match simple property paths', () => {
-        expect(JSONPathMatcher.matches('attrs.body.filter', '$.attrs.body.filter')).toBe(true);
-        expect(JSONPathMatcher.matches('attrs.text.filter', '$.attrs.text.filter')).toBe(true);
-        expect(JSONPathMatcher.matches('zIndex', '$.zIndex')).toBe(true);
-      });
-
-      it('should not match different property paths', () => {
-        expect(JSONPathMatcher.matches('attrs.body.fill', '$.attrs.body.filter')).toBe(false);
-        expect(JSONPathMatcher.matches('attrs.line.stroke', '$.attrs.body.filter')).toBe(false);
-      });
-
-      it('should match array wildcard patterns', () => {
-        expect(
-          JSONPathMatcher.matches(
-            'ports.items[0].attrs.circle.style.visibility',
-            '$.ports.items[*].attrs.circle.style.visibility',
-          ),
-        ).toBe(true);
-        expect(
-          JSONPathMatcher.matches(
-            'ports.items[5].attrs.circle.style.visibility',
-            '$.ports.items[*].attrs.circle.style.visibility',
-          ),
-        ).toBe(true);
-        expect(JSONPathMatcher.matches('tools[0].name', '$.tools[*]')).toBe(true);
-      });
-
-      it('should match object wildcard patterns', () => {
-        expect(
-          JSONPathMatcher.matches(
-            'ports.groups.top.attrs.circle.style.visibility',
-            '$.ports.groups.*.attrs.circle.style.visibility',
-          ),
-        ).toBe(true);
-        expect(
-          JSONPathMatcher.matches(
-            'ports.groups.bottom.attrs.circle.style.visibility',
-            '$.ports.groups.*.attrs.circle.style.visibility',
-          ),
-        ).toBe(true);
-      });
-
-      it('should handle paths without leading $. prefix', () => {
-        expect(JSONPathMatcher.matches('zIndex', 'zIndex')).toBe(true);
-        expect(JSONPathMatcher.matches('attrs.body.filter', 'attrs.body.filter')).toBe(true);
-      });
-    });
-
-    describe('matchesAny()', () => {
-      it('should return true if any pattern matches', () => {
-        const patterns = ['$.attrs.body.filter', '$.attrs.text.filter', '$.zIndex'];
-        expect(JSONPathMatcher.matchesAny('attrs.body.filter', patterns)).toBe(true);
-        expect(JSONPathMatcher.matchesAny('zIndex', patterns)).toBe(true);
-      });
-
-      it('should return false if no patterns match', () => {
-        const patterns = ['$.attrs.body.filter', '$.attrs.text.filter'];
-        expect(JSONPathMatcher.matchesAny('attrs.body.stroke', patterns)).toBe(false);
-        expect(JSONPathMatcher.matchesAny('position.x', patterns)).toBe(false);
-      });
-    });
-  });
-
   describe('sanitizeCell()', () => {
     it('should remove visual effect filter properties', () => {
       const cell: Cell = {
@@ -327,22 +260,6 @@ describe('Cell Property Filter Utility', () => {
       expect(sanitized[0]['tools']).toBeUndefined();
       expect(sanitized[1]['zIndex']).toBeUndefined();
       expect(sanitized[1].attrs?.['body']?.filter).toBeUndefined();
-    });
-  });
-
-  describe('isPropertySanitized()', () => {
-    it('should return true for sanitized property paths', () => {
-      expect(isPropertySanitized('attrs.body.filter')).toBe(true);
-      expect(isPropertySanitized('attrs.text.filter')).toBe(true);
-      expect(isPropertySanitized('zIndex')).toBe(true);
-      expect(isPropertySanitized('tools')).toBe(true);
-      expect(isPropertySanitized('ports.items[0].attrs.text.style.visibility')).toBe(true);
-      expect(isPropertySanitized('ports.groups.top.attrs.text.style.visibility')).toBe(true);
-    });
-
-    it('should return false for non-sanitized property paths', () => {
-      expect(isPropertySanitized('attrs.body.fill')).toBe(false);
-      expect(isPropertySanitized('position.x')).toBe(false);
     });
   });
 

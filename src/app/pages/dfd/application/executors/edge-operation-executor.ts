@@ -417,16 +417,8 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
         return of(this.createSuccessResult(operation, []));
       }
 
-      // Store edge data for metadata
-      const edgeData = {
-        id: edgeId,
-        shape: edge.shape,
-        source: edge.getSource(),
-        target: edge.getTarget(),
-        attrs: edge.getAttrs(),
-        labels: edge.getLabels(),
-        data: edge.getData(),
-      };
+      const source = edge.getSource();
+      const target = edge.getTarget();
 
       // Remove the edge
       graph.removeEdge(edge);
@@ -436,11 +428,8 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       return of(
         this.createSuccessResult(operation, [edgeId], {
           edgeId,
-          deletedEdgeData: edgeData,
-          sourceNodeId:
-            typeof edgeData.source === 'object' ? (edgeData.source as any).cell : edgeData.source,
-          targetNodeId:
-            typeof edgeData.target === 'object' ? (edgeData.target as any).cell : edgeData.target,
+          sourceNodeId: typeof source === 'object' ? (source as any).cell : source,
+          targetNodeId: typeof target === 'object' ? (target as any).cell : target,
         }),
       );
     } catch (error) {

@@ -32,7 +32,7 @@ export class AppOperationStateManager {
   }
 
   /**
-   * Execute an atomic operation by batching all changes into a single history entry
+   * Execute an atomic operation in one X6 batch
    */
   executeAtomicOperation<T>(graph: Graph, operation: () => T, _operationType?: string): T {
     return graph.batchUpdate(() => {
@@ -41,7 +41,7 @@ export class AppOperationStateManager {
   }
 
   /**
-   * Execute a compound operation by batching all changes into a single history entry
+   * Execute a compound operation in one X6 batch
    */
   executeCompoundOperation<T>(graph: Graph, operation: () => T, _operationType?: string): T {
     return graph.batchUpdate(() => {
@@ -50,23 +50,17 @@ export class AppOperationStateManager {
   }
 
   /**
-   * Execute a visual effect with history suppressed
-   * Visual effects should never appear in undo/redo history
-   *
-   * Note: X6 history plugin integration removed. Visual effects are now excluded
-   * from history by the operation metadata flag (isVisualEffect).
+   * Execute a visual effect. History records none of it, because its comparison
+   * ignores filters, z-order, tools and port visibility.
    */
   executeVisualEffect(graph: Graph, operation: () => void): void {
-    // Execute the operation directly - visual effects are filtered by metadata
     operation();
   }
 
   /**
    * Execute a remote operation with isApplyingRemoteChange flag set
-   * Emits events to notify AppStateService to prevent broadcasting these changes
-   *
-   * Note: X6 history plugin integration removed. Remote operations are now recorded
-   * in history (per user feedback) and filtered by the operation source if needed.
+   * Emits events to notify AppStateService to prevent broadcasting and recording
+   * these changes
    */
   executeRemoteOperation<T>(graph: Graph, operation: () => T): T {
     // Emit event to signal remote operation start
@@ -139,13 +133,13 @@ export const HISTORY_OPERATION_TYPES = {
   // Collaboration operations
   REMOTE_OPERATION: 'remote-operation',
 
-  // Visual operations (should be excluded)
+  // Visual operations
   VISUAL_EFFECT: 'visual-effect',
   PORT_VISIBILITY: 'port-visibility',
   SELECTION_CHANGE: 'selection-change',
   TOOL_CHANGE: 'tool-change',
 
-  // Interim operations (should be excluded)
+  // Interim operations
   NODE_MOVE_INTERIM: 'node-move-interim',
   NODE_RESIZE_INTERIM: 'node-resize-interim',
   EDGE_VERTEX_INTERIM: 'edge-vertex-interim',

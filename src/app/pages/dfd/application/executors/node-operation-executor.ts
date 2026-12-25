@@ -282,8 +282,8 @@ export class NodeOperationExecutor implements OperationExecutor {
       };
 
       // Delegate to InfraNodeService for proper embedding/edge/visual cleanup.
-      // suppressHistory: this operation's result is the one history entry, and
-      // re-parenting the children must not trigger auto-layout entries.
+      // suppressHistory: nothing is recorded or auto-laid-out during the removal;
+      // completing this operation records all of it as one entry.
       const success = this.nodeService.removeNode(graph, nodeId, {
         suppressHistory: true,
       });
