@@ -1,37 +1,21 @@
 name: Version Bump
 
-# Version bumping runs on the PR, not after merge (issue #789). The `main`
-# repository ruleset requires a PR plus the CodeQL check with no bypass actors,
-# so nothing — not even the built-in GITHUB_TOKEN — can push straight to main.
+# The version is raised by hand on the PR and checked here (ADR 0008). No bot
+# pushes it: a GITHUB_TOKEN push does not re-trigger CI, so the required CodeQL
+# check would be missing on the bumped commit.
 #
-# Design:
-#   - bump (pull_request): derive the target version from the PR's conventional
-#     commits and commit the bump to the PR head branch. The push uses the
-#     DEPS_BOT GitHub App token (not GITHUB_TOKEN) precisely because an App-token
-#     push RE-TRIGGERS workflows, so CodeQL re-runs on the bumped head commit and
-#     the required check is satisfied on the SHA that will merge. A GITHUB_TOKEN
-#     push does not re-trigger CI and would leave the required check missing,
-#     blocking the merge forever.
+#   - check-bump (pull_request): derive the target version from the PR's
+#     conventional commits and fail, naming that version, until package.json has
+#     it. Applies to every PR, including Dependabot's and forks'. Not in the
+#     ruleset's required set, so it flags without blocking the merge.
 #   - tag (push: main): after the PR merges, create/push the vX.Y.Z tag for the
 #     version now on main. Tags live under refs/tags/* which the branch ruleset
 #     does not cover, so a tag push is allowed. Idempotent, so it also self-heals
 #     any version already on main that never got tagged.
-#   - Dependabot PRs: a dependabot[bot]-triggered run reads secrets from the
-#     repository's *Dependabot* secrets store, not the Actions store, so the two
-#     DEPS_BOT_CLIENT_ID and DEPS_BOT_APP_PRIVATE_KEY must exist in both. The read-only GITHUB_TOKEN is
-#     irrelevant — the push uses the App token. Once the App pushes the bump
-#     commit, Dependabot stops auto-rebasing that PR; `@dependabot rebase`
-#     force-pushes the bump away and the resulting synchronize re-applies it.
-#   - check-bump (pull_request): fork PRs run with a read-only token and no
-#     access to either secrets store, so we cannot push a bump to them. Instead
-#     fail with an actionable message telling the author which version to set
-#     by hand. This check is not in the ruleset's required set, so it flags
-#     loudly without hard-blocking the merge.
 #
-# Idempotency: the target is computed from the merge-base (the version on main),
-# never from the PR's current package.json, so re-running on `synchronize` — including
-# the synchronize fired by our own bump push — never double-bumps. Version math
-# lives in scripts/compute-next-version.mjs.
+# Version math lives in scripts/pr-version-target.sh and
+# scripts/compute-next-version.mjs. Run the former locally with BASE_REF=main
+# HEAD_REF=<branch> to get the same target.
 
 on:
   pull_request:
@@ -48,60 +32,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bump:
-    # Auto-bump only PRs we can push to: same-repo head branch (including
-    # dependabot[bot]). Fork PRs are handled by check-bump below.
-    if: >-
-      ${{ github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Mint GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ secrets.DEPS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.DEPS_BOT_APP_PRIVATE_KEY }}
-
-      - name: Checkout PR head
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.head_ref }}
-          fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token }}
-
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-
-      - name: Compute and apply version bump
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          set -euo pipefail
-
-          # Shared version math (BASE/HEAD_VER/BUMP/TARGET). A non-zero exit here
-          # aborts the job (set -e on the assignment) rather than silently skipping.
-          OUT=$(bash scripts/pr-version-target.sh)
-          eval "$OUT"
-
-          if [ "$TARGET" = "$HEAD_VER" ]; then
-            echo "package.json already at $HEAD_VER (target $TARGET); nothing to do."
-            exit 0
-          fi
-
-          echo "Bumping $HEAD_VER -> $TARGET (base $BASE, bump ${BUMP:-none})"
-          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('./package.json','utf8'));p.version='$TARGET';fs.writeFileSync('./package.json',JSON.stringify(p,null,2)+'\n');"
-
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add package.json
-          git commit -m "chore: bump version to $TARGET"
-          git push origin "HEAD:$HEAD_REF"
-          echo "Pushed bump to $TARGET on $HEAD_REF."
-
   tag:
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
@@ -133,11 +63,7 @@ jobs:
           echo "Tagged $TAG."
 
   check-bump:
-    # Fork PRs cannot be pushed to (read-only token, no App secret). Fail with
-    # an actionable message so the author bumps by hand.
-    if: >-
-      ${{ github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name != github.repository }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,9 +85,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Same shared version math the bump job uses, so the advisory target
-          # matches exactly what auto-bump would have produced. For a fork PR the
-          # default checkout is the merge ref (refs/pull/N/merge); its first
+          # The default checkout is the merge ref (refs/pull/N/merge); its first
           # parent is origin/BASE_REF, so the merge base resolves to current main.
           OUT=$(bash scripts/pr-version-target.sh)
           eval "$OUT"
@@ -171,5 +95,5 @@ jobs:
             exit 0
           fi
 
-          echo "::error title=Version bump required::This PR is not auto-version-bumped (fork PR). Set package.json \"version\" to $TARGET and push the change."
+          echo "::error title=Version bump required::Set package.json \"version\" to $TARGET and push the change."
           exit 1
