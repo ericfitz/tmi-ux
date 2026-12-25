@@ -554,7 +554,7 @@ export class DfdCollaborationService implements OnDestroy {
       return throwError(() => new Error('Collaboration session is already active'));
     }
 
-    // Use smart session handler that tries POST first, then PUT on 409
+    // Smart session handler: GET the existing session, otherwise POST to create it
     return this._threatModelService
       .startOrJoinDiagramCollaborationSession(this._threatModelId, this._diagramId)
       .pipe(

@@ -2182,32 +2182,6 @@ export class ThreatModelService implements OnDestroy {
               return { session, isNewSession: true };
             }),
             catchError((error: unknown) => {
-              // Handle 409 for race conditions where a session might be created
-              // between our check and the POST request
-              if (isHttpErrorResponse(error) && error.status === 409) {
-                this.logger.info(
-                  'Race condition detected: session created after our check, fetching it',
-                  {
-                    threatModelId,
-                    diagramId,
-                    errorStatus: error.status,
-                  },
-                );
-
-                return this.getDiagramCollaborationSession(threatModelId, diagramId).pipe(
-                  map(session => {
-                    if (!session) {
-                      throw new Error('Session should exist after 409 but GET returned null');
-                    }
-                    this.logger.info('Successfully fetched session after race condition', {
-                      sessionId: session.session_id,
-                    });
-                    return { session, isNewSession: false };
-                  }),
-                );
-              }
-
-              // For other errors, re-throw
               this.logger.error('Smart session handler failed during session creation', {
                 threatModelId,
                 diagramId,
