@@ -1174,6 +1174,27 @@ describe('InfraX6SelectionAdapter', () => {
       },
     );
 
+    it('puts the hover glow back after an invalid drop on a hovered node', () => {
+      const { node } = cells;
+      graph.trigger('cell:mouseenter', { cell: node });
+
+      effects.applyInvalidEmbeddingFeedback(node);
+      effects.removeInvalidEmbeddingFeedback(node);
+
+      expect(node.attr('body/filter')).toBe(DFD_STYLING_HELPERS.getHoverFilter('process'));
+    });
+
+    it('leaves no glow when the pointer leaves during invalid drop feedback', () => {
+      const { node } = cells;
+      graph.trigger('cell:mouseenter', { cell: node });
+
+      effects.applyInvalidEmbeddingFeedback(node);
+      graph.trigger('cell:mouseleave', { cell: node });
+      effects.removeInvalidEmbeddingFeedback(node);
+
+      expect(node.attr('body/filter')).toBe('none');
+    });
+
     it('keeps a selection made during invalid drop feedback', () => {
       const { node } = cells;
       effects.applyInvalidEmbeddingFeedback(node);

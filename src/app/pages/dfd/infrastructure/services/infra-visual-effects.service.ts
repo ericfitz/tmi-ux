@@ -14,7 +14,7 @@ interface ActiveEffect {
   effectType: 'fade' | 'invalid-drop';
   startTime: number;
   color: { r: number; g: number; b: number };
-  wasSelected?: boolean;
+  previousFilter?: string;
 }
 
 /**
@@ -312,9 +312,10 @@ export class InfraVisualEffectsService {
     }
 
     const color = DFD_STYLING.HIGHLIGHTING.INVALID_EMBEDDING.GLOW_COLOR_RGB;
-    // Read before the red glow overwrites the selection glow
-    const wasSelected = this.isCellSelected(cell);
-    cell.attr(this._glowAttr(cell), DFD_STYLING_HELPERS.getCreationFilterWithColor(color, 1));
+    const attr = this._glowAttr(cell);
+    // Read before the red glow overwrites a selection or hover glow
+    const previousFilter = cell.attr<string>(attr);
+    cell.attr(attr, DFD_STYLING_HELPERS.getCreationFilterWithColor(color, 1));
 
     // Track the effect
     this.activeEffects.set(cell.id, {
@@ -323,7 +324,7 @@ export class InfraVisualEffectsService {
       effectType: 'invalid-drop',
       startTime: Date.now(),
       color,
-      wasSelected,
+      previousFilter,
     });
 
     this.logger.debugComponent('DfdVisualEffects', 'Applied invalid embedding feedback', {
@@ -333,7 +334,7 @@ export class InfraVisualEffectsService {
 
   /**
    * Remove invalid embedding visual feedback
-   * Restores the selection glow if the cell had one
+   * Restores the glow the cell had before, if any
    */
   removeInvalidEmbeddingFeedback(cell: Cell, _graph?: any): void {
     const activeEffect = this.activeEffects.get(cell.id);
@@ -342,15 +343,10 @@ export class InfraVisualEffectsService {
     }
 
     const attr = this._glowAttr(cell);
-    // A selection change during the feedback has already replaced the red glow
+    // A selection or hover change during the feedback has already replaced the red glow
     const redGlow = DFD_STYLING_HELPERS.getCreationFilterWithColor(activeEffect.color, 1);
     if (cell.attr(attr) === redGlow) {
-      cell.attr(
-        attr,
-        activeEffect.wasSelected
-          ? DFD_STYLING_HELPERS.getSelectionFilter(getNodeTypeInfo(cell)?.type || 'unknown')
-          : 'none',
-      );
+      cell.attr(attr, activeEffect.previousFilter ?? 'none');
     }
     this.activeEffects.delete(cell.id);
 
@@ -507,7 +503,24 @@ export class InfraVisualEffectsService {
     // Check if cell has selection filter attributes that would indicate it's selected
     // Only rely on filter attributes, not stroke width (which can match default stroke width)
     try {
-      return DFD_STYLING_HELPERS.isSelectionFilter(cell.attr<string>(this._glowAttr(cell)));
+      if (cell.isNode()) {
+        // Use getNodeTypeInfo for reliable node type detection
+        const nodeTypeInfo = getNodeTypeInfo(cell);
+        const nodeType = nodeTypeInfo?.type || 'unknown';
+
+        if (nodeType === 'text-box') {
+          const filter = cell.attr('text/filter');
+          return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
+        } else {
+          const filter = cell.attr('body/filter');
+          // Only check filter, not stroke width (stroke width can match default values)
+          return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
+        }
+      } else if (cell.isEdge()) {
+        const filter = cell.attr('line/filter');
+        // Only check filter, not stroke width (stroke width can match default values)
+        return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
+      }
     } catch (error) {
       this.logger.debugComponent('DfdVisualEffects', 'Error checking selection state', {
         cellId: cell.id,
