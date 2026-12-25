@@ -37,12 +37,10 @@ const DIAGRAM_IMAGE_KEYS = { svg: true, update_vector: true } as const satisfies
   true
 >;
 
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: test whether a value is a non-null, non-array object (pure)
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: copy only the allow-listed keys that are present (pure)
 function pick(source: Record<string, unknown>, allowed: object): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const key of Object.keys(allowed)) {
@@ -53,12 +51,10 @@ function pick(source: Record<string, unknown>, allowed: object): Record<string, 
   return result;
 }
 
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: allow-list an object value; undefined when it is not an object (pure)
 function pickObject(value: unknown, allowed: object): Record<string, unknown> | undefined {
   return isPlainObject(value) ? pick(value, allowed) : undefined;
 }
 
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: allow-list every object item of an array; undefined when it is not an array (pure)
 function pickObjectList(value: unknown, allowed: object): Record<string, unknown>[] | undefined {
   if (!Array.isArray(value)) {
     return undefined;
@@ -67,37 +63,31 @@ function pickObjectList(value: unknown, allowed: object): Record<string, unknown
 }
 
 /** Filter metadata entries to {key, value}; a non-array yields undefined. */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter imported metadata to the Metadata schema (pure)
 export function filterMetadataList(value: unknown): ApiMetadata[] | undefined {
   return pickObjectList(value, METADATA_KEYS) as ApiMetadata[] | undefined;
 }
 
 /** Filter CVSS entries to {vector, score}; a non-array yields undefined. */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter imported CVSS scores to the CVSSScore schema (pure)
 export function filterCvssList(value: unknown): ApiCvssScore[] | undefined {
   return pickObjectList(value, CVSS_KEYS) as ApiCvssScore[] | undefined;
 }
 
 /** Filter palette entries to {position, color}; a non-array yields undefined. */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter imported color palette to the ColorPaletteEntry schema (pure)
 export function filterColorPalette(value: unknown): ApiColorPaletteEntry[] | undefined {
   return pickObjectList(value, COLOR_PALETTE_ENTRY_KEYS) as ApiColorPaletteEntry[] | undefined;
 }
 
 /** Filter authorization entries to the writable Authorization keys; a non-array yields undefined. */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter imported authorization entries to the Authorization schema (pure)
 export function filterAuthorizationList(value: unknown): ApiAuthorization[] | undefined {
   return pickObjectList(value, AUTHORIZATION_KEYS) as ApiAuthorization[] | undefined;
 }
 
 /** Filter repository parameters to {refType, refValue, subPath}; a non-object yields undefined. */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter imported repository parameters to the schema (pure)
 export function filterRepositoryParameters(value: unknown): ApiRepositoryParameters | undefined {
   return pickObject(value, REPOSITORY_PARAMETER_KEYS) as ApiRepositoryParameters | undefined;
 }
 
 /** Filter a diagram image to {svg, update_vector}; a non-object yields undefined. */
-// SEM@a91514ef0d60c68d539e3d6ba9a8e2fdd27bc815: filter an imported diagram image to the schema (pure)
 export function filterDiagramImage(value: unknown): ApiDiagramImage | undefined {
   return pickObject(value, DIAGRAM_IMAGE_KEYS);
 }

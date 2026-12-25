@@ -25,7 +25,6 @@ import { CANONICAL_EDGE_SHAPE, isEdgeShape } from './cell-property-filter.util';
  * @param graph The X6 graph instance
  * @returns Array of cells in X6 v2 nested format
  */
-// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: extract all cells from an X6 graph preserving complete attrs (reads graph)
 export function extractCellsFromGraph(graph: Graph): Cell[] {
   const graphCells = graph.getCells();
   const cells: Cell[] = [];
@@ -86,7 +85,6 @@ export function captureCellForHistory(cell: any): Cell {
 /**
  * Extract a node cell with complete attrs and nested position/size format.
  */
-// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: extract a node cell with full attrs, position, size, and parent reference (pure)
 function extractNode(cell: any, allCells: any[]): Cell {
   const attrs = cell.getAttrs() || {};
   const pos = cell.position();
@@ -125,7 +123,6 @@ function extractNode(cell: any, allCells: any[]): Cell {
 /**
  * Extract an edge cell with source/target/vertices.
  */
-// SEM@ee583904417fd0db6ebd1a851011d104aa8a87b4: convert an X6 edge cell to a serializable Cell DTO (pure)
 function extractEdge(cell: any): Cell {
   const source = cell.getSource();
   const target = cell.getTarget();
@@ -163,7 +160,6 @@ function extractEdge(cell: any): Cell {
  * Convert cell data to hybrid format for API persistence.
  * Mirrors the logic from AppDiagramService.convertCellDataToArray().
  */
-// SEM@f05aaa4118cbde6b2cfc54e64a44cf907f1396bf: convert cell data to API hybrid format normalizing metadata field (pure)
 function convertCellData(cellData: any): any {
   if (!cellData) {
     return { _metadata: [] };
@@ -230,7 +226,6 @@ function cleanPortsForSave(ports: any): any {
  * History snapshots and the REST save both use this so the two never diverge
  * (X6's `getPorts()` returns a bare items array, which the API rejects).
  */
-// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: read a node's port configuration in the persisted groups and items shape (pure)
 export function extractPortsForSave(cell: { getProp: (key: string) => unknown }): any {
   return cleanPortsForSave(cell.getProp('ports'));
 }
@@ -244,7 +239,6 @@ export function extractPortsForSave(cell: { getProp: (key: string) => unknown })
  * unchanged: adding keys to it would make receivers overwrite state the sender
  * never described.
  */
-// SEM@f36a12e5c6761881f7a706ff50dc3179b0587755: reduce a full history snapshot to the REST-persisted shape, leaving partial cells untouched (pure)
 export function projectCellToSaveShape(cell: Cell): Cell {
   if (!('attrs' in cell) && !('data' in cell) && !('ports' in cell)) {
     return cell;

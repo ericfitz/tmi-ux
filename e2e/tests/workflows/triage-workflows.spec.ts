@@ -24,7 +24,6 @@ type SeedResult = { ok: true; id: string } | { ok: false; step: string; status?:
  * response's id so tests can act on the exact response they created rather
  * than an unscoped `.first()` from the shared triage queue.
  */
-// SEM@6a2f9c1b3e5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a: seed a submitted survey response via the intake API and optionally set its triage status (mutates shared state)
 async function seedSurveyResponse(
   page: Page,
   apiUrl: string,
@@ -82,7 +81,6 @@ async function seedSurveyResponse(
   return { id: result.id, surveyName: opts.surveyName };
 }
 
-// SEM@6a2f9c1b3e5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a: patch a survey response's triage status via the reviewer API (mutates shared state)
 async function setTriageResponseStatus(
   page: Page,
   apiUrl: string,
@@ -114,7 +112,6 @@ async function setTriageResponseStatus(
   }
 }
 
-// SEM@6a2f9c1b3e5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a: fetch a survey response's current triage status via the reviewer API (pure)
 async function fetchTriageResponseStatus(
   page: Page,
   apiUrl: string,
@@ -135,7 +132,6 @@ async function fetchTriageResponseStatus(
 
 type CreateTmResult = { ok: true; id: string } | { ok: false; status: number };
 
-// SEM@6a2f9c1b3e5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a: create a threat model with no assigned reviewer via the API, guaranteeing a row in the assignment queue (mutates shared state)
 async function createUnassignedThreatModel(
   page: Page,
   apiUrl: string,
@@ -161,7 +157,6 @@ async function createUnassignedThreatModel(
   return result.id;
 }
 
-// SEM@6a2f9c1b3e5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a: fetch a threat model via the API to read back its security_reviewer (pure)
 async function fetchThreatModel(
   page: Page,
   apiUrl: string,

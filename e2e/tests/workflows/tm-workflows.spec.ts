@@ -18,7 +18,6 @@ import { DashboardFilterFlow } from '../../flows/dashboard-filter.flow';
  * its `.action-buttons` container. This avoids matching the many other
  * `more_vert` buttons in assets, documents, threats, and diagram row sections.
  */
-// SEM@f2e648f9c85f76dbaa3505b2f83b82d8c5d92ce3: click the details card overflow menu button (mutates shared state)
 async function openDetailsKebab(page: import('@playwright/test').Page) {
   await page
     .locator('.details-card .action-buttons button')
@@ -98,7 +97,6 @@ userTest.describe('TM Workflows - Single Role', () => {
     await expect(permissionsDialog.ownerValue()).toHaveText(originalOwner);
     await permissionsDialog.cancel();
     await userPage.locator('mat-dialog-container').waitFor({ state: 'hidden', timeout: 10000 });
-
   });
 
   userTest('promoting an unsaved permission row to owner', async ({ userPage }) => {
@@ -174,7 +172,6 @@ userTest.describe('TM Workflows - Single Role', () => {
     await userPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
 
     await expect(userPage.getByTestId('tm-framework-select')).toContainText('STRIDE');
-
   });
 
   userTest('export dialog', async ({ userPage }) => {
@@ -192,7 +189,6 @@ userTest.describe('TM Workflows - Single Role', () => {
     await exportDialog.status().waitFor({ state: 'visible' });
     await expect(exportDialog.saveButton()).toBeVisible({ timeout: 10000 });
     await exportDialog.cancel();
-
   });
 
   userTest('project association and dashboard filter', async ({ userPage }) => {
@@ -316,7 +312,6 @@ multiRoleTest.describe('TM Workflows - Cross Role', () => {
     await reviewerPage.waitForURL(/\/tm\/[a-f0-9-]+/, { timeout: 10000 });
 
     await expect(reviewerPage.getByTestId('threat-model-name')).toContainText(testName);
-
   });
 
   multiRoleTest('confidential TM visibility', async ({ userPage, reviewerPage }) => {
@@ -377,6 +372,5 @@ multiRoleTest.describe('TM Workflows - Cross Role', () => {
       await filterFlow.searchByName(testName);
       await expect(reviewerDashboard.tmCard(testName)).toHaveCount(1, { timeout: 3000 });
     }).toPass({ timeout: 60000, intervals: [1000, 2000, 3000] });
-
   });
 });

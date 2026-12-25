@@ -164,7 +164,6 @@ const KITCHEN_SINK_JSON = {
  * apply survey_json). Runs in a throwaway test-admin context so the main
  * test-user session isn't disturbed.
  */
-// SEM@7cbd1a4a9519eb72ea7f3f46e9a76e4e192159d2: seed survey schemas with test questions if they are empty (mutates shared state)
 async function ensureSeededSurveySchemas(): Promise<void> {
   const browser = await chromium.launch();
   try {
@@ -173,10 +172,7 @@ async function ensureSeededSurveySchemas(): Promise<void> {
     await new AuthFlow(page).loginAs('test-admin');
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await page.evaluate(
-      async (args: {
-        api: string;
-        targets: { name: string; survey_json: unknown }[];
-      }) => {
+      async (args: { api: string; targets: { name: string; survey_json: unknown }[] }) => {
         const listRes = await fetch(`${args.api}/admin/surveys?limit=100`, {
           credentials: 'include',
         });
@@ -304,32 +300,24 @@ test.describe.serial('Survey Fill Workflows', () => {
 
     // Page 1: Basic Inputs
     await fillFlow.fillTextField('project_name', `KS Project ${Date.now()}`);
-    await fillFlow.fillCommentField(
-      'project_description',
-      'A comprehensive test project'
-    );
+    await fillFlow.fillCommentField('project_description', 'A comprehensive test project');
     await fillFlow.toggleBoolean('has_external_users');
     await fillFlow.nextPage();
 
     // Page 2: Selection Inputs
     await fillFlow.selectRadioOption('data_sensitivity', 'Confidential');
-    await fillFlow.selectCheckboxOptions('compliance_frameworks', [
-      'SOC 2',
-      'GDPR',
-    ]);
+    await fillFlow.selectCheckboxOptions('compliance_frameworks', ['SOC 2', 'GDPR']);
     await fillFlow.selectDropdown('deployment_model', 'Cloud (SaaS)');
     await fillFlow.nextPage();
 
     // Page 3: Conditional Logic
     // Select "Yes" for stores_pii — conditional fields should appear
     await fillFlow.selectRadioOption('stores_pii', 'Yes');
-    const piiDetails = page.locator(
-      '.sd-question[data-name="pii_details"]'
-    );
+    const piiDetails = page.locator('.sd-question[data-name="pii_details"]');
     await expect(piiDetails).toBeVisible({ timeout: 5000 });
     await fillFlow.fillCommentField(
       'pii_details',
-      'Names and email addresses stored in encrypted DB'
+      'Names and email addresses stored in encrypted DB',
     );
     await fillFlow.fillTextField('pii_retention_days', '365');
 
@@ -373,9 +361,9 @@ test.describe.serial('Survey Fill Workflows', () => {
     await page.waitForLoadState('networkidle');
 
     // Verify draft appears
-    await expect(
-      surveyList.surveyCard('Simple Workflow Survey')
-    ).toContainText(/draft/i, { timeout: 10000 });
+    await expect(surveyList.surveyCard('Simple Workflow Survey')).toContainText(/draft/i, {
+      timeout: 10000,
+    });
   });
 
   test('my responses list and filter', async () => {
@@ -391,7 +379,10 @@ test.describe.serial('Survey Fill Workflows', () => {
 
     // Filter by submitted status
     await myResponses.statusFilter().click();
-    await page.locator('mat-option').filter({ hasText: /submitted/i }).click();
+    await page
+      .locator('mat-option')
+      .filter({ hasText: /submitted/i })
+      .click();
     await page.keyboard.press('Escape');
     await page.waitForLoadState('networkidle');
 

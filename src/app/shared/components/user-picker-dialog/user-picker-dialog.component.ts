@@ -200,7 +200,6 @@ export interface UserPickerDialogResult {
     `,
   ],
 })
-// SEM@18b5b056436f5b56f58815b0bb5bfe9b18b41346: dialog for searching and selecting a user with an optional role assignment
 export class UserPickerDialogComponent implements OnInit {
   private static readonly RESULT_LIMIT = 10;
 
@@ -218,7 +217,6 @@ export class UserPickerDialogComponent implements OnInit {
    */
   private _samlIdp$ = new BehaviorSubject<string | null>(null);
 
-  // SEM@6b35da8ffade83ef6579f36d41c97823a2565785: inject dialog reference, dialog data, auth, and user lookup services (pure)
   constructor(
     public dialogRef: MatDialogRef<UserPickerDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: UserPickerDialogData,
@@ -227,7 +225,6 @@ export class UserPickerDialogComponent implements OnInit {
     private samlUserService: SamlUserService,
   ) {}
 
-  // SEM@6b35da8ffade83ef6579f36d41c97823a2565785: initialize the user autocomplete stream and SAML provider detection on component startup
   ngOnInit(): void {
     this.detectSamlProvider();
     this.setupUserAutocomplete();
@@ -253,7 +250,6 @@ export class UserPickerDialogComponent implements OnInit {
       });
   }
 
-  // SEM@6b35da8ffade83ef6579f36d41c97823a2565785: build a debounced autocomplete stream merging admin and SAML user lookups
   private setupUserAutocomplete(): void {
     const term$ = this.userSearchControl.valueChanges.pipe(
       startWith(''),
@@ -325,7 +321,6 @@ export class UserPickerDialogComponent implements OnInit {
     );
   }
 
-  // SEM@6b35da8ffade83ef6579f36d41c97823a2565785: format a user as a name-and-email string for autocomplete display (pure)
   displayUser(user: PickedUser | null): string {
     if (!user) {
       return '';
@@ -333,12 +328,10 @@ export class UserPickerDialogComponent implements OnInit {
     return `${user.name} (${user.email})`;
   }
 
-  // SEM@6b35da8ffade83ef6579f36d41c97823a2565785: store the user chosen from the autocomplete dropdown (mutates shared state)
   onUserSelected(event: MatAutocompleteSelectedEvent): void {
     this.selectedUser = event.option.value as PickedUser;
   }
 
-  // SEM@5cd42152ea247d32680ced31fbcc3bb083b12383: reset selected user, search input, and role fields (mutates shared state)
   onClearUser(): void {
     this.selectedUser = null;
     this.userSearchControl.setValue('');
@@ -346,7 +339,6 @@ export class UserPickerDialogComponent implements OnInit {
     this.customRole = '';
   }
 
-  // SEM@18b5b056436f5b56f58815b0bb5bfe9b18b41346: close the dialog returning the selected user and optional role assignment
   onConfirm(): void {
     if (this.selectedUser) {
       if (this.data.showRoleSelector) {
@@ -361,7 +353,6 @@ export class UserPickerDialogComponent implements OnInit {
     }
   }
 
-  // SEM@6b35da8ffade83ef6579f36d41c97823a2565785: close the dialog without returning a selection
   onCancel(): void {
     this.dialogRef.close();
   }
