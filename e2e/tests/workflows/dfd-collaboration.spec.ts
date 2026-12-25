@@ -45,8 +45,8 @@ test.describe.serial('DFD Collaboration', () => {
   let page: Page;
   let threatModelFlow: ThreatModelFlow;
   let dfdEditorPage: DfdEditorPage;
-  let threatModelId: string;
-  let diagramId: string;
+  let threatModelId = '';
+  let diagramId = '';
   let collaborationStateReceived = false;
 
   const testTmName = `E2E DFD Collaboration TM ${Date.now()}`;
@@ -95,6 +95,17 @@ test.describe.serial('DFD Collaboration', () => {
 
   test.afterAll(async () => {
     try {
+      // The server refuses (409) to delete a model whose session is still active.
+      if (diagramId) {
+        await page.evaluate(
+          ({ apiUrl, tmId, dId }) =>
+            fetch(`${apiUrl}/threat_models/${tmId}/diagrams/${dId}/collaborate`, {
+              method: 'DELETE',
+              credentials: 'include',
+            }),
+          { apiUrl: testConfig.apiUrl, tmId: threatModelId, dId: diagramId },
+        );
+      }
       await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
     } finally {
       await context.close();
