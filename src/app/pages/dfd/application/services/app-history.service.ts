@@ -547,7 +547,9 @@ export class AppHistoryService implements OnDestroy {
    * Cleanup
    */
   ngOnDestroy(): void {
-    this._cancelScheduledRecording();
+    // Angular destroys this before the editor component, so a pending edit is
+    // recorded (and so autosaved) here.
+    this.flushPending();
     this._destroy$.next();
     this._destroy$.complete();
     this._historyStateChange$.complete();

@@ -4,9 +4,10 @@
  * real X6 graph, and compare whole snapshots instead of the property edited.
  */
 import '@angular/compiler';
+import '../../../../testing/x6-jsdom';
 
-import { Edge, Graph, Node } from '@antv/x6';
-import { firstValueFrom, of, Subject } from 'rxjs';
+import { Clipboard, Edge, Graph, Node } from '@antv/x6';
+import { firstValueFrom, of, Subject, Subscription } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { partialMock } from '@testing/partial-mock';
@@ -15,6 +16,7 @@ import { registerCustomShapes } from '../infrastructure/adapters/infra-x6-shape-
 import { InfraNodeConfigurationService } from '../infrastructure/services/infra-node-configuration.service';
 import { InfraX6EmbeddingAdapter } from '../infrastructure/adapters/infra-x6-embedding.adapter';
 import { InfraX6GraphAdapter } from '../infrastructure/adapters/infra-x6-graph.adapter';
+import { InfraX6SelectionAdapter } from '../infrastructure/adapters/infra-x6-selection.adapter';
 import { InfraX6ZOrderAdapter } from '../infrastructure/adapters/infra-x6-z-order.adapter';
 import { InfraEdgeService } from '../infrastructure/services/infra-edge.service';
 import { InfraEmbeddingService } from '../infrastructure/services/infra-embedding.service';
@@ -28,6 +30,7 @@ import { WebSocketAdapter } from '../../../core/services/websocket.adapter';
 import { AuthService } from '../../../auth/services/auth.service';
 import { DfdCollaborationService } from '../../../core/services/dfd-collaboration.service';
 import { Cell, CellOperation } from '../../../core/types/websocket-message.types';
+import { DfdComponent } from '../presentation/components/dfd.component';
 import { DfdStylingService } from '../presentation/services/dfd-styling.service';
 import { GraphOperation, OperationContext, OperationSource } from '../types/graph-operation.types';
 import { HistoryEntry } from '../types/history.types';
@@ -52,32 +55,6 @@ import { InfraVisualEffectsService } from '../infrastructure/services/infra-visu
 import { InfraDfdWebsocketAdapter } from '../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { DfdStateStore } from '../state/dfd.state';
 
-// SVG geometry jsdom lacks, which X6 needs to redraw an edge when its node moves.
-const identity = (): Record<string, unknown> => {
-  const matrix: Record<string, unknown> = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-  for (const name of ['rotate', 'translate', 'scale', 'inverse', 'multiply']) {
-    matrix[name] = () => matrix;
-  }
-  return matrix;
-};
-for (const [prototype, name] of [
-  [SVGElement.prototype, 'getCTM'],
-  [SVGElement.prototype, 'getScreenCTM'],
-  [SVGSVGElement.prototype, 'createSVGMatrix'],
-] as const) {
-  Object.defineProperty(prototype, name, { value: identity, configurable: true });
-}
-Object.defineProperty(SVGSVGElement.prototype, 'createSVGPoint', {
-  value: () => ({
-    x: 0,
-    y: 0,
-    matrixTransform() {
-      return this;
-    },
-  }),
-  configurable: true,
-});
-
 describe('undo/redo round trip', () => {
   let graph: Graph;
   let container: HTMLElement;
@@ -94,6 +71,7 @@ describe('undo/redo round trip', () => {
   let remote$: Subject<{ operations: CellOperation[] }>;
   let stateSync$: Subject<{ diagram_id: string; update_vector: null; cells: unknown[] }>;
   let loadCells: ReturnType<typeof vi.fn>;
+  let save: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     registerCustomShapes();
@@ -141,7 +119,7 @@ describe('undo/redo round trip', () => {
         getGraph: () => graph,
         updateAllPortVisibility: vi.fn(),
       }),
-      partialMock({}),
+      partialMock<InfraX6SelectionAdapter>({ sanitizePastedCells: vi.fn() }),
       partialMock({}),
       nodeService,
       partialMock({}),
@@ -215,13 +193,14 @@ describe('undo/redo round trip', () => {
       new InfraNodeConfigurationService(),
       history,
     );
+    save = vi.fn(() => of({ success: true }));
     orchestrator = new AppDfdOrchestrator(
       logger,
       partialMock<AuthService>({ providerId: 'p' }),
       partialMock<DfdCollaborationService>({ isCollaborating: () => false }),
       manager,
       partialMock<AppPersistenceCoordinator>({
-        save: vi.fn(() => of({ success: true })),
+        save,
         load: vi.fn(() => of({ success: true, data: { cells: [] } })),
       }),
       loading,
@@ -491,16 +470,54 @@ describe('undo/redo round trip', () => {
       return entry;
     }
 
-    it('records a paste of two nodes and their edge as one entry', async () => {
-      const entry = await expectOneEntry(() => {
-        const attrs = { text: { text: 'Copy' } };
-        for (const id of ['c', 'd']) {
-          const copy = graph.addNode({ id, shape: 'process', width: 80, height: 60, attrs });
-          facade.handleNodeAdded(copy, 'd', true).subscribe();
-        }
-        graph.addEdge({ id: 'cd', shape: 'flow', source: { cell: 'c' }, target: { cell: 'd' } });
+    /** The component's handlers, on the services of this fixture. */
+    function component<T>(fields: object = {}): T {
+      return Object.assign(Object.create(DfdComponent.prototype), {
+        isReadOnlyMode: false,
+        logger: createTypedMockLoggerService(),
+        appDfdOrchestrator: orchestrator,
+        dfdInfrastructure: facade,
+        ...fields,
+      }) as T;
+    }
+
+    it.each([
+      // X6 copies an edge's end nodes with it.
+      ['an edge, with no operations to record it', ['e'], false],
+      ['two nodes and their edge', ['a', 'b', 'e'], true],
+    ])('records a paste of %s as one entry', async (_name, copied, handled) => {
+      graph.use(new Clipboard());
+      if (handled) {
+        graph.on('node:added', ({ node: added }) => {
+          facade.handleNodeAdded(added, 'd', true).subscribe();
+        });
+      }
+      graph.copy(copied.map(id => graph.getCellById(id)));
+
+      const entry = await expectOneEntry(() => component<{ onPaste(): void }>().onPaste());
+      expect(entry.cells).toHaveLength(3);
+      expect(entry.previousCells).toEqual([]);
+    });
+
+    it('saves an edit made just before the editor is destroyed', () => {
+      const comp = component<{ ngOnDestroy(): void }>({
+        isReadOnlyMode: true,
+        _destroy$: new Subject<void>(),
+        _subscriptions: new Subscription(),
+        _graphResizeObserver: null,
+        _graphResizeFrame: 0,
       });
-      expect(ids(entry.cells)).toEqual(['c', 'cd', 'd']);
+      move();
+      history.record('change-properties', 'Update Node');
+
+      // Angular destroys the services a component provides before the component.
+      history.ngOnDestroy();
+      comp.ngOnDestroy();
+
+      expect(save).toHaveBeenCalledOnce();
+      expect(save.mock.calls[0][0].data.nodes).toContainEqual(
+        expect.objectContaining({ id: 'a', position: { x: 50, y: 90 } }),
+      );
     });
 
     it('records dragging a container with its children as one entry', async () => {

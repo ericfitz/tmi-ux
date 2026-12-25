@@ -33,8 +33,8 @@ import { measureLabelWidth } from '../../utils/text-measurement.util';
  * attr paths) but never dispatches operations or touches change detection.
  *
  * The component retains the `_runLayoutCycle` orchestrator: it owns the
- * `_inLayoutCycle` re-entrancy guard, captures pre-state for history, calls
- * the pure layout methods here, and dispatches the batched history operation.
+ * `_inLayoutCycle` re-entrancy guard, calls the pure layout methods here, and
+ * records the edit in history.
  */
 @Injectable({ providedIn: 'root' })
 export class DfdLayoutService {
