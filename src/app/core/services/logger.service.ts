@@ -377,21 +377,21 @@ export class LoggerService {
       return param.map(item => this.redactSensitiveData(item));
     }
     if (param !== null && typeof param === 'object') {
-      // Use Object.create(null) to prevent prototype pollution via user-controlled keys
-      const sanitized: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
       // `code` is only a secret next to these; API error codes stay visible.
       const isTokenExchange = 'code_verifier' in param || 'grant_type' in param;
-      for (const [key, value] of Object.entries(param)) {
-        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
-          continue;
-        }
-        const sanitizedKey = this.sanitizeForLog(key);
-        sanitized[sanitizedKey] =
-          sanitizedKey === 'code_verifier' || (sanitizedKey === 'code' && isTokenExchange)
-            ? '[REDACTED]'
-            : this.redactSensitiveData(value);
-      }
-      return sanitized;
+      // fromEntries defines own properties, so a caller-chosen key cannot reach a prototype.
+      const sanitized = Object.fromEntries(
+        Object.entries(param)
+          .map(([key, value]): [string, unknown] => [this.sanitizeForLog(key), value])
+          .filter(([key]) => key !== '__proto__' && key !== 'constructor' && key !== 'prototype')
+          .map(([key, value]) => [
+            key,
+            key === 'code_verifier' || (key === 'code' && isTokenExchange)
+              ? '[REDACTED]'
+              : this.redactSensitiveData(value),
+          ]),
+      );
+      return Object.setPrototypeOf(sanitized, null) as unknown;
     }
     return param;
   }

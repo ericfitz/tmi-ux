@@ -444,6 +444,7 @@ describe('LoggerService', () => {
       const input = {
         __proto__: 'evil',
         constructor: 'evil',
+        'constr\nuctor': 'evil',
         prototype: 'evil',
         toString: 'safe',
         normal: 'good',
