@@ -39,52 +39,64 @@ Goal: a new kind of edit cannot bring this class of bug back, because no edit si
 
 ### When recording happens
 
-- An edit asks for a recording by completing an operation with `includeInHistory` and source
-  `user-interaction`. A failed or partly failed operation asks too: what it did change is recorded.
+- The history service has one call, "record now, with this type and description". Edit sites that
+  change the graph themselves call it directly. Operations from the user call it when they complete,
+  including failed or partly failed ones: what they did change is recorded.
+- Every user edit is recorded; there is no opt-in flag (`includeInHistory` goes away). **Proposed, new
+  behavior:** data-asset and cell-metadata edits, which are not recorded today, become undo steps and
+  are autosaved and sent to collaborators like other edits.
 - Requests made in the same turn of the event loop become one entry, so a paste, a multi-cell icon
   change or an auto-layout is one undo step. The entry takes the first request's type, description and
   operation id.
-- A **gesture** runs from a press inside the graph container to the release anywhere (mouse or touch),
-  a touch cancel, or the window losing focus. While one runs, nothing is recorded. Its end asks for a
+- A **gesture** runs from a press inside the graph container to the release anywhere (mouse or touch;
+  a touch cancel or a double-click also ends one). While one runs, nothing is recorded. Its end asks for a
   recording, which runs after X6 and our own release handlers (embedding, auto-layout) have finished.
   A gesture is therefore one undo step and one message to collaborators, however long it pauses.
-- A gesture with no request of its own takes its type and description from the difference: moved,
-  resized, or edge vertices changed.
-- A change X6 marks as made by the user (`ui`) outside a gesture, such as removing a vertex by
-  double-click, also asks for a recording.
+- The press listener is capture-phase: X6's vertex handles stop the event from propagating.
+- A gesture with no request of its own uses one fixed type and description.
 
 ### Keeping the copy right
 
 - **Load, resync, collaboration join:** the copy becomes the graph's state after the load has finished
   applying icons, colors and layout, where the history is cleared today.
 - **Undo and redo:** record anything pending first, then restore, then the copy becomes the graph's
-  state. A failed undo also refreshes the copy. Undo and redo are ignored during a gesture.
-- **A collaborator's change, no gesture:** record anything pending first, apply the change, then the
-  copy becomes the graph's state.
-- **A collaborator's change during a gesture:** update only the cells in the message, from the graph
-  after the change and its icon refresh. For position, size, vertices, parent, source and target, a
-  property the message did not carry keeps the copy's value, so a half-finished drag is not taken for
-  the starting point. Cells the change removed, including edges removed with their node, leave the copy.
-- Neither undo, redo nor a collaborator's change ever adds an entry.
+  state. A failed undo also refreshes the copy. The undo and redo commands are ignored during a
+  gesture; the check is on the command, because rolling back a rejected operation also calls `undo()`.
+- **A collaborator's change:** record anything pending first (nothing is, during a gesture), snapshot
+  the graph, apply the change with its parent, shading and icon refresh, snapshot again, and make the
+  same property changes to the copy. A half-finished drag is in both snapshots, so it is not taken for
+  the starting point. A cleared parent, removed edges and re-shaded children need no special case.
+- **Layout or borders redrawn because a view preference changed:** the copy becomes the graph's state
+  and nothing is recorded or sent, as today. During a gesture this follows the collaborator rule.
+- None of these ever adds an entry of its own.
 
 ### Selection and effects must not look like edits
 
-The comparison ignores `filter`, port visibility, tools and z-order. Three effects write other,
-saved attributes:
+The comparison ignores `filter`, port visibility, tools and z-order. One rule follows: an effect writes
+only `filter`, never a saved attribute. Three effects break it today:
 
 - **Edge selection** sets `line/stroke` and `line/strokeWidth`, and deselection writes the defaults
   over the user's color. This is an existing bug: selecting a colored edge loses its color. Edge
-  selection uses the glow (`filter`) only, as nodes have since #654.
-- **Text box creation fade** sets `body/fill`. It uses the `filter` only.
-- **Invalid drop feedback** sets the stroke during a drag. It must be restored exactly before the
-  gesture's recording, including when the node had no stroke of its own.
+  selection uses the glow only, as nodes have since #654.
+- **Text box creation fade** sets `body/fill`. It uses the glow only.
+- **Invalid drop feedback** sets the stroke and restores it on a timer. It becomes a red glow instead of
+  a red outline, and the saved `_originalStroke` data goes away.
 
 ## What goes away
 
 - `previousCellState` everywhere: operation metadata, adapter events, facade and component parameters.
-- `previousState` and `currentState` as inputs to history, and the executors' capturing for it.
-- Drag tracking and its 150 ms timer, `_handleDragCompletion` and its geometry helpers.
-- `_captureLayoutHistoryStates`, and the empty `update-node` batches that exist only to carry it.
+- `previousState` and `currentState` in operation results, with the executors' and the batch
+  executor's code that builds them; `includeInHistory`.
+- Drag tracking and its 150 ms timer; both `_handleDragCompletion` methods and their helpers;
+  `dragCompletions$`, `dragCompleted$`, `nodeMoved$`, `nodeResized$`, `executeFinalizeDragOperation`,
+  `_cancelDragTracking`.
+- `_captureLayoutHistoryStates` and the empty `update-node` operations that exist only to record.
+- `shouldTriggerHistoryOrPersistence` and its diff helpers: comparing normalized cells replaces it.
+- Methods of `app-operation-state-manager.service.ts` with no caller outside specs:
+  `shouldExcludeAttribute`, `shouldExcludeOperationType`, `get/setCurrentOperationType`,
+  `getDefaultOptionsForOperation`, `executeAtomicTransaction`.
+
+Each is confirmed unused with a search before it is deleted.
 
 ## Not in this change
 
@@ -98,7 +110,8 @@ the drag pause, and the partly failed deletion.
 ## Defaults chosen
 
 - Undo and redo are ignored while the button is held.
-- Losing window focus ends a gesture; whatever moves after that is recorded at the next release.
+- If a release is ever lost, recording waits for the next release anywhere.
+- The history dialog no longer tells a move from a resize.
 - `shortcut: the whole diagram is compared on every edit, upgrade when an edit on a real diagram lags.`
 
 ## State
@@ -111,17 +124,17 @@ second runs and leftovers do not apply. Overlap is a remote change during a gest
 Unit tests against a real X6 graph where the graph's behavior matters:
 
 1. Each edit kind undoes and redoes to the exact cell: color, label, icon set/remove/placement, layout
-   lock/unlock, drag, resize, vertices, reconnect, embed, unembed, add, delete, paste with edges.
-2. An edit that supplies nothing but its request is recorded correctly (the regression test for the
-   bug class).
-3. A drag that pauses, then continues, gives one entry and one message, with the final position only.
-4. A container drag with children gives one entry.
-5. A collaborator recolors the dragged node mid-drag, with and without position in the message: one
-   entry with the move only; undo keeps their color and returns to the true start.
-6. A collaborator deletes the dragged node or its edge's end mid-drag: no error, no entry reviving it.
-7. Select, deselect, hover, creation fade and rejected drop give no entry, and a colored edge keeps its
+   lock/unlock, port label, data assets, metadata, drag (including a container with children), resize,
+   vertices, reconnect, embed, unembed, add, delete, paste with edges. Each is one entry.
+2. A drag that pauses, then continues, gives one entry and one message, with the final position only.
+3. A collaborator recolors, and separately unembeds, the dragged node mid-drag: one entry with the move
+   only; undo keeps their change and returns to the true start.
+4. A collaborator deletes the dragged node or its edge's end mid-drag: no error, no entry reviving it.
+5. Select, deselect, hover, creation fade and rejected drop give no entry, and a colored edge keeps its
    color and width.
-8. Load, undo, redo and remote changes add no entry, and the next edit records only itself.
-9. A partly failed deletion records the cells it did delete.
+6. Load, undo, redo, remote changes and preference changes add no entry, and the next edit records only
+   itself.
+7. A partly failed deletion records the cells it did delete.
 
-By hand, in two browsers: drag with a pause while the other side recolors the node.
+By hand, in two browsers: drag with a pause while the other side recolors the node. Check the red glow
+on a rejected drop, a double-click on a vertex, and a touch drag.
