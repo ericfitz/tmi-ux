@@ -14,7 +14,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { identity, MonoTypeOperatorFunction, Subscription } from 'rxjs';
-import { skip } from 'rxjs/operators';
+import { distinctUntilChanged, skip, startWith } from 'rxjs/operators';
 
 import {
   COMMON_IMPORTS,
@@ -396,6 +396,11 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       },
       ...diagrams.map(d => ({ id: d.id, name: d.name })),
     ];
+    // A saved diagram that is not listed stays selectable, so saving keeps it
+    const savedId = this.threat?.diagram_id;
+    if (savedId && !diagrams.some(d => d.id === savedId)) {
+      this.diagramOptions.push({ id: savedId, name: savedId });
+    }
   }
 
   /**
@@ -432,6 +437,10 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         ...this.assetOptions,
         ...sortedAssets.map(a => ({ id: a.id, name: a.name, type: a.type })),
       ];
+    }
+    const savedId = this.threat?.asset_id;
+    if (savedId && !this.assetOptions.some(a => a.id === savedId)) {
+      this.assetOptions.push({ id: savedId, name: savedId, type: '' });
     }
   }
 
@@ -482,8 +491,8 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
    * - Real diagram: fetch the full diagram (cells are not included inline
    *   on the threat-model response) and extract its cells.
    *
-   * If the currently-selected cell_id is not in the loaded set, it is reset
-   * to "not associated" so the dropdown never shows a stale selection.
+   * A selected cell_id that is not in the loaded set stays listed by its id, so
+   * a missing cell or a failed load never clears the saved association.
    */
   private loadCellsForDiagram(diagramId: string | null | undefined): void {
     const notAssociatedOption: CellOption = {
@@ -496,12 +505,14 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       this.selectedDiagramHasNoCells = false;
       this.isLoadingCells = false;
       this.loadedDiagram = null;
-      this.resetCellIfStale();
+      this.keepSelectedCellListed();
       return;
     }
 
     this.isLoadingCells = true;
     this.selectedDiagramHasNoCells = false;
+    this.cellOptions = [notAssociatedOption];
+    this.keepSelectedCellListed();
 
     this.threatModelService
       .getDiagramById(this.threatModelId, diagramId)
@@ -519,7 +530,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
             : { diagrams: [], cells: [] };
           this.cellOptions = [notAssociatedOption, ...cellData.cells];
           this.selectedDiagramHasNoCells = cellData.cells.length === 0;
-          this.resetCellIfStale();
+          this.keepSelectedCellListed();
         },
         error: (err: unknown) => {
           this.isLoadingCells = false;
@@ -527,50 +538,38 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.loadedDiagram = null;
           this.cellOptions = [notAssociatedOption];
           this.selectedDiagramHasNoCells = false;
-          this.resetCellIfStale();
+          this.keepSelectedCellListed();
         },
       });
   }
 
-  /** Reset the cell_id form control if the selected value is not in cellOptions. */
-  private resetCellIfStale(): void {
-    const currentCellId = this.threatForm.get('cell_id')?.value as string;
-    if (currentCellId && currentCellId !== this.NOT_ASSOCIATED_VALUE) {
-      const cellExists = this.cellOptions.some(cell => cell.id === currentCellId);
-      if (!cellExists) {
-        this.threatForm.patchValue({ cell_id: this.NOT_ASSOCIATED_VALUE }, { emitEvent: false });
-      }
+  /** Add the selected cell_id to cellOptions, labeled by id, if it is not listed. */
+  private keepSelectedCellListed(): void {
+    const cellId = this.threatForm.get('cell_id')?.value as string;
+    if (cellId && !this.cellOptions.some(cell => cell.id === cellId)) {
+      this.cellOptions = [...this.cellOptions, { id: cellId, label: cellId }];
     }
   }
 
   /**
-   * Set up reactive subscription to reload cell options when diagram selection changes.
+   * When the user picks another diagram, clear the cell and load that diagram's cells.
    */
   private setupDiagramChangeFiltering(): void {
     const diagramControl = this.threatForm.get('diagram_id');
     if (diagramControl) {
       this.diagramChangeSubscription = diagramControl.valueChanges
-        .pipe(this.untilDestroyed())
+        // enable() re-emits the unchanged value, which must not clear the cell
+        .pipe(
+          startWith(diagramControl.value),
+          distinctUntilChanged(),
+          skip(1),
+          this.untilDestroyed(),
+        )
         .subscribe((diagramId: string) => {
+          this.threatForm.patchValue({ cell_id: this.NOT_ASSOCIATED_VALUE }, { emitEvent: false });
           this.loadCellsForDiagram(diagramId);
         });
     }
-  }
-
-  /** Resolve asset_id to its threat-model value or "not associated" if missing. */
-  private resolveAssetIdValue(): string {
-    const id = this.threat?.asset_id;
-    if (!id) return this.NOT_ASSOCIATED_VALUE;
-    const exists = this.threatModel?.assets?.some(a => a.id === id);
-    return exists ? id : this.NOT_ASSOCIATED_VALUE;
-  }
-
-  /** Resolve diagram_id to its threat-model value or "not associated" if missing. */
-  private resolveDiagramIdValue(): string {
-    const id = this.threat?.diagram_id;
-    if (!id) return this.NOT_ASSOCIATED_VALUE;
-    const exists = this.threatModel?.diagrams?.some(d => d.id === id);
-    return exists ? id : this.NOT_ASSOCIATED_VALUE;
   }
 
   /**
@@ -596,12 +595,8 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       this.translocoService,
     );
 
-    const assetIdValue = this.resolveAssetIdValue();
-    const diagramIdValue = this.resolveDiagramIdValue();
-    const cellIdValue: string =
-      diagramIdValue !== this.NOT_ASSOCIATED_VALUE && this.threat.cell_id
-        ? this.threat.cell_id
-        : this.NOT_ASSOCIATED_VALUE;
+    const assetIdValue = this.threat.asset_id || this.NOT_ASSOCIATED_VALUE;
+    const diagramIdValue = this.threat.diagram_id || this.NOT_ASSOCIATED_VALUE;
 
     this.threatForm.patchValue({
       name: this.threat.name,
@@ -610,7 +605,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       severity: migratedSeverity,
       threat_type: this.threat.threat_type || [],
       diagram_id: diagramIdValue,
-      cell_id: cellIdValue,
+      cell_id: this.threat.cell_id || this.NOT_ASSOCIATED_VALUE,
       score: this.threat.score ?? null,
       priority: migratedPriority,
       mitigated: this.threat.mitigated || false,
