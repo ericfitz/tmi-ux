@@ -1667,7 +1667,7 @@ export class AppDfdOrchestrator {
 
     if (operation.type === 'update-edge') {
       const { updates } = operation as UpdateEdgeOperation;
-      if (updates.labels !== undefined) return 'Edit Label';
+      if (updates.label !== undefined) return 'Edit Label';
       if (updates.vertices) return 'Adjust Edge Path';
       if (updates.source || updates.target) return 'Reconnect Edge';
     }
@@ -1705,7 +1705,7 @@ export class AppDfdOrchestrator {
       const updateOp = operation as UpdateEdgeOperation;
       const updates = updateOp.updates;
 
-      if (updates.labels !== undefined) {
+      if (updates.label !== undefined) {
         return 'change-label';
       }
       if (updates.vertices) {

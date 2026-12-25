@@ -1632,10 +1632,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   // - _updateEmbeddedNodeColor() → InfraX6EmbeddingAdapter.updateEmbeddingAppearance()
 
   /**
-   * Centralized cell deletion handler - uses history coordinator for proper atomic deletion
-   * with correct port visibility updates
-   */
-  /**
    * Emit a cell deletion request for the presentation layer to handle.
    * Called by the button-remove tool on selected cells.
    */

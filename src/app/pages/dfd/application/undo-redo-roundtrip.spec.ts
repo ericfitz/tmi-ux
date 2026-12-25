@@ -205,6 +205,10 @@ describe('undo/redo round trip', () => {
           includeInHistory: true,
         }) as GraphOperation,
     );
+
+    // Snapshots omit the connector; the edge must still come back curved.
+    await firstValueFrom(history.undo());
+    expect((graph.getCellById('e') as Edge).getConnector()).toEqual({ name: 'smooth' });
   });
 
   it('restores a port label change', async () => {
@@ -222,9 +226,13 @@ describe('undo/redo round trip', () => {
     await expectRoundTrip(() => {
       const previousCellState = captureCellForHistory(node);
       const portId = node.getPorts()[0].id!;
+      node.setPortProp(portId, 'attrs/circle/style/visibility', 'visible');
       node.setPortProp(portId, 'label', { text: 'in', position: { name: 'outside' } });
       return { ...op(), metadata: { previousCellState } };
     });
+    // Snapshots omit port visibility; restoring one must not show every port.
+    expect(node.prop('ports/groups/top/attrs/circle/style/visibility')).toBe('hidden');
+    expect(node.getPorts()[0].attrs?.['circle']?.['style']).toEqual({ visibility: 'visible' });
   });
 
   it('restores a cleared parent and leaves later changes to other properties alone', async () => {

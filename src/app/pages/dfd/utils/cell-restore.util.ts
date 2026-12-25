@@ -137,10 +137,17 @@ function restoreNodeProperties(node: Node, cell: Cell): void {
   if (cell.size) node.setSize(cell.size.width, cell.size.height);
   if (cell.position) node.setPosition(cell.position.x, cell.position.y);
 
-  const ports = cell['ports'] as { items?: unknown } | null | undefined;
-  const current = normalizeCell(captureCellForHistory(node))['ports'];
-  if (Array.isArray(ports?.items) && !ObjectExt.isEqual(ports, current)) {
-    node.setProp('ports', ports);
+  // Edits change port items only. Keep the node's own groups, and the
+  // visibility in the live attrs, which snapshots do not carry.
+  const ports = cell['ports'] as
+    { items?: Array<{ id?: string; attrs?: object }> } | null | undefined;
+  const current = normalizeCell(captureCellForHistory(node))['ports'] as typeof ports;
+  if (Array.isArray(ports?.items) && !ObjectExt.isEqual(ports.items, current?.items)) {
+    const items = ports.items.map(item => {
+      const attrs = node.getPort(item.id ?? '')?.attrs;
+      return attrs ? { ...item, attrs: ObjectExt.merge({}, item.attrs, attrs) } : item;
+    });
+    node.setProp('ports', { ...ports, ...node.getProp('ports'), items });
   }
 }
 

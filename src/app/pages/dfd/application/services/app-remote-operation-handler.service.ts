@@ -19,7 +19,9 @@ import { AppGraphOperationManager } from './app-graph-operation-manager.service'
 import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { DfdIconService } from '../../presentation/services/dfd-icon.service';
+import { PortLabelPosition } from '../../presentation/components/port-label-popover/port-label-popover.component';
 import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
+import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { CellOperation, Cell as WSCell } from '../../../../core/types/websocket-message.types';
@@ -31,7 +33,23 @@ import {
   DeleteEdgeOperation,
   RestoreCellsOperation,
 } from '../../types/graph-operation.types';
-import { isEdgeShape } from '../../utils/cell-property-filter.util';
+import { isEdgeShape, sanitizeCellForApi } from '../../utils/cell-property-filter.util';
+
+const PORT_LABEL_POSITIONS: readonly string[] = [
+  'outside',
+  'inside',
+  'top',
+  'bottom',
+  'left',
+  'right',
+] satisfies PortLabelPosition[];
+
+/** The parts of a remote port item that are read; its values are untrusted. */
+interface RemotePort {
+  id?: string;
+  group?: string;
+  label?: { text?: string; position?: { name?: string } };
+}
 
 @Injectable()
 export class AppRemoteOperationHandler implements OnDestroy {
@@ -56,6 +74,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
     private readonly visualEffectsService: InfraVisualEffectsService,
     private readonly dfdIcon: DfdIconService,
     private readonly embeddingAdapter: InfraX6EmbeddingAdapter,
+    private readonly nodeConfiguration: InfraNodeConfigurationService,
   ) {
     // this.logger.debugComponent('AppRemoteOperationHandler', 'constructed');
   }
@@ -356,32 +375,64 @@ export class AppRemoteOperationHandler implements OnDestroy {
       this.logger.warn('Cell operation missing data', { cellOp });
       return null;
     }
+    const existing = this._graph?.getCellById(cellOp.id);
     // An update may be partial, which is not enough to create the cell.
-    if (cellOp.operation === 'update' && !this._graph?.getCellById(cellOp.id)) {
+    if (cellOp.operation === 'update' && !existing) {
       this.logger.warn('Cell to update not found', { cellId: cellOp.id });
       return null;
     }
 
+    const shape = cellOp.data.shape ?? existing?.shape;
     return {
       ...baseOperation,
       type: 'restore-cells',
-      cells: [this._toSnapshot(cellOp.data)],
+      cells: [this._toSnapshot({ ...cellOp.data, id: cellOp.id, shape })],
       replacedCells: [],
     } as RestoreCellsOperation;
   }
 
   /**
-   * Make a remote cell a snapshot. The parent is applied after the whole batch,
-   * and senders omit empty vertices and labels from a whole edge.
+   * Make a remote cell a snapshot, keeping only what the editor sends. X6
+   * renders cell-supplied markup, tools and `html` attrs as they are, so an
+   * unfiltered cell would let a collaborator inject content into this page.
    */
   private _toSnapshot(data: WSCell): WSCell {
-    const snapshot: WSCell = { ...data };
-    delete snapshot['parent'];
+    const snapshot = sanitizeCellForApi(data);
+    // The parent is applied after the whole batch. Senders never include an edge
+    // router, connector or default label, and X6 throws on an unknown name.
+    for (const key of ['parent', 'children', 'router', 'connector', 'defaultLabel']) {
+      delete snapshot[key];
+    }
+    if (snapshot['ports']) {
+      snapshot['ports'] = this._toPorts(data.shape, snapshot['ports']);
+    }
+    // Senders omit empty vertices and labels from a whole edge
     if (isEdgeShape(data.shape) && data.attrs) {
       snapshot['vertices'] ??= [];
       snapshot['labels'] ??= [];
     }
     return snapshot;
+  }
+
+  /** Remote port items reduced to id, group and label; the groups are this client's own. */
+  private _toPorts(shape: string, { items = [] }: { items?: RemotePort[] }): unknown {
+    return {
+      groups: this.nodeConfiguration.getNodePorts(shape).groups,
+      items: items.map(({ id, group, label }) => ({
+        id: String(id),
+        group: String(group),
+        ...(label?.text
+          ? {
+              label: {
+                text: String(label.text),
+                ...(PORT_LABEL_POSITIONS.includes(label.position?.name ?? '') && {
+                  position: { name: label.position?.name },
+                }),
+              },
+            }
+          : {}),
+      })),
+    };
   }
 
   /**
