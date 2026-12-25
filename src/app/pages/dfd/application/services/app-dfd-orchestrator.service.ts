@@ -1075,13 +1075,6 @@ export class AppDfdOrchestrator {
     return this.export({ format: format as any });
   }
 
-  /**
-   * Event handling aliases
-   */
-  onWindowResize(width: number, height: number): void {
-    this.handleWindowResize(width, height);
-  }
-
   onKeyDown(event: KeyboardEvent): boolean {
     const shortcut = this._getKeyboardShortcut(event);
     return this.handleKeyboardShortcut(shortcut);
@@ -1702,12 +1695,8 @@ export class AppDfdOrchestrator {
       if (updates.label !== undefined) {
         return 'change-label';
       }
-      // Check for embedding operations in metadata
-      if (updates.properties && typeof updates.properties === 'object') {
-        const props = updates.properties;
-        if ('parent' in props) {
-          return props['parent'] ? 'embed-node' : 'unembed-node';
-        }
+      if ('parent' in updates) {
+        return updates.parent ? 'embed-node' : 'unembed-node';
       }
     }
 

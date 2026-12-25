@@ -125,23 +125,13 @@ export class CellDataExtractionService {
    *
    * @param x6Graph - The X6 Graph instance
    * @param diagramId - The current diagram ID
-   * @param diagramName - The current diagram name
-   * @returns DiagramCellData containing current diagram and its cells
+   * @returns The diagram's cells
    */
-  extractFromX6Graph(x6Graph: X6Graph, diagramId: string, diagramName: string): DiagramCellData {
+  extractFromX6Graph(x6Graph: X6Graph, diagramId: string): CellOption[] {
     this.logger.debugComponent('CellDataExtractionService', 'Extracting cell data from X6 graph', {
       diagramId,
-      diagramName,
       hasGraph: !!x6Graph,
     });
-
-    // Create diagram options (just the current diagram)
-    const diagrams: DiagramOption[] = [
-      {
-        id: diagramId,
-        name: diagramName,
-      },
-    ];
 
     // Extract cell options from current graph
     const cells: CellOption[] = [];
@@ -168,7 +158,6 @@ export class CellDataExtractionService {
     }
 
     this.logger.debugComponent('CellDataExtractionService', 'Extracted cell data from X6 graph', {
-      diagramCount: diagrams.length,
       cellCount: cells.length,
       sampleCells: cells.slice(0, 3).map(c => ({
         id: c.id.substring(0, 8) + '...',
@@ -176,7 +165,7 @@ export class CellDataExtractionService {
       })),
     });
 
-    return { diagrams, cells };
+    return cells;
   }
 
   /**

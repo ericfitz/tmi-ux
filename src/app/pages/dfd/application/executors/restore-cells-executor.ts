@@ -12,11 +12,7 @@ import {
   RestoreCellsOperation,
 } from '../../types/graph-operation.types';
 import { isEdgeShape } from '../../utils/cell-property-filter.util';
-import {
-  changedCellProperties,
-  restoreCell,
-  restoreCellParent,
-} from '../../utils/cell-restore.util';
+import { changedCellProperties, restoreCell, setCellParent } from '../../utils/cell-restore.util';
 import { BaseOperationExecutor } from './base-operation-executor';
 
 /** Writes whole-cell snapshots to the graph for undo, redo and remote changes. */
@@ -55,7 +51,7 @@ export class RestoreCellsExecutor extends BaseOperationExecutor {
       for (const cell of nodes) {
         if (!('parent' in cell)) continue;
         const parentId = (cell['parent'] as string | null | undefined) ?? null;
-        if (!restoreCellParent(graph, cell.id, parentId)) {
+        if (!setCellParent(graph, cell.id, parentId)) {
           this.logger.warn('Ignoring invalid parent', { cellId: cell.id, parentId });
         }
       }

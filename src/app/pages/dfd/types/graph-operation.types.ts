@@ -66,6 +66,8 @@ export interface NodeData {
   readonly label?: string;
   readonly style?: Record<string, any>;
   readonly properties?: Record<string, any>;
+  /** Recorded for history only: the caller has already re-parented the node. */
+  readonly parent?: string | null;
 }
 
 /**

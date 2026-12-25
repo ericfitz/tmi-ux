@@ -311,7 +311,8 @@ export class NodeOperationExecutor implements OperationExecutor {
       };
 
       // Delegate to InfraNodeService for proper embedding/edge/visual cleanup.
-      // suppressHistory: true because the caller (remote handler) manages history.
+      // suppressHistory: this operation's result is the one history entry, and
+      // re-parenting the children must not trigger auto-layout entries.
       const success = this.nodeService.removeNode(graph, nodeId, {
         suppressHistory: true,
       });
@@ -338,7 +339,10 @@ export class NodeOperationExecutor implements OperationExecutor {
         affectedCellIds: [nodeId, ...connectedEdgeIds, ...childNodeIds],
         timestamp: Date.now(),
         previousState,
-        currentState: [],
+        // The children stay, under a new parent
+        currentState: childNodeIds
+          .map(id => this._captureCellState(graph, id))
+          .filter(state => state !== null),
         metadata: {
           nodeId,
           connectedEdgesCount: connectedEdgeIds.length,

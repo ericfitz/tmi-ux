@@ -134,7 +134,7 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
     adapter['_setupEventListeners']();
     const node = graph.addNode({ shape: 'rect', x: 10, y: 20, width: 140, height: 60 });
 
-    node.setPosition(50, 60);
+    node.setPosition(50, 60, { ui: true });
 
     expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(node.id, 'move', {
       position: { x: 10, y: 20 },
@@ -146,7 +146,7 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
     adapter['_setupEventListeners']();
     const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 140, height: 60 });
 
-    node.resize(180, 90, { direction: 'top-left' });
+    node.resize(180, 90, { direction: 'top-left', ui: true });
 
     expect(historyCoordinator.startDragTracking).toHaveBeenCalledTimes(1);
     expect(historyCoordinator.startDragTracking).toHaveBeenCalledWith(node.id, 'resize', {
@@ -164,12 +164,112 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 140, height: 60 });
       diagramState[flag] = true;
 
-      node.setPosition(50, 60);
-      node.resize(180, 90, { direction: 'top-left' });
+      node.setPosition(50, 60, { ui: true });
+      node.resize(180, 90, { direction: 'top-left', ui: true });
 
       expect(historyCoordinator.startDragTracking).not.toHaveBeenCalled();
     },
   );
+
+  it('does not track geometry set in code, which records its own operation', () => {
+    adapter['_setupEventListeners']();
+    const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 140, height: 60 });
+
+    node.setPosition(50, 60);
+    node.resize(180, 90);
+
+    expect(historyCoordinator.startDragTracking).not.toHaveBeenCalled();
+  });
+
+  it('completes a single-step move of a container, its child and a bent edge inside', () => {
+    vi.useFakeTimers();
+    try {
+      const manager = new AppOperationStateManager();
+      const completions: any[] = [];
+      manager.dragCompletions$.subscribe(c => completions.push(c));
+      Object.assign(adapter, { _historyCoordinator: manager });
+      adapter['_setupEventListeners']();
+      const box = graph.addNode({ id: 'box', shape: 'rect', width: 400, height: 300 });
+      const child = graph.addNode({ id: 'child', shape: 'rect', width: 40, height: 40 });
+      const edge = graph.addEdge({
+        id: 'edge',
+        source: { x: 0, y: 0 },
+        target: { x: 200, y: 0 },
+        vertices: [{ x: 100, y: 50 }],
+      });
+      box.addChild(child).addChild(edge);
+
+      box.translate(10, 0, { ui: true });
+      vi.advanceTimersByTime(1000);
+
+      expect(completions.map(c => c.cellId).sort()).toEqual(['box', 'child', 'edge']);
+      expect(completions.find(c => c.cellId === 'edge').initialState.vertices).toEqual([
+        { x: 100, y: 50 },
+      ]);
+      expect(manager.isAnyDragInProgress()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The previous state comes from the event, laid over the cell as it is now,
+  // so undoing the change keeps edits made since the cell was added.
+  it('reports a user embedding with the parent before it, and nothing for one in code', () => {
+    adapter['_setupEventListeners']();
+    const changes: any[] = [];
+    adapter.nodeParentChanged$.subscribe(c => changes.push(c));
+    const box = graph.addNode({ id: 'box', shape: 'rect', width: 400, height: 300 });
+    const node = graph.addNode({ id: 'n', shape: 'rect', width: 40, height: 40 });
+    node.setAttrByPath('body/fill', '#ff0000');
+
+    box.insertChild(node, undefined, { ui: true });
+    box.unembed(node, { ui: true });
+    box.addChild(node);
+
+    expect(changes).toHaveLength(2);
+    expect(changes[0]).toMatchObject({ nodeId: 'n', oldParentId: null, newParentId: 'box' });
+    expect(changes[0].previousCellState.parent).toBeUndefined();
+    expect(changes[0].previousCellState.attrs.body.fill).toBe('#ff0000');
+    expect(changes[1]).toMatchObject({ oldParentId: 'box', newParentId: null });
+    expect(changes[1].previousCellState.parent).toBe('box');
+  });
+
+  it('reports a reconnected edge once, with the end it had before', () => {
+    Object.assign(adapter, {
+      _historyCoordinator: new AppOperationStateManager(),
+      _portStateManager: { onConnectionChange: vi.fn() },
+      _zOrderAdapter: { recalculateZOrder: vi.fn() },
+    });
+    adapter['_setupEventListeners']();
+    const reconnections: any[] = [];
+    const added: any[] = [];
+    adapter.edgeReconnected$.subscribe(r => reconnections.push(r));
+    adapter.edgeAdded$.subscribe(e => added.push(e));
+    const [a, , c] = ['a', 'b', 'c'].map(id => graph.addNode({ id, shape: 'rect' }));
+    const edge = graph.addEdge({ id: 'e', source: { cell: 'a', port: 'p1' }, target: 'b' });
+    edge.setAttrByPath('line/stroke', '#ff0000');
+
+    edge.setSource({ x: 5, y: 5 }, { ui: true });
+    edge.setSource({ cell: c.id, port: 'p2' }, { ui: true });
+    graph.trigger('edge:connected', {
+      edge,
+      isNew: false,
+      type: 'source',
+      previousCell: a,
+      previousPort: 'p1',
+    });
+
+    expect(added).toHaveLength(0);
+    expect(reconnections).toHaveLength(1);
+    expect(reconnections[0]).toMatchObject({
+      changeType: 'source',
+      oldNodeId: 'a',
+      newNodeId: 'c',
+      newPortId: 'p2',
+    });
+    expect(reconnections[0].previousCellState.source).toEqual({ cell: 'a', port: 'p1' });
+    expect(reconnections[0].previousCellState.attrs.line.stroke).toBe('#ff0000');
+  });
 
   // #1103: one bend is one completion, carrying the vertices it started from.
   describe('edge bends', () => {
@@ -221,9 +321,8 @@ describe('InfraX6GraphAdapter - drag start tracking', () => {
       expect(completions[0].initialState.vertices).toEqual([{ x: 100, y: 50 }]);
     });
 
-    it('ignores programmatic, selection-drag and undo or remote vertex changes', () => {
+    it('ignores programmatic and undo or remote vertex changes', () => {
       edge.setVertices([{ x: 100, y: 50 }]);
-      edge.setVertices([{ x: 100, y: 60 }], { ui: true, selection: 's1' });
       diagramState.isApplyingUndoRedo = true;
       edge.setVertices([], { ui: true });
       diagramState.isApplyingUndoRedo = false;

@@ -23,7 +23,7 @@ describe('DfdComponent layout', () => {
       preferences$: BehaviorSubject<Record<string, unknown>>;
     };
     appDfdOrchestrator: {
-      onWindowResize: ReturnType<typeof vi.fn>;
+      handleWindowResize: ReturnType<typeof vi.fn>;
       getState: () => { hasUnsavedChanges: boolean };
     };
     logger: { warn: ReturnType<typeof vi.fn> };
@@ -49,7 +49,7 @@ describe('DfdComponent layout', () => {
       preferences$: new BehaviorSubject<Record<string, unknown>>({}),
     };
     comp.appDfdOrchestrator = {
-      onWindowResize: vi.fn(),
+      handleWindowResize: vi.fn(),
       getState: () => ({ hasUnsavedChanges: false }),
     };
     comp.logger = { warn: vi.fn() };
@@ -150,16 +150,16 @@ describe('DfdComponent layout', () => {
       stubs.fireResize();
       stubs.fireResize();
       stubs.fireResize();
-      expect(comp.appDfdOrchestrator.onWindowResize).not.toHaveBeenCalled();
+      expect(comp.appDfdOrchestrator.handleWindowResize).not.toHaveBeenCalled();
 
       stubs.runFrames();
-      expect(comp.appDfdOrchestrator.onWindowResize).toHaveBeenCalledTimes(1);
-      expect(comp.appDfdOrchestrator.onWindowResize).toHaveBeenCalledWith(1463, 372);
+      expect(comp.appDfdOrchestrator.handleWindowResize).toHaveBeenCalledTimes(1);
+      expect(comp.appDfdOrchestrator.handleWindowResize).toHaveBeenCalledWith(1463, 372);
 
       // A later size change schedules a new frame.
       stubs.fireResize();
       stubs.runFrames();
-      expect(comp.appDfdOrchestrator.onWindowResize).toHaveBeenCalledTimes(2);
+      expect(comp.appDfdOrchestrator.handleWindowResize).toHaveBeenCalledTimes(2);
     });
 
     it('disconnects the observer and cancels a pending resize on destroy', () => {
@@ -173,7 +173,7 @@ describe('DfdComponent layout', () => {
       expect(stubs.disconnect).toHaveBeenCalled();
       expect(stubs.cancelAnimationFrame).toHaveBeenCalled();
       stubs.runFrames();
-      expect(comp.appDfdOrchestrator.onWindowResize).not.toHaveBeenCalled();
+      expect(comp.appDfdOrchestrator.handleWindowResize).not.toHaveBeenCalled();
     });
 
     it('warns and does not throw when ResizeObserver is unavailable', () => {

@@ -13,12 +13,20 @@ import { partialMock } from '@testing/partial-mock';
 import { createTypedMockLoggerService } from '../../../../testing/mocks';
 import { registerCustomShapes } from '../infrastructure/adapters/infra-x6-shape-definitions';
 import { InfraNodeConfigurationService } from '../infrastructure/services/infra-node-configuration.service';
+import { InfraX6EmbeddingAdapter } from '../infrastructure/adapters/infra-x6-embedding.adapter';
+import { InfraX6GraphAdapter } from '../infrastructure/adapters/infra-x6-graph.adapter';
+import { InfraX6ZOrderAdapter } from '../infrastructure/adapters/infra-x6-z-order.adapter';
+import { InfraEdgeService } from '../infrastructure/services/infra-edge.service';
+import { InfraEmbeddingService } from '../infrastructure/services/infra-embedding.service';
+import { InfraPortStateService } from '../infrastructure/services/infra-port-state.service';
+import { InfraX6CoreOperationsService } from '../infrastructure/services/infra-x6-core-operations.service';
 import { InfraNodeService } from '../infrastructure/services/infra-node.service';
 import { LayoutCell } from '../types/layout-cell.types';
 import { DfdStylingService } from '../presentation/services/dfd-styling.service';
 import { GraphOperation, OperationContext } from '../types/graph-operation.types';
 import { captureCellForHistory } from '../utils/cell-extraction.util';
 import { normalizeCells } from '../utils/cell-normalization.util';
+import { AppDfdFacade } from './facades/app-dfd.facade';
 import { AppGraphOperationManager } from './services/app-graph-operation-manager.service';
 import { AppHistoryService } from './services/app-history.service';
 import { AppOperationStateManager } from './services/app-operation-state-manager.service';
@@ -30,6 +38,7 @@ describe('undo/redo round trip', () => {
   let manager: AppGraphOperationManager;
   let history: AppHistoryService;
   let context: OperationContext;
+  let facade: AppDfdFacade;
   let node: Node;
   let edge: Edge;
 
@@ -39,12 +48,48 @@ describe('undo/redo round trip', () => {
     document.body.appendChild(container);
     graph = new Graph({ container, width: 800, height: 600 });
     const logger = createTypedMockLoggerService();
-    manager = new AppGraphOperationManager(logger, partialMock<InfraNodeService>({}));
+    const stateManager = new AppOperationStateManager();
+    const coreOps = new InfraX6CoreOperationsService(logger);
+    const ports$ = partialMock<InfraPortStateService>({ updateNodePortVisibility: vi.fn() });
+    const nodeService = new InfraNodeService(
+      logger,
+      partialMock({}),
+      partialMock({}),
+      partialMock<InfraX6ZOrderAdapter>({
+        applyEmbeddingZIndexes: vi.fn(),
+        applyUnembeddingZIndex: vi.fn(),
+        updateConnectedEdgesZOrder: vi.fn(),
+      }),
+      partialMock<InfraX6EmbeddingAdapter>({ updateAllEmbeddingAppearances: vi.fn() }),
+      partialMock({}),
+      partialMock({}),
+      new InfraEdgeService(logger, ports$, coreOps, stateManager),
+      ports$,
+      stateManager,
+      coreOps,
+    );
+    manager = new AppGraphOperationManager(logger, nodeService);
+    facade = new AppDfdFacade(
+      logger,
+      partialMock<InfraX6GraphAdapter>({
+        getGraph: () => graph,
+        updateAllPortVisibility: vi.fn(),
+      }),
+      partialMock({}),
+      partialMock({}),
+      nodeService,
+      partialMock({}),
+      partialMock({}),
+      stateManager,
+      new InfraEmbeddingService(logger),
+      manager,
+      partialMock({}),
+    );
     history = new AppHistoryService(
       logger,
       manager,
       partialMock<AppStateService>({ setApplyingUndoRedo: vi.fn() }),
-      new AppOperationStateManager(),
+      stateManager,
     );
     context = {
       graph,
@@ -209,5 +254,53 @@ describe('undo/redo round trip', () => {
     expect(node.getData()._metadata).toEqual([{ key: 'later', value: '1' }]);
     await firstValueFrom(history.redo());
     expect(node.getParent()?.id).toBe('b');
+  });
+
+  describe('deletion', () => {
+    let box: Node;
+
+    beforeEach(() => {
+      box = graph.addNode({ id: 'box', shape: 'security-boundary', width: 500, height: 300 });
+      const outer = graph.addNode({ id: 'outer', shape: 'security-boundary' });
+      outer.addChild(box);
+      box.addChild(node).addChild(graph.getCellById('b')).addChild(edge);
+    });
+
+    /** Delete, then check one undo restores everything and one redo deletes it again. */
+    async function expectOneStep(ids: string[], left: string[]): Promise<void> {
+      const before = snapshot();
+      const result = await firstValueFrom(facade.deleteCells(ids.map(id => graph.getCellById(id))));
+      expect(result).toEqual({ success: true, deletedCount: ids.length });
+      const after = snapshot();
+      expect(Object.keys(after).sort()).toEqual(left);
+      await firstValueFrom(history.undo());
+      expect(snapshot()).toEqual(before);
+      expect(history.canUndo()).toBe(false);
+      await firstValueFrom(history.redo());
+      expect(snapshot()).toEqual(after);
+    }
+
+    it('moves the contents of a deleted boundary to its parent', async () => {
+      await expectOneStep(['box'], ['a', 'b', 'e', 'outer']);
+      expect(
+        graph
+          .getCellById('outer')
+          .getChildren()
+          ?.map(c => c.id),
+      ).toEqual(['a', 'b']);
+    });
+
+    it('keeps the contents of a deleted top-level boundary', async () => {
+      await expectOneStep(['outer'], ['a', 'b', 'box', 'e']);
+      expect(box.getParent()).toBeNull();
+    });
+
+    it('is one step for a boundary, a node in it and the edge between', async () => {
+      await expectOneStep(['box', 'a', 'e'], ['b', 'outer']);
+    });
+
+    it('restores a node together with its edge', async () => {
+      await expectOneStep(['a'], ['b', 'box', 'outer']);
+    });
   });
 });

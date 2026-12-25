@@ -23,7 +23,7 @@ import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { CellOperation, Cell as WSCell } from '../../../../core/types/websocket-message.types';
-import { restoreCellParent } from '../../utils/cell-restore.util';
+import { setCellParent } from '../../utils/cell-restore.util';
 import {
   GraphOperation,
   OperationContext,
@@ -184,7 +184,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
     if (operation === 'remove' || !data || isEdgeShape(data.shape)) return;
 
     const parentId = (data['parent'] as string | null | undefined) ?? null;
-    if (!restoreCellParent(graph, id, parentId)) {
+    if (!setCellParent(graph, id, parentId)) {
       this.logger.warn('Ignoring invalid remote parent', { cellId: id, parentId });
     }
   }

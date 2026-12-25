@@ -1458,17 +1458,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
                 // Extract diagram and cell data from X6 graph
                 const graph = this.appDfdOrchestrator.getGraph;
-                let cellData;
-
-                if (graph && this.dfdId && this.diagramName) {
-                  cellData = this.cellDataExtractionService.extractFromX6Graph(
-                    graph,
-                    this.dfdId,
-                    this.diagramName,
-                  );
-                } else {
-                  cellData = { diagrams: [], cells: [] };
-                }
+                const cells =
+                  graph && this.dfdId
+                    ? this.cellDataExtractionService.extractFromX6Graph(graph, this.dfdId)
+                    : [];
 
                 // Determine shape type for threat type filtering
                 let shapeType: string | undefined;
@@ -1484,7 +1477,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                   diagramId: this.dfdId || undefined,
                   cellId: cellId,
                   diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
-                  cells: cellData.cells,
+                  cells,
                   assets:
                     threatModel.assets?.map(a => ({ id: a.id, name: a.name, type: a.type })) || [],
                   framework: framework || undefined,
@@ -1554,17 +1547,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
           // Extract diagram and cell data from X6 graph
           const graph = this.appDfdOrchestrator.getGraph;
-          let cellData;
-
-          if (graph && this.dfdId && this.diagramName) {
-            cellData = this.cellDataExtractionService.extractFromX6Graph(
-              graph,
-              this.dfdId,
-              this.diagramName,
-            );
-          } else {
-            cellData = { diagrams: [], cells: [] };
-          }
+          const cells =
+            graph && this.dfdId
+              ? this.cellDataExtractionService.extractFromX6Graph(graph, this.dfdId)
+              : [];
 
           // Get cell label for display
           const cellLabel = getCellLabel(targetCell) || cellId;
@@ -1579,7 +1565,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             diagramId: this.dfdId || undefined,
             diagramName: this.diagramName || undefined,
             diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
-            cells: cellData.cells,
+            cells,
           };
 
           this.dfdDialog.openThreats(dialogData);
@@ -2186,7 +2172,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           .subscribe((cell: Cell) => {
             this._confirmDeletionIfNeeded([cell]).subscribe(confirmed => {
               if (confirmed) {
-                this.dfdInfrastructure.executeDirectCellDeletion(cell);
+                this.dfdInfrastructure.deleteCells([cell]).subscribe();
               }
             });
           }),
@@ -2574,7 +2560,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       this._graphResizeFrame = requestAnimationFrame(() => {
         this._graphResizeFrame = 0;
-        this.appDfdOrchestrator.onWindowResize(outer.clientWidth, outer.clientHeight);
+        this.appDfdOrchestrator.handleWindowResize(outer.clientWidth, outer.clientHeight);
       });
     });
     this._graphResizeObserver.observe(outer);

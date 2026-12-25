@@ -301,7 +301,7 @@ describe('CellDataExtractionService', () => {
   });
 
   describe('extractFromX6Graph()', () => {
-    it('should extract diagram and cells from X6 graph', () => {
+    it('should extract cells from X6 graph', () => {
       const mockGraph = {
         getCells: vi.fn(() => [
           {
@@ -319,18 +319,12 @@ describe('CellDataExtractionService', () => {
         ]),
       };
 
-      const result = service.extractFromX6Graph(
-        partialMock<X6Graph>(mockGraph),
-        'diag1',
-        'Diagram 1',
-      );
+      const result = service.extractFromX6Graph(partialMock<X6Graph>(mockGraph), 'diag1');
 
-      expect(result.diagrams).toHaveLength(1);
-      expect(result.diagrams[0]).toEqual({ id: 'diag1', name: 'Diagram 1' });
-      expect(result.cells).toHaveLength(2);
-      expect(result.cells[0].id).toBe('cell1');
-      expect(result.cells[0].label).toBe('Node A');
-      expect(result.cells[0].diagramId).toBe('diag1');
+      expect(result).toHaveLength(2);
+      expect(result[0].id).toBe('cell1');
+      expect(result[0].label).toBe('Node A');
+      expect(result[0].diagramId).toBe('diag1');
     });
 
     it('should handle graph with no cells', () => {
@@ -338,10 +332,9 @@ describe('CellDataExtractionService', () => {
         getCells: vi.fn(() => []),
       };
 
-      const result = service.extractFromX6Graph(mockGraph, 'diag1', 'Diagram 1');
+      const result = service.extractFromX6Graph(mockGraph, 'diag1');
 
-      expect(result.diagrams).toHaveLength(1);
-      expect(result.cells).toEqual([]);
+      expect(result).toEqual([]);
     });
 
     it('should handle cells without getLabel method', () => {
@@ -356,13 +349,9 @@ describe('CellDataExtractionService', () => {
         ]),
       };
 
-      const result = service.extractFromX6Graph(
-        partialMock<X6Graph>(mockGraph),
-        'diag1',
-        'Diagram 1',
-      );
+      const result = service.extractFromX6Graph(partialMock<X6Graph>(mockGraph), 'diag1');
 
-      expect(result.cells[0].label).toBe('Node A');
+      expect(result[0].label).toBe('Node A');
     });
 
     it('should extract edge labels from labels array', () => {
@@ -377,13 +366,9 @@ describe('CellDataExtractionService', () => {
         ]),
       };
 
-      const result = service.extractFromX6Graph(
-        partialMock<X6Graph>(mockGraph),
-        'diag1',
-        'Diagram 1',
-      );
+      const result = service.extractFromX6Graph(partialMock<X6Graph>(mockGraph), 'diag1');
 
-      expect(result.cells[0].label).toBe('Edge Label');
+      expect(result[0].label).toBe('Edge Label');
     });
 
     it('should fallback to cell ID when no label found', () => {
@@ -397,31 +382,25 @@ describe('CellDataExtractionService', () => {
         ]),
       };
 
-      const result = service.extractFromX6Graph(
-        partialMock<X6Graph>(mockGraph),
-        'diag1',
-        'Diagram 1',
-      );
+      const result = service.extractFromX6Graph(partialMock<X6Graph>(mockGraph), 'diag1');
 
-      expect(result.cells[0].label).toBe('cell1');
+      expect(result[0].label).toBe('cell1');
     });
 
     it('should handle null graph gracefully', () => {
       const result = // Deliberately null: the service must tolerate a missing graph.
-        service.extractFromX6Graph(null as unknown as X6Graph, 'diag1', 'Diagram 1');
+        service.extractFromX6Graph(null as unknown as X6Graph, 'diag1');
 
-      expect(result.diagrams).toHaveLength(1);
-      expect(result.cells).toEqual([]);
+      expect(result).toEqual([]);
     });
 
     it('should handle graph without getCells method', () => {
       // Deliberately missing getCells, to exercise the defensive branch.
       const mockGraph = partialMock<X6Graph>({});
 
-      const result = service.extractFromX6Graph(mockGraph, 'diag1', 'Diagram 1');
+      const result = service.extractFromX6Graph(mockGraph, 'diag1');
 
-      expect(result.diagrams).toHaveLength(1);
-      expect(result.cells).toEqual([]);
+      expect(result).toEqual([]);
     });
 
     it('should log error when extraction fails', () => {
@@ -431,7 +410,7 @@ describe('CellDataExtractionService', () => {
         }),
       };
 
-      service.extractFromX6Graph(mockGraph, 'diag1', 'Diagram 1');
+      service.extractFromX6Graph(mockGraph, 'diag1');
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         'Error extracting cells from X6 graph',
@@ -452,13 +431,9 @@ describe('CellDataExtractionService', () => {
         ]),
       };
 
-      const result = service.extractFromX6Graph(
-        partialMock<X6Graph>(mockGraph),
-        'diag1',
-        'Diagram 1',
-      );
+      const result = service.extractFromX6Graph(partialMock<X6Graph>(mockGraph), 'diag1');
 
-      expect(result.cells[0].label).toBe('Multi Line Label');
+      expect(result[0].label).toBe('Multi Line Label');
     });
   });
 

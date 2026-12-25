@@ -9,7 +9,6 @@
 import {
   Cell as X6Cell,
   Edge,
-  EdgeLabel,
   EdgeMetadata,
   Graph,
   Node,
@@ -51,7 +50,7 @@ export function changedCellProperties(snapshot: Cell, other: Cell): Cell {
 /**
  * Add the cell, or overwrite the properties of the existing cell that the
  * snapshot carries. Null clears a property; a missing one is left alone. The
- * parent is not applied, because it may not exist yet: see `restoreCellParent`.
+ * parent is not applied, because it may not exist yet: see `setCellParent`.
  *
  * Port visibility is runtime state that snapshots do not carry; the caller
  * refreshes it afterwards.
@@ -83,11 +82,12 @@ export function restoreCell(graph: Graph, snapshot: Cell): void {
 }
 
 /**
- * Make a node's parent match `parentId` (null for a top-level node).
+ * Make a node's parent match `parentId` (null for a top-level node). Do not use
+ * X6's `removeFromParent()` to unembed: it also deletes the node from the graph.
  *
  * @returns False when the parent is missing or would create a cycle
  */
-export function restoreCellParent(graph: Graph, nodeId: string, parentId: string | null): boolean {
+export function setCellParent(graph: Graph, nodeId: string, parentId: string | null): boolean {
   const node = graph.getCellById(nodeId);
   if (!node?.isNode()) return true;
   const current = node.getParent();
@@ -98,6 +98,8 @@ export function restoreCellParent(graph: Graph, nodeId: string, parentId: string
     return false;
   }
   current?.unembed(node);
+  // unembed() does nothing for a parent that does not list the node as a child
+  node.setParent(null);
   parent?.embed(node);
   return true;
 }

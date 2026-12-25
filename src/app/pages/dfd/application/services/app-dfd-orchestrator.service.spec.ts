@@ -1144,7 +1144,7 @@ describe('AppDfdOrchestrator', () => {
       const mockGraph = { resize: vi.fn() };
       vi.spyOn(service, 'getGraph', 'get').mockReturnValue(mockGraph);
 
-      service.onWindowResize(1463, 372);
+      service.handleWindowResize(1463, 372);
 
       expect(mockGraph.resize).toHaveBeenCalledWith(1463, 372);
     });
@@ -1153,7 +1153,7 @@ describe('AppDfdOrchestrator', () => {
       const mockGraph = { resize: vi.fn() };
       vi.spyOn(service, 'getGraph', 'get').mockReturnValue(mockGraph);
 
-      service.onWindowResize(0, 0);
+      service.handleWindowResize(0, 0);
 
       expect(mockGraph.resize).not.toHaveBeenCalled();
     });

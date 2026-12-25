@@ -90,6 +90,8 @@ export class AppStateService implements OnDestroy {
 
   // Operation blocking flag
   private _operationsBlocked = false;
+  private _remoteOperationDepth = 0;
+  private _remoteOperationSetFlag = false;
 
   // Public observables
   public readonly diagramState$ = this._diagramState$.asObservable();
@@ -253,15 +255,18 @@ export class AppStateService implements OnDestroy {
   private _handleOperationStateEvent(event: OperationStateEvent): void {
     switch (event.type) {
       case 'remote-operation-start':
-        // Only set flag if it's not already set
-        if (!this.getCurrentState().isApplyingRemoteChange) {
-          this.setApplyingRemoteChange(true);
+        // Remote operations nest (deleting a node inside a batch), also inside
+        // a load that set the flag itself: only the outermost operation that
+        // set the flag clears it.
+        if (this._remoteOperationDepth++ === 0) {
+          this._remoteOperationSetFlag = !this.getCurrentState().isApplyingRemoteChange;
+          if (this._remoteOperationSetFlag) this.setApplyingRemoteChange(true);
         }
         break;
 
       case 'remote-operation-end':
-        // Only clear flag if it was set by remote operation
-        if (this.getCurrentState().isApplyingRemoteChange) {
+        if (this._remoteOperationDepth === 0) break;
+        if (--this._remoteOperationDepth === 0 && this._remoteOperationSetFlag) {
           this.setApplyingRemoteChange(false);
         }
         break;

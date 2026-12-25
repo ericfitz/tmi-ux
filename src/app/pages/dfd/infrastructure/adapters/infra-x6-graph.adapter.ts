@@ -22,7 +22,18 @@
 import { Injectable, Injector } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { Graph, Node, Edge, Cell, Export, Snapline, Transform, Clipboard } from '@antv/x6';
+import {
+  Graph,
+  Node,
+  Edge,
+  Cell,
+  Export,
+  Snapline,
+  Transform,
+  Clipboard,
+  EdgeViewEventArgs,
+  TerminalCellData,
+} from '@antv/x6';
 
 import { IGraphAdapter } from '../interfaces/graph-adapter.interface';
 import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
@@ -31,7 +42,6 @@ import { DiagramEdge } from '../../domain/value-objects/diagram-edge';
 import { Point } from '../../domain/value-objects/point';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { InfraNodeConfigurationService } from '../services/infra-node-configuration.service';
-import { InfraNodeService } from '../services/infra-node.service';
 import { InfraEmbeddingService } from '../services/infra-embedding.service';
 import { InfraPortStateService } from '../services/infra-port-state.service';
 import { InfraVisualEffectsService } from '../services/infra-visual-effects.service';
@@ -41,10 +51,9 @@ import { InfraX6EmbeddingAdapter } from './infra-x6-embedding.adapter';
 import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { InfraX6EventLoggerAdapter } from './infra-x6-event-logger.adapter';
 import { X6TooltipAdapter } from './infra-x6-tooltip.adapter';
-import { normalizeCell } from '../../utils/cell-normalization.util';
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 import { getEdgeMarkup } from '../utils/edge-markup.util';
-import { Cell as WebSocketCell } from '../../../../core/types/websocket-message.types';
 import { InfraDfdValidationService } from '../services/infra-dfd-validation.service';
 import {
   AppOperationStateManager,
@@ -137,12 +146,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     x: number;
     y: number;
   }>();
-
-  // Track edge state for reconnection history (full cell state for accurate history tracking)
-  private readonly _edgePreviousStates = new Map<string, WebSocketCell>();
-
-  // Track node state for parent change history (full cell state for accurate history tracking)
-  private readonly _nodePreviousStates = new Map<string, WebSocketCell>();
 
   constructor(
     private logger: LoggerService,
@@ -1063,7 +1066,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Capture previous cell state BEFORE changing the label (for history tracking)
     // This is critical because the operation executor needs the pre-change state
-    const previousCellState = this._captureCellState(cell);
+    const previousCellState = captureCellForHistory(cell);
 
     // Batch all label changes into a single history command
     // This ensures multiple attribute changes are grouped as one undoable operation
@@ -1081,48 +1084,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         previousCellState,
       });
     }
-  }
-
-  /**
-   * Capture the current state of a cell for history tracking
-   * Returns a normalized WebSocket Cell format
-   */
-  private _captureCellState(cell: Cell): WebSocketCell | null {
-    if (!cell) {
-      return null;
-    }
-
-    if (cell.isNode()) {
-      const typedNode = cell;
-      const cellData: WebSocketCell = {
-        id: typedNode.id,
-        shape: typedNode.shape,
-        position: typedNode.getPosition(),
-        size: typedNode.getSize(),
-        attrs: typedNode.getAttrs(),
-        ports: (typedNode as any).getPorts?.(),
-        data: typedNode.getData(),
-        visible: typedNode.isVisible?.(),
-        zIndex: typedNode.getZIndex(),
-      };
-      return normalizeCell(cellData);
-    } else if (cell.isEdge()) {
-      const typedEdge = cell;
-      const cellData: WebSocketCell = {
-        id: typedEdge.id,
-        shape: typedEdge.shape,
-        source: typedEdge.getSource(),
-        target: typedEdge.getTarget(),
-        vertices: typedEdge.getVertices?.() || [],
-        attrs: typedEdge.getAttrs(),
-        labels: typedEdge.getLabels?.() || [],
-        data: typedEdge.getData(),
-        zIndex: typedEdge.getZIndex(),
-      };
-      return normalizeCell(cellData);
-    }
-
-    return null;
   }
 
   /**
@@ -1163,59 +1124,39 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Node events
     this._graph.on('node:added', ({ node }: { node: Node }) => {
       this._nodeAdded$.next(node);
-      // Initialize state tracking for this node (for parent change history)
-      const initialState = this._captureCellState(node);
-      if (initialState) {
-        this._nodePreviousStates.set(node.id, initialState);
-      }
     });
 
     this._graph.on('node:removed', ({ node }: { node: Node }) => {
       this._nodeRemoved$.next({ nodeId: node.id, node });
-      // Clean up state tracking when node is removed
-      this._nodePreviousStates.delete(node.id);
     });
 
-    // Node parent changes (embedding/unembedding)
+    // The user embedded a node by dropping it on another, or dragged it out.
+    // Programmatic changes (load, undo, remote, deletion) have no `ui` option
+    // and are recorded, if at all, by the operation that made them.
     this._graph.on(
       'node:change:parent',
       ({
         node,
         current,
         previous,
+        options,
       }: {
         node: Node;
-        current?: Node | null;
-        previous?: Node | null;
+        current?: string; // X6 reports the parent's id, not the node
+        previous?: string;
+        options?: { ui?: boolean };
       }) => {
-        const nodeId = node.id;
-        const oldParentId = previous?.id ?? null;
-        const newParentId = current?.id ?? null;
+        const oldParentId = previous ?? null;
+        const newParentId = current ?? null;
+        if (!options?.ui || oldParentId === newParentId) return;
+        if (this._isApplyingHistoryOrRemoteChange()) return;
 
-        // Get previous node state for history tracking
-        const previousCellState = this._nodePreviousStates.get(nodeId);
-
-        // Only emit if parent actually changed
-        if (oldParentId !== newParentId) {
-          this.logger.debugComponent('X6Graph', 'Node parent changed', {
-            nodeId,
-            oldParentId,
-            newParentId,
-          });
-
-          this._nodeParentChanged$.next({
-            nodeId,
-            oldParentId,
-            newParentId,
-            previousCellState,
-          });
-
-          // Update stored node state after emitting
-          const newState = this._captureCellState(node);
-          if (newState) {
-            this._nodePreviousStates.set(nodeId, newState);
-          }
-        }
+        this._nodeParentChanged$.next({
+          nodeId: node.id,
+          oldParentId,
+          newParentId,
+          previousCellState: { ...captureCellForHistory(node), parent: previous },
+        });
       },
     );
 
@@ -1226,10 +1167,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         node,
         current,
         previous,
+        options,
       }: {
         node: Node;
         current?: { x: number; y: number };
         previous?: { x: number; y: number };
+        options?: { ui?: boolean };
       }) => {
         this.logger.debugComponent('X6Graph', 'node:change:position event fired', {
           nodeId: node.id,
@@ -1248,15 +1191,17 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
               nodeId: node.id,
               position: currentPos,
             });
-          } else if (!this._isApplyingHistoryOrRemoteChange()) {
-            // This might be the start of a drag or a programmatic move
-            // Start tracking in case this becomes a drag operation
-            // Record the size too: a resize from the top or left handle can
-            // start as a move, and undo must restore both.
+          } else if (options?.ui && !this._isApplyingHistoryOrRemoteChange()) {
+            // Only user drags: whatever moves a node in code records its own
+            // operation. Record the size too: a resize from the top or left
+            // handle can start as a move, and undo must restore both.
             this._historyCoordinator.startDragTracking(node.id, 'move', {
               position: previous,
               size: node.getSize(),
             });
+            // Arm the timer: a drag of one step, or a node moved along with its
+            // container or selection, gets no mouseup of its own.
+            this._historyCoordinator.updateDragTracking(node.id);
           }
 
           // Always emit immediate event for UI responsiveness
@@ -1276,10 +1221,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         node,
         current,
         previous,
+        options,
       }: {
         node: Node;
         current?: { width: number; height: number };
         previous?: { width: number; height: number };
+        options?: { ui?: boolean };
       }) => {
         if (current && previous) {
           // Check if this is a resize drag operation
@@ -1290,15 +1237,15 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
               nodeId: node.id,
               size: current,
             });
-          } else if (!this._isApplyingHistoryOrRemoteChange()) {
-            // This might be the start of a resize or a programmatic size change
-            // Start tracking in case this becomes a resize operation
-            // Record the position too: a resize from the top or left handle
-            // also moves the node, and undo must restore both.
+          } else if (options?.ui && !this._isApplyingHistoryOrRemoteChange()) {
+            // Only user drags, as for moves. Record the position too: a resize
+            // from the top or left handle also moves the node, and undo must
+            // restore both.
             this._historyCoordinator.startDragTracking(node.id, 'resize', {
               size: previous,
               position: node.getPosition(),
             });
+            this._historyCoordinator.updateDragTracking(node.id);
           }
 
           // Always emit immediate event for UI responsiveness
@@ -1313,7 +1260,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       },
     );
 
-    // Edge bends made by the user with the vertices tool
+    // Edge bends made with the vertices tool, or moved with a container or selection
     this._graph.on(
       'edge:change:vertices',
       ({
@@ -1323,11 +1270,10 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       }: {
         edge: Edge;
         previous?: Array<{ x: number; y: number }>;
-        options?: { ui?: boolean; toolId?: string; selection?: string; translateBy?: unknown };
+        options?: { ui?: boolean; toolId?: string };
       }) => {
-        // Only user edits: load, undo and remote changes set vertices without
-        // `ui`, and edges dragged along with a selection are not bends.
-        if (!options?.ui || options.selection || options.translateBy) return;
+        // Only user edits: load, undo and remote changes set vertices without `ui`.
+        if (!options?.ui) return;
         if (!this._historyCoordinator.isDragInProgress(edge.id)) {
           if (this._isApplyingHistoryOrRemoteChange()) return;
           this._historyCoordinator.startDragTracking(edge.id, 'vertex', {
@@ -1335,7 +1281,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           });
         }
         // A tool drag ends at edge:mouseup, however long the pointer rests.
-        // Removing a vertex has no mouseup, so it completes on the timer.
+        // Removing a vertex, or moving the edge along with other cells, has no
+        // mouseup on the edge, so it completes on the timer.
         if (!options.toolId) {
           this._historyCoordinator.updateDragTracking(edge.id);
         }
@@ -1368,7 +1315,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Edge lifecycle events for proper edge creation handling
     // Note: X6 doesn't fire 'edge:connecting' reliably, so we handle it in edge:added when target is incomplete
 
-    this._graph.on('edge:connected', ({ edge }: { edge: Edge }) => {
+    this._graph.on('edge:connected', args => {
+      const { edge } = args;
+      if (!args.isNew) {
+        this._handleEdgeReconnected(args);
+        return;
+      }
       this.logger.debugComponent('X6Graph', 'edge:connected event', {
         edgeId: edge.id,
         sourceId: edge.getSourceCellId(),
@@ -1402,9 +1354,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           // Emit the edge added event first so label can be set
           this.logger.debugComponent('X6Graph', 'Emitting edge added event');
           this._edgeAdded$.next(edge);
-
-          // Set up connection change tracking for reconnection history
-          this._setupEdgeConnectionChangeTracking(edge);
 
           // Then set edge z-order and update port visibility (all excluded from history as visual effects)
           this._historyCoordinator.executeVisualEffect(this._graph!, () => {
@@ -1697,173 +1646,38 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Execute cell deletion directly with proper history and port visibility handling.
-   * Called by the presentation layer after any confirmation has been obtained.
-   * Node deletion delegates to InfraNodeService.removeNode() for proper embedding cleanup.
+   * The user dropped the end of an existing edge on another port. X6 fires this
+   * once per drag; `edge:change:source` and `edge:change:target` also fire for
+   * every point the end passes over.
    */
-  executeCellDeletion(cell: Cell): void {
-    if (!this._graph) return;
+  private _handleEdgeReconnected({
+    edge,
+    type,
+    previousCell,
+    previousPort,
+  }: EdgeViewEventArgs['edge:connected']): void {
+    const terminal = type === 'source' ? edge.getSource() : edge.getTarget();
+    const { cell: newNodeId, port: newPortId } = terminal as TerminalCellData;
+    const oldNodeId = previousCell?.id;
+    const oldPortId = previousPort ?? undefined;
 
-    const cellType = cell.isNode() ? 'node' : 'edge';
-
-    if (cell.isNode()) {
-      // Delegate node deletion to InfraNodeService for proper embedding,
-      // edge, port visibility, and z-order handling
-      const nodeService = this._injector.get(InfraNodeService);
-      nodeService.removeNode(this._graph, cell.id);
-    } else {
-      // For edges, capture the source and target nodes before deletion for port visibility update
-      let sourceNodeId: string | undefined;
-      let targetNodeId: string | undefined;
-
-      if (cell.isEdge()) {
-        sourceNodeId = cell.getSourceCellId();
-        targetNodeId = cell.getTargetCellId();
-      }
-
-      // Delete the edge atomically
-      this._historyCoordinator.executeAtomicOperation(this._graph, () => {
-        this._x6CoreOps.removeCellObject(this._graph!, cell);
-      });
-
-      // Update port visibility for affected nodes
-      if (sourceNodeId || targetNodeId) {
-        this._historyCoordinator.executeVisualEffect(this._graph, () => {
-          if (sourceNodeId) {
-            const sourceNode = this._graph!.getCellById(sourceNodeId);
-            if (sourceNode && sourceNode.isNode()) {
-              this._portStateManager.updateNodePortVisibility(this._graph!, sourceNode);
-            }
-          }
-          if (targetNodeId) {
-            const targetNode = this._graph!.getCellById(targetNodeId);
-            if (targetNode && targetNode.isNode()) {
-              this._portStateManager.updateNodePortVisibility(this._graph!, targetNode);
-            }
-          }
-        });
-      }
-    }
-
-    this.logger.info(`[DFD] ${cellType} removed with proper cleanup`, {
-      cellId: cell.id,
+    this._edgeReconnected$.next({
+      edgeId: edge.id,
+      changeType: type,
+      oldNodeId,
+      oldPortId,
+      newNodeId: newNodeId,
+      newPortId,
+      previousCellState: {
+        ...captureCellForHistory(edge),
+        [type]: { cell: oldNodeId, port: oldPortId },
+      },
     });
-  }
 
-  /**
-   * Set up tracking for source/target connection changes on an edge
-   * Also stores initial edge state for history tracking
-   */
-  private _setupEdgeConnectionChangeTracking(edge: Edge): void {
-    if (!this._graph) return;
-
-    // Store initial edge state for history tracking
-    const initialState = this._captureCellState(edge);
-    if (initialState) {
-      this._edgePreviousStates.set(edge.id, initialState);
-    }
-
-    // Listen for source changes on this specific edge
-    const sourceChangeHandler = ({ edge: changedEdge }: { edge: Edge }): void => {
-      if (changedEdge.id === edge.id) {
-        const newSourceId = changedEdge.getSourceCellId();
-        const newSourcePortId = changedEdge.getSourcePortId();
-
-        // Get previous edge state
-        const previousCellState = this._edgePreviousStates.get(edge.id);
-        const prevSource = previousCellState?.source as
-          { cell?: string; port?: string } | undefined;
-
-        this.logger.info('[DFD] Edge source changed', {
-          edgeId: edge.id,
-          oldSourceId: prevSource?.cell,
-          newSourceId,
-          newSourcePortId,
-        });
-
-        // Emit reconnection event for history tracking
-        if (previousCellState) {
-          this._edgeReconnected$.next({
-            edgeId: edge.id,
-            changeType: 'source',
-            oldNodeId: prevSource?.cell,
-            oldPortId: prevSource?.port,
-            newNodeId: newSourceId,
-            newPortId: newSourcePortId,
-            previousCellState,
-          });
-
-          // Update stored edge state after emitting
-          const newState = this._captureCellState(changedEdge);
-          if (newState) {
-            this._edgePreviousStates.set(edge.id, newState);
-          }
-        }
-
-        // Update port visibility for old and new source nodes using port manager
-        // Port visibility changes are excluded from history by the operation metadata
-        this._portStateManager.onConnectionChange(this._graph!);
-
-        // Recalculate z-order for all cells to fix cascading violations
-        this._historyCoordinator.executeVisualEffect(this._graph!, () => {
-          this._zOrderAdapter.recalculateZOrder(this._graph!);
-        });
-      }
-    };
-
-    // Listen for target changes on this specific edge
-    const targetChangeHandler = ({ edge: changedEdge }: { edge: Edge }): void => {
-      if (changedEdge.id === edge.id) {
-        const newTargetId = changedEdge.getTargetCellId();
-        const newTargetPortId = changedEdge.getTargetPortId();
-
-        // Get previous edge state
-        const previousCellState = this._edgePreviousStates.get(edge.id);
-        const prevTarget = previousCellState?.target as
-          { cell?: string; port?: string } | undefined;
-
-        this.logger.info('[DFD] Edge target changed', {
-          edgeId: edge.id,
-          oldTargetId: prevTarget?.cell,
-          newTargetId,
-          newTargetPortId,
-        });
-
-        // Emit reconnection event for history tracking
-        if (previousCellState) {
-          this._edgeReconnected$.next({
-            edgeId: edge.id,
-            changeType: 'target',
-            oldNodeId: prevTarget?.cell,
-            oldPortId: prevTarget?.port,
-            newNodeId: newTargetId,
-            newPortId: newTargetPortId,
-            previousCellState,
-          });
-
-          // Update stored edge state after emitting
-          const newState = this._captureCellState(changedEdge);
-          if (newState) {
-            this._edgePreviousStates.set(edge.id, newState);
-          }
-        }
-
-        // Update port visibility for old and new target nodes using port manager
-        // Port visibility changes are excluded from history by the operation metadata
-        this._portStateManager.onConnectionChange(this._graph!);
-
-        // Recalculate z-order for all cells to fix cascading violations
-        this._historyCoordinator.executeVisualEffect(this._graph!, () => {
-          this._zOrderAdapter.recalculateZOrder(this._graph!);
-        });
-      }
-    };
-
-    // Add the event listeners
-    this._graph.on('edge:change:source', sourceChangeHandler);
-    this._graph.on('edge:change:target', targetChangeHandler);
-
-    // No need to store handler references in metadata
+    this._historyCoordinator.executeVisualEffect(this._graph!, () => {
+      this._portStateManager.onConnectionChange(this._graph!);
+      this._zOrderAdapter.recalculateZOrder(this._graph!);
+    });
   }
 
   /**

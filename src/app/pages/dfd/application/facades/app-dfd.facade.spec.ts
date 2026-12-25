@@ -58,7 +58,6 @@ describe('AppDfdFacade', () => {
       injectNodeService: vi.fn(),
       setGraph: vi.fn(),
       getGraph: vi.fn(() => mockGraph),
-      executeCellDeletion: vi.fn(),
       setReadOnlyMode: vi.fn(),
     };
     infraX6SelectionAdapter = {
@@ -379,14 +378,6 @@ describe('AppDfdFacade', () => {
   // Cell deletion
   // -------------------------------------------------------------------------
   describe('cell deletion', () => {
-    it('executeDirectCellDeletion delegates to the graph adapter', () => {
-      const cell = { id: 'c1' } as never;
-
-      facade.executeDirectCellDeletion(cell);
-
-      expect(infraX6GraphAdapter['executeCellDeletion']).toHaveBeenCalledWith(cell);
-    });
-
     it('deleteSelectedCells succeeds with zero deletions when nothing is selected', () =>
       new Promise<void>((resolve, reject) => {
         mockGraph['getSelectedCells'].mockReturnValue([]);

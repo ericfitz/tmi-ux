@@ -318,7 +318,10 @@ describe('AppStateService', () => {
     });
 
     it('should clear flag on remote-operation-end', () => {
-      service.setApplyingRemoteChange(true);
+      mockHistoryCoordinator.stateEvents$.next({
+        type: 'remote-operation-start',
+        timestamp: Date.now(),
+      });
 
       mockHistoryCoordinator.stateEvents$.next({
         type: 'remote-operation-end',
@@ -327,6 +330,30 @@ describe('AppStateService', () => {
 
       const state = service.getCurrentState();
       expect(state.isApplyingRemoteChange).toBe(false);
+    });
+
+    it('keeps the flag until the outermost of nested remote operations ends', () => {
+      const emit = (type: string): void =>
+        mockHistoryCoordinator.stateEvents$.next({ type, timestamp: Date.now() });
+      emit('remote-operation-start');
+      emit('remote-operation-start');
+      emit('remote-operation-end');
+      expect(service.getCurrentState().isApplyingRemoteChange).toBe(true);
+      emit('remote-operation-end');
+      expect(service.getCurrentState().isApplyingRemoteChange).toBe(false);
+    });
+
+    it('leaves a flag set by a diagram load alone', () => {
+      service.setApplyingRemoteChange(true);
+      mockHistoryCoordinator.stateEvents$.next({
+        type: 'remote-operation-start',
+        timestamp: Date.now(),
+      });
+      mockHistoryCoordinator.stateEvents$.next({
+        type: 'remote-operation-end',
+        timestamp: Date.now(),
+      });
+      expect(service.getCurrentState().isApplyingRemoteChange).toBe(true);
     });
 
     it('should not clear flag if not set on remote-operation-end', () => {
