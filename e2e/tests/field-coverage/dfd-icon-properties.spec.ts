@@ -111,7 +111,7 @@ test.describe.serial('DFD Icon Properties', () => {
 
     // Verify _arch.icon is set on the node's data
     const archData = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       const data = node?.getData();
       return data?._arch ?? null;
@@ -132,7 +132,7 @@ test.describe.serial('DFD Icon Properties', () => {
     expect(nodeId).toBeTruthy();
 
     await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       if (!node) throw new Error(`Node ${id} not found`);
       const prevData = node.getData() ?? {};
@@ -165,7 +165,7 @@ test.describe.serial('DFD Icon Properties', () => {
 
     // Verify _arch is cleared from the node's data
     const archData = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const node = graph?.getCellById(id);
       const data = node?.getData();
       return data?._arch ?? null;

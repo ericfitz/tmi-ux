@@ -82,7 +82,7 @@ test.describe.serial('DFD Edge Properties', () => {
     vertices?: Array<{ x: number; y: number }>;
   }): Promise<{ sourceId: string; targetId: string; edgeId: string }> {
     return page.evaluate(opts => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) throw new Error('Graph not available');
 
       // Create source and target nodes
@@ -175,9 +175,9 @@ test.describe.serial('DFD Edge Properties', () => {
 
     // Verify vertex count via page.evaluate since getEdges() doesn't expose vertices
     const vertexCount = await page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       const edge = graph?.getCellById(id);
-      return edge?.getVertices()?.length ?? 0;
+      return edge?.isEdge() ? edge.getVertices().length : 0;
     }, edgeId);
 
     expect(vertexCount).toBe(2);

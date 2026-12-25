@@ -441,21 +441,17 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     // Expose E2E testing bridge when enabled
     if (environment.enableE2eTools) {
       const facade = this.dfdInfrastructure;
-      const dfdBridge: Record<string, unknown> = {
-        orchestrator: this.appDfdOrchestrator,
-      };
-      // Use a getter so the graph reference is always current
-      // (the graph initializes after diagram loading, not at ngAfterViewInit time)
-      Object.defineProperty(dfdBridge, 'graph', {
-        get: () => {
-          const adapter = facade.graphAdapter;
-          return adapter?.isInitialized() ? adapter.getGraph() : null;
+      window.__e2e = {
+        ...window.__e2e,
+        dfd: {
+          orchestrator: this.appDfdOrchestrator,
+          // Use a getter so the graph reference is always current
+          // (the graph initializes after diagram loading, not at ngAfterViewInit time)
+          get graph() {
+            const adapter = facade.graphAdapter;
+            return adapter?.isInitialized() ? adapter.getGraph() : null;
+          },
         },
-        enumerable: true,
-      });
-      (window as any).__e2e = {
-        ...(window as any).__e2e,
-        dfd: dfdBridge,
       };
     }
   }
@@ -598,8 +594,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     // Clean up E2E testing bridge
-    if (environment.enableE2eTools && (window as any).__e2e?.dfd) {
-      delete (window as any).__e2e.dfd;
+    if (environment.enableE2eTools && window.__e2e?.dfd) {
+      delete window.__e2e.dfd;
     }
 
     this._graphResizeObserver?.disconnect();

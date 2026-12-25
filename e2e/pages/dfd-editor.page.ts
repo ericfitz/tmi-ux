@@ -1,3 +1,4 @@
+import type { UpdateNodeOperation } from '../../src/app/pages/dfd/types/graph-operation.types';
 import { expect, Page } from '@playwright/test';
 
 /**
@@ -130,7 +131,7 @@ export class DfdEditorPage {
     // Select via the graph API to avoid SVG element stability issues
     // during X6 layout animations
     await this.page.evaluate(idx => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) throw new Error('Graph not available');
       const nodes = graph.getNodes();
       if (idx >= nodes.length)
@@ -148,7 +149,7 @@ export class DfdEditorPage {
    */
   async selectNodeById(nodeId: string): Promise<void> {
     await this.page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) throw new Error('Graph not available');
       const node = graph.getCellById(id);
       if (!node) throw new Error(`Node ${id} not found`);
@@ -162,21 +163,21 @@ export class DfdEditorPage {
 
   async getNodeCount(): Promise<number> {
     return this.page.evaluate(() => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       return graph ? graph.getNodes().length : 0;
     });
   }
 
   async getEdgeCount(): Promise<number> {
     return this.page.evaluate(() => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       return graph ? graph.getEdges().length : 0;
     });
   }
 
   async getNodes(): Promise<GraphNodeData[]> {
     return this.page.evaluate(() => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) return [];
       return graph.getNodes().map((node: any) => ({
         id: node.id,
@@ -194,7 +195,7 @@ export class DfdEditorPage {
 
   async getEdges(): Promise<GraphEdgeData[]> {
     return this.page.evaluate(() => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) return [];
       return graph.getEdges().map((edge: any) => ({
         id: edge.id,
@@ -209,7 +210,7 @@ export class DfdEditorPage {
 
   async getNodeById(nodeId: string): Promise<GraphNodeData | null> {
     return this.page.evaluate(id => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) return null;
       const node = graph.getCellById(id);
       if (!node || !node.isNode()) return null;
@@ -229,7 +230,7 @@ export class DfdEditorPage {
 
   async getEmbeddedChildren(parentId: string): Promise<string[]> {
     return this.page.evaluate(pid => {
-      const graph = (window as any).__e2e?.dfd?.graph;
+      const graph = window.__e2e?.dfd?.graph;
       if (!graph) return [];
       const parent = graph.getCellById(pid);
       if (!parent) return [];
@@ -246,35 +247,35 @@ export class DfdEditorPage {
 
   async getSelectedCells(): Promise<string[]> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       return orchestrator ? orchestrator.getSelectedCells() : [];
     });
   }
 
   async canUndo(): Promise<boolean> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       return orchestrator ? orchestrator.canUndo() : false;
     });
   }
 
   async canRedo(): Promise<boolean> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       return orchestrator ? orchestrator.canRedo() : false;
     });
   }
 
   async hasUnsavedChanges(): Promise<boolean> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       return orchestrator ? orchestrator.getState().hasUnsavedChanges : false;
     });
   }
 
   async getState(): Promise<any> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!orchestrator) return null;
       const state = orchestrator.getState();
       return JSON.parse(JSON.stringify(state));
@@ -283,7 +284,7 @@ export class DfdEditorPage {
 
   async getHistoryState(): Promise<any> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!orchestrator) return null;
       const state = orchestrator.getHistoryState();
       return JSON.parse(JSON.stringify(state));
@@ -294,7 +295,7 @@ export class DfdEditorPage {
 
   async addNodeViaOrchestrator(nodeType: string): Promise<string> {
     const nodeId = await this.page.evaluate(async type => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!orchestrator) throw new Error('E2E bridge not available');
       return new Promise<string>((resolve, reject) => {
         orchestrator.addNode(type).subscribe({
@@ -312,7 +313,7 @@ export class DfdEditorPage {
 
   async deleteSelectedViaOrchestrator(): Promise<void> {
     return this.page.evaluate(async () => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!orchestrator) throw new Error('E2E bridge not available');
       return new Promise<void>((resolve, reject) => {
         orchestrator.deleteSelectedCells().subscribe({
@@ -325,7 +326,7 @@ export class DfdEditorPage {
 
   async undoViaOrchestrator(): Promise<void> {
     await this.page.evaluate(async () => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!orchestrator) throw new Error('E2E bridge not available');
       return new Promise<void>((resolve, reject) => {
         orchestrator.undo().subscribe({
@@ -340,7 +341,7 @@ export class DfdEditorPage {
 
   async redoViaOrchestrator(): Promise<void> {
     await this.page.evaluate(async () => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (!orchestrator) throw new Error('E2E bridge not available');
       return new Promise<void>((resolve, reject) => {
         orchestrator.redo().subscribe({
@@ -355,14 +356,14 @@ export class DfdEditorPage {
 
   async selectAllViaOrchestrator(): Promise<void> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (orchestrator) orchestrator.selectAll();
     });
   }
 
   async clearSelectionViaOrchestrator(): Promise<void> {
     return this.page.evaluate(() => {
-      const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+      const orchestrator = window.__e2e?.dfd?.orchestrator;
       if (orchestrator) orchestrator.clearSelection();
     });
   }
@@ -391,9 +392,9 @@ export class DfdEditorPage {
   ): Promise<void> {
     await this.page.evaluate(
       async ({ id, upd }) => {
-        const orchestrator = (window as any).__e2e?.dfd?.orchestrator;
+        const orchestrator = window.__e2e?.dfd?.orchestrator;
         if (!orchestrator) throw new Error('E2E bridge not available');
-        const operation = {
+        const operation: UpdateNodeOperation = {
           id: `op_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`,
           type: 'update-node',
           source: 'test',
