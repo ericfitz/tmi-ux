@@ -146,6 +146,22 @@ describe('undo/redo round trip', () => {
     await expectRoundTrip(() => styling.clearCustomFormatting(asLayout(node)));
   });
 
+  it('restores a deleted edge with its bend, color, label and data', async () => {
+    edge.setAttrByPath('line/stroke', '#ff0000');
+    await expectRoundTrip(
+      () =>
+        ({
+          id: 'op',
+          type: 'delete-edge',
+          source: 'user-interaction',
+          priority: 'normal',
+          timestamp: 0,
+          edgeId: 'e',
+          includeInHistory: true,
+        }) as GraphOperation,
+    );
+  });
+
   it('restores a port label change', async () => {
     const op = (): GraphOperation =>
       ({
