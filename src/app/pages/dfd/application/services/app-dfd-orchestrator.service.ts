@@ -107,7 +107,6 @@ export class AppDfdOrchestrator {
   private _startTime = Date.now();
 
   // Simplified autosave tracking
-  private _lastSavedHistoryIndex = -1;
   private _autoSaveEnabled = true;
 
   // Statistics tracking
@@ -502,7 +501,6 @@ export class AppDfdOrchestrator {
   getAutoSaveState(): any {
     return {
       enabled: this._autoSaveEnabled,
-      lastSavedHistoryIndex: this._lastSavedHistoryIndex,
       hasUnsavedChanges: this._state$.value.hasUnsavedChanges,
       lastSaved: this._state$.value.lastSaved,
     };
@@ -1270,11 +1268,11 @@ export class AppDfdOrchestrator {
       if (event.changeType === 'entry-added') {
         // History entry was just added - trigger autosave
         this._markUnsavedChanges();
-        this._triggerAutoSave(event.undoStackSize, false, false);
+        this._triggerAutoSave();
       }
       // Note: We don't trigger autosave for 'cleared', 'undo', or 'redo' change types
       // - 'cleared': happens during diagram load, should not trigger save
-      // - 'undo'/'redo': handled separately via their own save mechanisms
+      // - 'undo'/'redo': _executeUndoRedo saves once its cleanup has run
     });
 
     // Subscribe to drag completion events for history recording
@@ -1734,22 +1732,13 @@ export class AppDfdOrchestrator {
   /**
    * Simplified autosave logic - no queue, no complex tracking
    */
-  private _triggerAutoSave(historyIndex: number, _isUndo: boolean, _isRedo: boolean): void {
+  private _triggerAutoSave(): void {
     if (!this._initParams || !this.dfdInfrastructure.getGraph()) {
       return;
     }
 
     // Skip if autosave disabled
     if (!this._autoSaveEnabled) {
-      return;
-    }
-
-    // Simple deduplication - skip if already saved this history index
-    if (historyIndex <= this._lastSavedHistoryIndex) {
-      this.logger.debugComponent('AppDfdOrchestrator', 'Skipping autosave - already saved', {
-        historyIndex,
-        lastSaved: this._lastSavedHistoryIndex,
-      });
       return;
     }
 
@@ -1761,7 +1750,6 @@ export class AppDfdOrchestrator {
     if (!data) {
       this.logger.warn('Skipping autosave - graph data not available', {
         diagramId,
-        historyIndex,
       });
       return;
     }
@@ -1782,7 +1770,6 @@ export class AppDfdOrchestrator {
       data,
       metadata: {
         saveType: 'auto',
-        historyIndex,
         providerId: this.authService.providerId,
         userEmail: this.authService.userEmail,
         userName: this.authService.username,
@@ -1792,14 +1779,12 @@ export class AppDfdOrchestrator {
     this.appPersistenceCoordinator.save(saveOperation, useWebSocket).subscribe({
       next: result => {
         if (result.success) {
-          this._lastSavedHistoryIndex = historyIndex;
           this._stats.autoSaves++;
           this._updateState({
             hasUnsavedChanges: false,
             lastSaved: new Date(),
           });
           this.logger.debugComponent('AppDfdOrchestrator', 'Autosave completed', {
-            historyIndex,
             strategy: useWebSocket ? 'WebSocket' : 'REST',
           });
         }
@@ -1808,7 +1793,6 @@ export class AppDfdOrchestrator {
         this.logger.error('Autosave failed', {
           error,
           diagramId,
-          historyIndex,
         });
       },
     });
@@ -1890,6 +1874,8 @@ export class AppDfdOrchestrator {
           this.dfdInfrastructure.graphAdapter?.recalculateZOrder();
           this.dfdInfrastructure.graphAdapter?.updateAllPortVisibility();
           this.logger.debugComponent('AppDfdOrchestrator', `Post-${direction} cleanup completed`);
+          this._markUnsavedChanges();
+          this._triggerAutoSave();
         }
       }),
     );
