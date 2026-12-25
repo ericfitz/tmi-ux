@@ -3006,7 +3006,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
   /**
    * Set the addon context for row-level invocation
-   * Called when a row-level addon menu trigger is clicked
+   * Called when a row-level addon submenu opens (by click, hover or keyboard)
    */
   setAddonRowContext(type: AddonObjectType, id: string, name: string, metadata?: Metadata[]): void {
     this.currentAddonRowContext = { type, id, name, metadata };

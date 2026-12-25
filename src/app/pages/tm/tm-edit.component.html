@@ -638,8 +638,8 @@
                             <button
                               mat-menu-item
                               [matMenuTriggerFor]="assetRowAddonsMenu"
-                              (click)="
-                                $event.stopPropagation();
+                              (click)="$event.stopPropagation()"
+                              (menuOpened)="
                                 setAddonRowContext('asset', asset.id, asset.name, asset.metadata)
                               "
                             >
@@ -861,8 +861,8 @@
                             <button
                               mat-menu-item
                               [matMenuTriggerFor]="documentRowAddonsMenu"
-                              (click)="
-                                $event.stopPropagation();
+                              (click)="$event.stopPropagation()"
+                              (menuOpened)="
                                 setAddonRowContext(
                                   'document',
                                   document.id,
@@ -1061,8 +1061,8 @@
                             <button
                               mat-menu-item
                               [matMenuTriggerFor]="repositoryRowAddonsMenu"
-                              (click)="
-                                $event.stopPropagation();
+                              (click)="$event.stopPropagation()"
+                              (menuOpened)="
                                 setAddonRowContext(
                                   'repository',
                                   repository.id,
@@ -1270,8 +1270,8 @@
                             <button
                               mat-menu-item
                               [matMenuTriggerFor]="noteRowAddonsMenu"
-                              (click)="
-                                $event.stopPropagation();
+                              (click)="$event.stopPropagation()"
+                              (menuOpened)="
                                 setAddonRowContext('note', note.id, note.name, note.metadata)
                               "
                             >
@@ -1480,8 +1480,8 @@
                             <button
                               mat-menu-item
                               [matMenuTriggerFor]="diagramRowAddonsMenu"
-                              (click)="
-                                $event.stopPropagation();
+                              (click)="$event.stopPropagation()"
+                              (menuOpened)="
                                 setAddonRowContext(
                                   'diagram',
                                   diagram.id,
@@ -1896,8 +1896,8 @@
                             <button
                               mat-menu-item
                               [matMenuTriggerFor]="threatRowAddonsMenu"
-                              (click)="
-                                $event.stopPropagation();
+                              (click)="$event.stopPropagation()"
+                              (menuOpened)="
                                 setAddonRowContext(
                                   'threat',
                                   threat.id,
