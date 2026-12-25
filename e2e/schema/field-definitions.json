@@ -23,12 +23,7 @@
         "type": "select",
         "required": true,
         "editable": true,
-        "options": [
-          "STRIDE",
-          "LINDDUN",
-          "PASTA",
-          "Custom"
-        ]
+        "options": ["STRIDE", "LINDDUN", "PASTA", "Custom"]
       },
       {
         "apiName": "status",
@@ -64,9 +59,7 @@
         "type": "text",
         "required": false,
         "editable": true,
-        "validationRules": [
-          "uri"
-        ]
+        "validationRules": ["uri"]
       },
       {
         "apiName": "alias",
@@ -181,9 +174,7 @@
         "type": "text",
         "required": false,
         "editable": true,
-        "validationRules": [
-          "uri"
-        ]
+        "validationRules": ["uri"]
       },
       {
         "apiName": "include_in_report",
@@ -228,14 +219,7 @@
         "type": "select",
         "required": true,
         "editable": true,
-        "options": [
-          "data",
-          "hardware",
-          "software",
-          "infrastructure",
-          "service",
-          "personnel"
-        ]
+        "options": ["data", "hardware", "software", "infrastructure", "service", "personnel"]
       },
       {
         "apiName": "criticality",
@@ -294,9 +278,7 @@
         "type": "text",
         "required": true,
         "editable": true,
-        "validationRules": [
-          "uri"
-        ]
+        "validationRules": ["uri"]
       },
       {
         "apiName": "include_in_report",
@@ -334,12 +316,7 @@
         "type": "select",
         "required": false,
         "editable": true,
-        "options": [
-          "git",
-          "svn",
-          "mercurial",
-          "other"
-        ]
+        "options": ["git", "svn", "mercurial", "other"]
       },
       {
         "apiName": "uri",
@@ -347,9 +324,7 @@
         "type": "text",
         "required": true,
         "editable": true,
-        "validationRules": [
-          "uri"
-        ]
+        "validationRules": ["uri"]
       },
       {
         "apiName": "include_in_report",
@@ -364,11 +339,7 @@
         "type": "select",
         "required": false,
         "editable": true,
-        "options": [
-          "branch",
-          "tag",
-          "commit"
-        ]
+        "options": ["branch", "tag", "commit"]
       },
       {
         "apiName": "parameters.refValue",
@@ -457,9 +428,7 @@
         "type": "text",
         "required": false,
         "editable": true,
-        "validationRules": [
-          "email"
-        ]
+        "validationRules": ["email"]
       },
       {
         "apiName": "uri",
@@ -467,9 +436,7 @@
         "type": "text",
         "required": false,
         "editable": true,
-        "validationRules": [
-          "uri"
-        ]
+        "validationRules": ["uri"]
       },
       {
         "apiName": "members",
@@ -535,9 +502,7 @@
         "type": "text",
         "required": false,
         "editable": true,
-        "validationRules": [
-          "uri"
-        ]
+        "validationRules": ["uri"]
       },
       {
         "apiName": "responsible_parties",
@@ -802,7 +767,7 @@
       },
       {
         "apiName": "list",
-        "uiSelector": "[data-testid=\"addons-list\"]",
+        "uiSelector": "[data-testid=\"addons-list\"], [data-testid=\"addons-empty\"]",
         "type": "text",
         "required": false,
         "editable": false
