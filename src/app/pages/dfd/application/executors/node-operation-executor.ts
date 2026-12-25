@@ -8,7 +8,6 @@
  */
 
 import { Observable, of, throwError } from 'rxjs';
-import { Graph } from '@antv/x6';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { InfraNodeService } from '../../infrastructure/services/infra-node.service';
