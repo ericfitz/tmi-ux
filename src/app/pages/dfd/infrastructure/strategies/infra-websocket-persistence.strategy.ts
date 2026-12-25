@@ -160,6 +160,28 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
   }
 
   /**
+   * Reduce the operations of a batch to one per cell, carrying its last state.
+   * The server applies only the first operation for a cell in a message, so a
+   * drag recorded as several edits would otherwise lose its final state.
+   */
+  private _mergeByCell(operations: CellOperation[]): CellOperation[] {
+    const merged = new Map<string, CellOperation>();
+    for (const next of operations) {
+      const first = merged.get(next.id)?.operation;
+      if (first === 'add' && next.operation === 'remove') {
+        merged.delete(next.id);
+      } else if (first === 'add') {
+        merged.set(next.id, { ...next, operation: 'add' });
+      } else if (first === 'remove' && next.operation === 'add') {
+        merged.set(next.id, { ...next, operation: 'update' });
+      } else {
+        merged.set(next.id, next);
+      }
+    }
+    return [...merged.values()];
+  }
+
+  /**
    * Broadcast batched cell operations as diagram_operation
    * Computes add/update/remove operations by diffing cells vs previousCells
    * Normalizes cells before comparison to filter out visual effects and other transient properties
@@ -177,7 +199,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
     }
 
     // Compute cell operations by diffing cells vs previousCells for each event
-    const cellOperations: CellOperation[] = [];
+    const eventOperations: CellOperation[] = [];
 
     for (const event of events) {
       if (!event.entry) continue;
@@ -213,7 +235,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
       // Find added cells (in current but not in previous)
       for (const cell of normalizedCells) {
         if (!previousCellMap.has(cell.id)) {
-          cellOperations.push({
+          eventOperations.push({
             id: cell.id,
             operation: 'add',
             data: apiCellMap.get(cell.id),
@@ -224,7 +246,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
       // Find removed cells (in previous but not in current)
       for (const cell of normalizedPreviousCells) {
         if (!currentCellMap.has(cell.id)) {
-          cellOperations.push({
+          eventOperations.push({
             id: cell.id,
             operation: 'remove',
             // No data needed for remove operations
@@ -236,7 +258,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
       for (const cell of normalizedCells) {
         const previousCell = previousCellMap.get(cell.id);
         if (previousCell && this._cellsAreDifferent(previousCell, cell)) {
-          cellOperations.push({
+          eventOperations.push({
             id: cell.id,
             operation: 'update',
             data: apiCellMap.get(cell.id),
@@ -245,6 +267,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
       }
     }
 
+    const cellOperations = this._mergeByCell(eventOperations);
     if (cellOperations.length === 0) {
       this.logger.debugComponent(
         'WebSocketPersistenceStrategy',

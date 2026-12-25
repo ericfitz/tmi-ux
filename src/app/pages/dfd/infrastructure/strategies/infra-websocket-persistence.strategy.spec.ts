@@ -317,6 +317,32 @@ describe('WebSocketPersistenceStrategy', () => {
       expect(operations[0].data).toBeUndefined();
     });
 
+    // The server applies only the first operation for a cell in a message.
+    it('should send one operation per cell with its last state', async () => {
+      const inP = makeCell('n', { parent: 'p' });
+      const top = makeCell('n');
+      const inQ = makeCell('n', { parent: 'q' });
+      const [added, edited] = [makeCell('new'), makeCell('new', { parent: 'q' })];
+      const [old, back] = [makeCell('back'), makeCell('back', { parent: 'q' })];
+      const gone = makeCell('gone');
+
+      // Dragging a node from one container to another records two parent changes.
+      historyOperation$.next(makeEvent([top], [inP]));
+      historyOperation$.next(makeEvent([inQ], [top]));
+      historyOperation$.next(makeEvent([added, gone], [old]));
+      historyOperation$.next(makeEvent([edited, back], [added, gone]));
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      expect(mockCollaborationAdapter.sendDiagramOperation).toHaveBeenCalledTimes(1);
+      const operations = mockCollaborationAdapter.sendDiagramOperation.mock
+        .calls[0][0] as CellOperation[];
+      expect(operations.map(op => [op.id, op.operation, op.data?.['parent']])).toEqual([
+        ['n', 'update', 'q'],
+        ['new', 'add', 'q'],
+        ['back', 'update', 'q'],
+      ]);
+    });
+
     it('should broadcast updated cells (in both, but content differs)', async () => {
       const previousCell = makeCell('cell-1', { attrs: { text: { text: 'Old Label' } } });
       const currentCell = makeCell('cell-1', { attrs: { text: { text: 'New Label' } } });
