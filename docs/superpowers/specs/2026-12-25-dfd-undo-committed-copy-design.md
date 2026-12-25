@@ -59,8 +59,8 @@ Goal: a new kind of edit cannot bring this class of bug back, because no edit si
 
 - **Load, resync, collaboration join:** the copy becomes the graph's state after the load has finished
   applying icons, colors and layout, where the history is cleared today.
-- **Undo and redo:** record anything pending first, then restore, then the copy becomes the graph's
-  state. A failed undo also refreshes the copy. The undo and redo commands are ignored during a
+- **Undo and redo:** record anything pending first, then restore, then run the cleanup that re-shades
+  nested nodes, then the copy becomes the graph's state. A failed undo also refreshes the copy. The undo and redo commands are ignored during a
   gesture; the check is on the command, because rolling back a rejected operation also calls `undo()`.
 - **A collaborator's change:** record anything pending first (nothing is, during a gesture), snapshot
   the graph, apply the change with its parent, shading and icon refresh, snapshot again, and make the
