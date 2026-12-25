@@ -178,7 +178,6 @@ export class AppEdgeService {
       targetNodeId,
       sourcePortId,
       targetPortId,
-      includeInHistory: true,
       metadata: {
         retroactive: true, // Flag to indicate edge already exists
       },
@@ -195,8 +194,8 @@ export class AppEdgeService {
       permissions: [],
     };
 
-    // Execute the operation to record in history
-    // The executor will detect the edge already exists and just capture state
+    // The edge is already in the graph: completing this operation is what records
+    // it in history
     return this.graphOperationManager.execute(operation, context).pipe(
       tap(result => {
         if (!result.success) {

@@ -3,7 +3,7 @@ import { Graph, Node, Edge, Cell, Selection, Transform } from '@antv/x6';
 import { NODE_TOOLS, EDGE_TOOLS } from '../constants/tool-configurations';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { SelectionService } from '../services/infra-selection.service';
-import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
+import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import {
   AppOperationStateManager,
   HISTORY_OPERATION_TYPES,
@@ -566,8 +566,6 @@ export class InfraX6SelectionAdapter {
       }
     } else if (cell.isEdge()) {
       cell.attr('line/filter', DFD_STYLING_HELPERS.getSelectionFilter('edge'));
-      cell.attr('line/strokeWidth', DFD_STYLING.SELECTION.STROKE_WIDTH);
-      cell.attr('line/stroke', DFD_STYLING.SELECTION.STROKE_COLOR);
     }
   }
 
@@ -583,16 +581,16 @@ export class InfraX6SelectionAdapter {
         // For text-box shapes, remove glow from text element
         cell.attr('text/filter', 'none');
       } else {
-        // Clear the filter from whichever element we set it on (the other
-        // element's filter is a no-op clear). No stroke restoration needed —
-        // we never overwrote it. Issue #654.
+        // Clear the filter from whichever element we set it on. No stroke
+        // restoration needed — we never overwrote it. Issue #654.
         cell.attr('body/filter', 'none');
-        cell.attr('icon/filter', 'none');
+        // Writing to an absent selector would add it to the saved cell.
+        if (cell.attr('icon/filter')) {
+          cell.attr('icon/filter', 'none');
+        }
       }
     } else if (cell.isEdge()) {
       cell.attr('line/filter', 'none');
-      cell.attr('line/strokeWidth', DFD_STYLING.DEFAULT_STROKE_WIDTH);
-      cell.attr('line/stroke', DFD_STYLING.EDGES.DEFAULT_STROKE);
     }
   }
 

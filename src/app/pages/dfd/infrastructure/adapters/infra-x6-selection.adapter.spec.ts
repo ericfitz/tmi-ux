@@ -17,6 +17,11 @@ import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
 import { InfraEdgeService } from '../services/infra-edge.service';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../../../testing/mocks';
+import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
+import { InfraVisualEffectsService } from '../services/infra-visual-effects.service';
+import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
+import { normalizeCell } from '../../utils/cell-normalization.util';
 import { partialMock } from '@testing/partial-mock';
 
 // Helper to create a node; getNodeTypeInfo derives node type from `shape`, which the
@@ -1061,6 +1066,143 @@ describe('InfraX6SelectionAdapter', () => {
         'InfraX6SelectionAdapter',
         'Selection mode disabled',
       );
+    });
+  });
+
+  describe('effects leave saved properties alone', () => {
+    let effects: InfraVisualEffectsService;
+    let cells: { edge: Edge; node: Node; textBox: Node };
+
+    const saved = (cell: any) => normalizeCell(captureCellForHistory(cell));
+    const select = (cell: any) =>
+      graph.trigger('selection:changed', { added: [cell], removed: [] });
+    const deselect = (cell: any) =>
+      graph.trigger('selection:changed', { added: [], removed: [cell] });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      const node = graph.addNode({ shape: 'process', x: 10, y: 10, width: 80, height: 60 });
+      const textBox = graph.addNode({ shape: 'text-box', x: 300, y: 10, width: 100, height: 40 });
+      const edge = graph.addEdge({ shape: 'flow', source: { x: 0, y: 200 }, target: textBox });
+      cells = { edge, node, textBox };
+      effects = new InfraVisualEffectsService(
+        mockLogger,
+        partialMock<UserPreferencesService>({
+          getPreferences: vi.fn().mockReturnValue({ animations: true }),
+        }),
+      );
+      adapter.setupSelectionEvents(graph);
+    });
+
+    afterEach(() => {
+      effects.cleanup();
+      vi.useRealTimers();
+    });
+
+    it("keeps a colored edge's color and width when it is selected and deselected", () => {
+      const { edge } = cells;
+      edge.attr('line/stroke', '#ff0000');
+      edge.attr('line/strokeWidth', 4);
+
+      select(edge);
+      expect([edge.attr('line/stroke'), edge.attr('line/strokeWidth')]).toEqual(['#ff0000', 4]);
+
+      deselect(edge);
+      expect([edge.attr('line/stroke'), edge.attr('line/strokeWidth')]).toEqual(['#ff0000', 4]);
+    });
+
+    it.each<[string, keyof typeof cells, (c: any) => void, (c: any) => void]>([
+      ['edge selection', 'edge', select, deselect],
+      ['node selection', 'node', select, deselect],
+      [
+        'hover',
+        'node',
+        c => graph.trigger('cell:mouseenter', { cell: c }),
+        c => graph.trigger('cell:mouseleave', { cell: c }),
+      ],
+      [
+        'text box fade',
+        'textBox',
+        c => effects.applyCreationHighlight(c, graph),
+        () => vi.advanceTimersByTime(1000),
+      ],
+      [
+        'invalid drop',
+        'node',
+        c => effects.applyInvalidEmbeddingFeedback(c),
+        c => effects.removeInvalidEmbeddingFeedback(c),
+      ],
+    ])('does not change saved properties: %s', (_name, key, start, end) => {
+      const cell = cells[key];
+      const original = saved(cell);
+
+      start(cell);
+      expect(saved(cell)).toEqual(original);
+
+      end(cell);
+      expect(saved(cell)).toEqual(original);
+    });
+
+    it.each<[keyof typeof cells, string]>([
+      ['node', 'body/filter'],
+      ['textBox', 'text/filter'],
+    ])('shows an invalid drop on a %s as a red glow', (key, path) => {
+      const cell = cells[key];
+
+      effects.applyInvalidEmbeddingFeedback(cell);
+      expect(cell.attr(path)).toBe('drop-shadow(0 0 12px rgba(255, 0, 0, 1))');
+
+      effects.removeInvalidEmbeddingFeedback(cell);
+      expect(cell.attr(path)).toBe('none');
+    });
+
+    it.each(['body', 'icon'])(
+      'restores the selection glow on the %s after an invalid drop',
+      selector => {
+        const { node } = cells;
+        // An icon-only node has a transparent body, so its glow is on the icon.
+        if (selector === 'icon') node.attr('body/stroke', 'transparent');
+        select(node);
+
+        effects.applyInvalidEmbeddingFeedback(node);
+        expect(node.attr(`${selector}/filter`)).toContain('rgba(255, 0, 0, 1)');
+
+        effects.removeInvalidEmbeddingFeedback(node);
+        expect(node.attr(`${selector}/filter`)).toBe(
+          DFD_STYLING_HELPERS.getSelectionFilter('process'),
+        );
+      },
+    );
+
+    it('puts the hover glow back after an invalid drop on a hovered node', () => {
+      const { node } = cells;
+      graph.trigger('cell:mouseenter', { cell: node });
+
+      effects.applyInvalidEmbeddingFeedback(node);
+      effects.removeInvalidEmbeddingFeedback(node);
+
+      expect(node.attr('body/filter')).toBe(DFD_STYLING_HELPERS.getHoverFilter('process'));
+    });
+
+    it('leaves no glow when the pointer leaves during invalid drop feedback', () => {
+      const { node } = cells;
+      graph.trigger('cell:mouseenter', { cell: node });
+
+      effects.applyInvalidEmbeddingFeedback(node);
+      graph.trigger('cell:mouseleave', { cell: node });
+      effects.removeInvalidEmbeddingFeedback(node);
+
+      expect(node.attr('body/filter')).toBe('none');
+    });
+
+    it('keeps a selection made during invalid drop feedback', () => {
+      const { node } = cells;
+      effects.applyInvalidEmbeddingFeedback(node);
+      select(node);
+
+      effects.removeInvalidEmbeddingFeedback(node);
+
+      expect(node.attr('body/filter')).toBe(DFD_STYLING_HELPERS.getSelectionFilter('process'));
     });
   });
 });

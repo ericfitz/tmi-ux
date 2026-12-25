@@ -1,7 +1,7 @@
 /**
  * The cells the WebSocket strategy broadcasts must have the same shape the REST save
  * produces for the same graph cells. Unlike the main strategy spec, this one feeds the
- * real executor history snapshots through the real (unmocked) normalization.
+ * real history snapshots through the real (unmocked) normalization.
  */
 
 import '@angular/compiler';
@@ -15,22 +15,13 @@ import { WebSocketAdapter } from '../../../../core/services/websocket.adapter';
 import { Cell, CellOperation } from '../../../../core/types/websocket-message.types';
 import { InfraWebsocketCollaborationAdapter } from '../adapters/infra-websocket-collaboration.adapter';
 import { AppHistoryService } from '../../application/services/app-history.service';
-import { EdgeOperationExecutor } from '../../application/executors/edge-operation-executor';
-import { NodeOperationExecutor } from '../../application/executors/node-operation-executor';
-import { InfraNodeService } from '../services/infra-node.service';
 import { HistoryOperationEvent } from '../../types/history.types';
-import { extractCellsFromGraph } from '../../utils/cell-extraction.util';
-import { normalizeCells } from '../../utils/cell-normalization.util';
+import { captureCellForHistory, extractCellsFromGraph } from '../../utils/cell-extraction.util';
+import { normalizeCell, normalizeCells } from '../../utils/cell-normalization.util';
 import { sanitizeCellForApi } from '../../utils/cell-property-filter.util';
 import { WebSocketPersistenceStrategy } from './infra-websocket-persistence.strategy';
 import { createMockLoggerService } from '@testing/mocks';
 import { partialMock } from '@testing/partial-mock';
-
-// The executors' history capture methods are private; the test exercises them directly.
-interface PrivateCapture {
-  _captureCellState: (graph: Graph, id: string) => Cell | null;
-  _captureEdgeState: (graph: Graph, id: string) => Cell | null;
-}
 
 describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
   let model: Model;
@@ -45,9 +36,6 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     model = new Model();
     graph = {
       getCells: () => model.getCells(),
-      getCellById: (id: string) => model.getCell(id),
-      getConnectedEdges: (n: Parameters<Model['getConnectedEdges']>[0]) =>
-        model.getConnectedEdges(n),
     } as unknown as Graph;
     logger = createMockLoggerService();
     historyOperation$ = new Subject<HistoryOperationEvent>();
@@ -70,21 +58,9 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     attrs: { circle: { r: 5, magnet: true, style: { visibility: 'hidden' } } },
   });
 
-  /** Broadcast the executor snapshots of the given cell ids and return the sent ops. */
-  async function broadcastSnapshots(
-    nodeIds: string[],
-    edgeIds: string[],
-  ): Promise<CellOperation[]> {
-    const nodeExecutor = new NodeOperationExecutor(logger, partialMock<InfraNodeService>({}));
-    const edgeExecutor = new EdgeOperationExecutor(logger);
-    const snapshots = [
-      ...nodeIds.map(id =>
-        (nodeExecutor as unknown as PrivateCapture)._captureCellState(graph, id),
-      ),
-      ...edgeIds.map(id =>
-        (edgeExecutor as unknown as PrivateCapture)._captureEdgeState(graph, id),
-      ),
-    ].filter((c): c is Cell => c !== null);
+  /** Broadcast the history snapshots of the given cell ids and return the sent ops. */
+  async function broadcastSnapshots(ids: string[]): Promise<CellOperation[]> {
+    const snapshots = ids.map(id => normalizeCell(captureCellForHistory(model.getCell(id))));
     await emitAdd(snapshots);
     return JSON.parse(JSON.stringify(sendDiagramOperation.mock.calls[0][0]));
   }
@@ -113,7 +89,7 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     return new Map(rest.map(c => [c.id, JSON.parse(JSON.stringify(c))]));
   }
 
-  it('sends executor-shaped node and edge snapshots exactly as the REST save, without warnings', async () => {
+  it('sends history-shaped node and edge snapshots exactly as the REST save, without warnings', async () => {
     const node = model.addNode({
       id: 'n1',
       shape: 'rect',
@@ -146,7 +122,7 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
       labels: [{ attrs: { text: { text: 'flow' } }, position: 0.5 }],
     });
 
-    const ops = await broadcastSnapshots([node.id], [edge.id]);
+    const ops = await broadcastSnapshots([node.id, edge.id]);
     const restById = restShape();
     expect(ops).toHaveLength(2);
     for (const op of ops) {
@@ -175,7 +151,7 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
       attrs: { line: { stroke: '#111' }, wrap: { fill: 'red' } },
     });
 
-    const ops = await broadcastSnapshots(['a', 'b'], ['e']);
+    const ops = await broadcastSnapshots(['a', 'b', 'e']);
     const restById = restShape();
     expect(ops).toHaveLength(3);
     for (const op of ops) {
@@ -205,7 +181,7 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     });
     parent.addChild(child);
 
-    const ops = await broadcastSnapshots(['p', 'c'], []);
+    const ops = await broadcastSnapshots(['p', 'c']);
     const restById = restShape();
     const sentChild = ops.find(o => o.id === 'c')?.data;
     expect(sentChild?.['parent']).toBe('p');

@@ -44,7 +44,6 @@ import {
 } from '@app/shared/imports';
 
 // DFD v2 Architecture
-import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { AppDfdOrchestrator } from '../../application/services/app-dfd-orchestrator.service';
 import { AppDfdFacade } from '../../application/facades/app-dfd.facade';
 import { AppEdgeService } from '../../application/services/app-edge.service';
@@ -163,6 +162,8 @@ type ExportFormat = 'png' | 'jpeg' | 'svg';
     AppDiagramService, // Diagram data management service
     AppDiagramLoadingService, // Diagram loading service
     AppRemoteOperationHandler, // Remote operation handler service
+    // Keep AppHistoryService before WebSocketPersistenceStrategy: closing the
+    // editor broadcasts the last edit, and services are destroyed in this order.
     AppHistoryService, // Custom history service for undo/redo
     AppGraphOperationManager, // Operation manager service
     AppPersistenceCoordinator, // Simplified persistence coordination service
@@ -1740,12 +1741,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * Toggle the per-cell layout lock on the right-clicked cell (#641).
    *
-   * - Lock applied: capture pre-state, set `_layoutLocked: true`, show badge,
-   *   emit a single update-node history op. No layout pass.
-   * - Lock removed: capture pre-state for the cell, its children, and any
-   *   container-fit ancestors; clear `_layoutLocked`; hide badge; run a layout
-   *   cycle (applyAutoLayout + cascade); emit one batched history op covering
-   *   every touched cell. Single undo step per toggle.
+   * - Lock applied: set `_layoutLocked: true`, show badge. No layout pass.
+   * - Lock removed: clear `_layoutLocked`, hide badge, run a layout cycle
+   *   (applyAutoLayout + cascade).
+   *
+   * Each toggle is one undo step.
    *
    * No-op if the right-clicked cell is missing, not lock-eligible, or in
    * read-only mode (the menu item is also disabled in that case).
@@ -1764,35 +1764,16 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private _lockCellLayout(cell: any): void {
-    // Lock applied: data change only, single history op.
-    const previousState = captureCellForHistory(cell);
     const next = { ...cell.getData() };
     next._layoutLocked = true;
     cell.setData(next, { silent: true, overwrite: true });
     this.dfdIcon.applyLockBadge(cell);
-
-    const ts = Date.now();
-    const op = {
-      id: `layout-lock-${ts}-${cell.id}`,
-      type: 'update-node' as const,
-      source: 'user-interaction' as const,
-      priority: 'normal' as const,
-      timestamp: ts,
-      nodeId: cell.id,
-      updates: {},
-      includeInHistory: true,
-      metadata: { previousCellState: previousState },
-    };
-    this.appDfdOrchestrator.executeOperation(op).subscribe();
+    this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Node');
 
     this.rightClickedCellIsLocked = true;
   }
 
   private _unlockCellLayout(cell: any): void {
-    // Capture pre-state for cell + children + cascade ancestors, clear the
-    // flag, run a layout cycle inside one batched history entry.
-    const previousStates = this._captureLayoutHistoryStates(cell);
-
     // Clear the flag and update the badge before running the layout cycle —
     // applyAutoLayout checks isCellLayoutLocked at entry.
     const next = { ...cell.getData() };
@@ -1803,66 +1784,9 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     // Run a layout cycle on the now-unlocked cell. Re-uses the existing
     // applyAutoLayout + cascadeContainerLayout path.
     this._runInlineLayoutCycle(cell);
-
-    const ts = Date.now();
-    const ops = Array.from(previousStates.entries()).map(([id, prev], i) => ({
-      id: `layout-unlock-${ts}-${i}-${id}`,
-      type: 'update-node' as const,
-      source: 'user-interaction' as const,
-      priority: 'normal' as const,
-      timestamp: ts,
-      nodeId: id,
-      updates: {},
-      includeInHistory: true,
-      metadata: { previousCellState: prev },
-    }));
-
-    if (ops.length === 1) {
-      this.appDfdOrchestrator.executeOperation(ops[0]).subscribe();
-    } else if (ops.length > 1) {
-      const batch = {
-        id: `layout-unlock-batch-${ts}`,
-        type: 'batch-operation' as const,
-        source: 'user-interaction' as const,
-        priority: 'normal' as const,
-        timestamp: ts,
-        operations: ops,
-        description: 'Unlock layout',
-        includeInHistory: true,
-      };
-      this.appDfdOrchestrator.executeOperation(batch).subscribe();
-    }
+    this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Node');
 
     this.rightClickedCellIsLocked = false;
-  }
-
-  private _captureLayoutHistoryStates(triggerCell: any): Map<string, unknown> {
-    const previousStates = new Map<string, unknown>();
-    const captureCell = (c: any): void => {
-      if (!c?.id || previousStates.has(c.id)) return;
-      if (!c.isNode?.()) return;
-      previousStates.set(c.id, captureCellForHistory(c));
-    };
-
-    captureCell(triggerCell);
-    for (const child of (triggerCell.getChildren?.() ?? []) as any[]) {
-      captureCell(child);
-    }
-    let ancestor = triggerCell.getParent?.();
-    while (ancestor) {
-      if (isCellLayoutLocked(ancestor)) break;
-      const ancData = ancestor.getData?.() ?? {};
-      const autoFit = ancData._archAutoFit as
-        { kind: 'icon-only' | 'container'; width: number; height: number } | undefined;
-      if (!autoFit || autoFit.kind !== 'container') break;
-      captureCell(ancestor);
-      for (const child of (ancestor.getChildren?.() ?? []) as any[]) {
-        captureCell(child);
-      }
-      ancestor = ancestor.getParent?.();
-    }
-
-    return previousStates;
   }
 
   // Edge methods
@@ -1878,6 +1802,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     // Use facade service for proper business logic and error handling
     this.dfdInfrastructure.addInverseConnection(edge, diagramId).subscribe({
       next: () => {
+        // The edges are changed directly, with no operation to record them.
+        this.appDfdOrchestrator.getHistoryService().record('add-edge', 'Add Inverse Connection');
         this.logger.info('Successfully added inverse connection', {
           originalEdgeId: edge.id,
           diagramId,
@@ -2123,9 +2049,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         }),
       );
 
-      // Drag completion is now handled by the orchestrator service directly
-      // which subscribes to dragCompletions$ and creates history entries
-      // No need for component-level handling
+      // Drags need no handling here: the orchestrator records them when the
+      // mouse or touch is released.
 
       // Subscribe to cell label change events for history tracking
       this._subscriptions.add(
@@ -2379,41 +2304,20 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onPortLabelChanged(event: PortLabelChangeEvent): void {
+    if (this.isReadOnlyMode) return;
+
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
 
     const node = graph.getCellById(event.nodeId);
     if (!node || !node.isNode()) return;
 
-    const previousCellState = captureCellForHistory(node);
-
     // Apply port label via X6 API
     node.setPortProp(event.portId, 'label', {
       text: event.text,
       position: { name: event.position },
     });
-
-    // Create operation for persistence and undo/redo
-    const operation = {
-      id: `port-label-${Date.now()}-${event.nodeId}-${event.portId}`,
-      type: 'update-node' as const,
-      source: 'user-interaction' as const,
-      priority: 'normal' as const,
-      timestamp: Date.now(),
-      nodeId: event.nodeId,
-      updates: {},
-      metadata: { previousCellState },
-      includeInHistory: true,
-    };
-
-    this.appDfdOrchestrator.executeOperation(operation).subscribe({
-      next: result => {
-        if (!result.success) {
-          this.logger.error('Port label change operation failed', { error: result.error });
-        }
-      },
-      error: err => this.logger.error('Failed to persist port label change', { error: err }),
-    });
+    this.appDfdOrchestrator.getHistoryService().record('change-label', 'Update Node');
 
     this.logger.debugComponent('DfdComponent', 'Port label updated', {
       nodeId: event.nodeId,
@@ -2595,28 +2499,28 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const orientationChanged =
         lastOrientation !== undefined && lastOrientation !== prefs.autoLayoutOrientation;
 
-      if (bordersChanged || enabledChanged) {
-        if (prefs.autoLayoutEnabled && !prefs.showShapeBordersWithIcons) {
-          const graph = this.appDfdOrchestrator.getGraph;
-          if (graph) this.dfdLayout.applyAutoLayoutToAllEligibleCells(graph);
-        } else {
-          const graph = this.appDfdOrchestrator.getGraph;
-          if (graph) {
-            this.dfdIcon.revertAutoFitOnAllAutoFitCells(graph);
-            // When borders flip back ON, re-apply the existing border-pref logic
-            // (existing applyBorderPreference / restoreBorder per-cell run only at
-            // icon-set time, so we need to walk all iconned cells here).
-            this.dfdIcon.reapplyBorderPreferenceToAllIconnedCells(
-              graph,
-              prefs.showShapeBordersWithIcons,
-            );
-          }
-        }
-      } else if (orientationChanged && prefs.autoLayoutEnabled) {
-        // Container layout reads orientation; icon-only fit doesn't depend on it.
-        // 3a leaves this as a no-op; 3b will iterate container-fit cells.
+      const prefsChanged = bordersChanged || enabledChanged;
+      // Container layout reads orientation; icon-only fit doesn't depend on it.
+      // 3a leaves this as a no-op; 3b will iterate container-fit cells.
+      if (prefsChanged || (orientationChanged && prefs.autoLayoutEnabled)) {
         const graph = this.appDfdOrchestrator.getGraph;
-        if (graph) this.dfdLayout.applyAutoLayoutToAllEligibleCells(graph);
+        if (graph) {
+          // A preference is not an edit of the diagram, so it is never recorded.
+          this.appDfdOrchestrator.getHistoryService().applyUnrecorded(() => {
+            if (prefs.autoLayoutEnabled && (!prefsChanged || !prefs.showShapeBordersWithIcons)) {
+              this.dfdLayout.applyAutoLayoutToAllEligibleCells(graph);
+            } else {
+              this.dfdIcon.revertAutoFitOnAllAutoFitCells(graph);
+              // When borders flip back ON, re-apply the existing border-pref logic
+              // (existing applyBorderPreference / restoreBorder per-cell run only at
+              // icon-set time, so we need to walk all iconned cells here).
+              this.dfdIcon.reapplyBorderPreferenceToAllIconnedCells(
+                graph,
+                prefs.showShapeBordersWithIcons,
+              );
+            }
+          });
+        }
       }
 
       lastBorders = prefs.showShapeBordersWithIcons;
@@ -2733,31 +2637,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const cell = graph.getCellById(cellId);
       if (!cell || !cell.isNode()) continue;
 
-      // Snapshot before mutating: handler mutates cell.data in place below,
-      // and the executor captures previousState AFTER the handler runs, so
-      // history would otherwise see no diff. metadata.previousCellState
-      // overrides the executor's capture.
-      const previousCellState = captureCellForHistory(cell);
-
       const previousData = cell.getData() ?? {};
       cell.setData({ ...previousData, _arch: event.arch }, { silent: true });
       this.dfdIcon.applyIconToCell(cell, event.arch);
       this.dfdIcon.applyBorderPreference(cell);
       this.dfdLayout.applyAutoLayout(cell, graph);
-
-      const operation = {
-        id: `icon-set-${Date.now()}-${cellId}`,
-        type: 'update-node' as const,
-        source: 'user-interaction' as const,
-        priority: 'normal' as const,
-        timestamp: Date.now(),
-        nodeId: cellId,
-        updates: { properties: { _arch: event.arch } },
-        includeInHistory: true,
-        metadata: { previousCellState },
-      };
-      this.appDfdOrchestrator.executeOperation(operation).subscribe();
     }
+    this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Properties');
     this.updateIconPickerCells();
     this.cdr.detectChanges();
   }
@@ -2771,8 +2657,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const cell = graph.getCellById(cellId);
       if (!cell || !cell.isNode()) continue;
 
-      const previousCellState = captureCellForHistory(cell);
-
       const previousData = cell.getData() ?? {};
       const restData: Record<string, unknown> = { ...previousData };
       delete restData['_arch'];
@@ -2782,20 +2666,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this.dfdIcon.restoreLabelDefaults(cell);
       this.dfdIcon.restoreBorder(cell);
       this.dfdIcon.revertAutoFit(cell);
-
-      const operation = {
-        id: `icon-remove-${Date.now()}-${cellId}`,
-        type: 'update-node' as const,
-        source: 'user-interaction' as const,
-        priority: 'normal' as const,
-        timestamp: Date.now(),
-        nodeId: cellId,
-        updates: { properties: { _arch: null } },
-        includeInHistory: true,
-        metadata: { previousCellState },
-      };
-      this.appDfdOrchestrator.executeOperation(operation).subscribe();
     }
+    this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Properties');
     this.updateIconPickerCells();
     this.cdr.detectChanges();
   }
@@ -2813,28 +2685,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const previousArch = previousData._arch as ArchIconData | undefined;
       if (!previousArch) continue;
 
-      const previousCellState = captureCellForHistory(cell);
-
       const newArch: ArchIconData = {
         ...previousArch,
         placement: event.placement as any,
       };
       cell.setData({ ...previousData, _arch: newArch }, { silent: true });
       this.dfdIcon.applyIconToCell(cell, newArch);
-
-      const operation = {
-        id: `icon-placement-${Date.now()}-${cellId}`,
-        type: 'update-node' as const,
-        source: 'user-interaction' as const,
-        priority: 'normal' as const,
-        timestamp: Date.now(),
-        nodeId: cellId,
-        updates: { properties: { _arch: newArch } },
-        includeInHistory: true,
-        metadata: { previousCellState },
-      };
-      this.appDfdOrchestrator.executeOperation(operation).subscribe();
     }
+    this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Properties');
     this.updateIconPickerCells();
     this.cdr.detectChanges();
   }
@@ -2844,8 +2702,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * Apply auto-layout to `cell` and cascade to its container ancestors,
    * guarded by `_inLayoutCycle` so the resulting resize/position events do not
-   * re-enter `_runLayoutCycle`. Caller owns history capture/dispatch; this
-   * helper performs only the cell mutations.
+   * re-enter `_runLayoutCycle`. The caller records the edit; this helper
+   * performs only the cell mutations.
    */
   private _runInlineLayoutCycle(cell: any): void {
     const graph = this.appDfdOrchestrator.getGraph;
@@ -2862,9 +2720,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * Run a layout cycle triggered by `cell`. Captures pre-state for the cell,
-   * its layout children, and any cascade ancestors, applies the layout, then
-   * issues a single batched history entry covering every touched cell. The
+   * Run a layout cycle triggered by `cell` and record what it changed. The
    * `_inLayoutCycle` guard prevents the handler-fired resize/position events
    * from re-entering this method recursively.
    */
@@ -2874,44 +2730,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!graph) return false;
     this._inLayoutCycle = true;
     try {
-      const previousStates = this._captureLayoutHistoryStates(triggerCell);
-
       const changed = this.dfdLayout.applyAutoLayout(triggerCell, graph, sortBy);
       if (changed) {
         this.dfdLayout.cascadeContainerLayout(triggerCell, graph);
+        // A reader can still resize a node; that is not an edit to record.
+        if (!this.isReadOnlyMode) {
+          this.appDfdOrchestrator.getHistoryService().record('batch', 'Auto-layout');
+        }
       }
-
-      if (!changed || previousStates.size === 0) return changed;
-
-      const ts = Date.now();
-      const ops = Array.from(previousStates.entries()).map(([id, prev], i) => ({
-        id: `auto-layout-${ts}-${i}-${id}`,
-        type: 'update-node' as const,
-        source: 'user-interaction' as const,
-        priority: 'normal' as const,
-        timestamp: ts,
-        nodeId: id,
-        updates: {},
-        includeInHistory: true,
-        metadata: { previousCellState: prev },
-      }));
-
-      if (ops.length === 1) {
-        this.appDfdOrchestrator.executeOperation(ops[0]).subscribe();
-      } else {
-        const batch = {
-          id: `auto-layout-batch-${ts}`,
-          type: 'batch-operation' as const,
-          source: 'user-interaction' as const,
-          priority: 'normal' as const,
-          timestamp: ts,
-          operations: ops,
-          description: 'Auto-layout',
-          includeInHistory: true,
-        };
-        this.appDfdOrchestrator.executeOperation(batch).subscribe();
-      }
-
       return changed;
     } finally {
       this._inLayoutCycle = false;

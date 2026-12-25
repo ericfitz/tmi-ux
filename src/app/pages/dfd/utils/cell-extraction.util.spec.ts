@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest';
-import type { Graph } from '@antv/x6';
-import { extractCellsFromGraph, extractPortsForSave } from './cell-extraction.util';
+import '@angular/compiler';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { Graph } from '@antv/x6';
+import {
+  captureCellForHistory,
+  extractCellsFromGraph,
+  extractPortsForSave,
+} from './cell-extraction.util';
+import { registerCustomShapes } from '../infrastructure/adapters/infra-x6-shape-definitions';
 import { partialMock } from '@testing/partial-mock';
 
 /** Shape of the attrs these tests inspect on extracted cells. */
@@ -304,5 +310,43 @@ describe('extractPortsForSave', () => {
 
   it('returns undefined for a cell without port items', () => {
     expect(extractPortsForSave({ getProp: () => undefined })).toBeUndefined();
+  });
+});
+
+// #1091: a history entry is sent as WebSocket `update` data, which the
+// server stores as the whole cell. X6's toJSON() drops attrs equal to the
+// shape defaults, so the capture must read the cell store instead.
+describe('captureCellForHistory with a real X6 graph', () => {
+  let graph: Graph;
+  let container: HTMLElement;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    registerCustomShapes();
+    graph = new Graph({ container, width: 800, height: 600 });
+  });
+
+  afterEach(() => {
+    container.remove();
+    graph.dispose();
+  });
+
+  it('keeps attrs that equal the shape defaults', () => {
+    const node = graph.addNode({ shape: 'process', x: 10, y: 20, width: 140, height: 60 });
+    const defaultBody = node.getAttrs()['body'];
+    expect(defaultBody).toBeTruthy();
+    // Premise: toJSON() omits the default body attrs.
+    expect((node.toJSON().attrs as Record<string, unknown> | undefined)?.['body']).toBeUndefined();
+
+    const captured = captureCellForHistory(node);
+
+    expect((captured['attrs'] as Record<string, unknown>)['body']).toEqual(defaultBody);
+    expect(captured).toMatchObject({
+      id: node.id,
+      shape: 'process',
+      position: { x: 10, y: 20 },
+      size: { width: 140, height: 60 },
+    });
   });
 });

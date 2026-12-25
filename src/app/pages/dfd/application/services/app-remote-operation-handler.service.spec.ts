@@ -13,6 +13,7 @@ import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-df
 import { DfdStateStore } from '../../state/dfd.state';
 import { partialMock } from '@testing/partial-mock';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
+import { AppHistoryService } from './app-history.service';
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
 import { CellOperation } from '../../../../core/types/websocket-message.types';
 import { OperationContext, RestoreCellsOperation } from '../../types/graph-operation.types';
@@ -88,6 +89,7 @@ describe('AppRemoteOperationHandler', () => {
       mockDfdIcon,
       mockEmbeddingAdapter,
       new InfraNodeConfigurationService(),
+      partialMock<AppHistoryService>({ applyUnrecorded: (change: () => void) => change() }),
     );
   });
 
@@ -474,6 +476,7 @@ describe('AppRemoteOperationHandler', () => {
         mockDfdIcon,
         mockEmbeddingAdapter,
         new InfraNodeConfigurationService(),
+        partialMock<AppHistoryService>({ applyUnrecorded: (change: () => void) => change() }),
       );
       realHandler.initialize(mockGraph, operationContext());
       let flagDuringRefresh: boolean | undefined;

@@ -99,7 +99,7 @@ export class InfraX6KeyboardAdapter {
   }
 
   /**
-   * Get the initial position of a node when drag started (for history tracking)
+   * Get the initial position of a node when drag started
    */
   getInitialNodePosition(nodeId: string): Point | null {
     return this._initialNodePositions.get(nodeId) || null;
@@ -171,7 +171,7 @@ export class InfraX6KeyboardAdapter {
     // Get the initial position of the node when the drag starts
     const initialPosition = new Point(node.position().x, node.position().y);
 
-    // Store the initial position for drag completion tracking
+    // Store the initial position of the drag
     this._initialNodePositions.set(node.id, initialPosition);
 
     this.logger.debugComponent('X6Keyboard', 'Node drag started', {

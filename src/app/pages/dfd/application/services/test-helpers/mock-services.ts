@@ -60,6 +60,12 @@ export function createMockHistoryService() {
   const stub = {
     clear: vi.fn(),
     addHistoryEntry: vi.fn(),
+    record: vi.fn(),
+    flushPending: vi.fn(),
+    applyUnrecorded: vi.fn((change: () => void) => change()),
+    beginGesture: vi.fn(),
+    endGesture: vi.fn(),
+    isGestureActive: false,
     canUndo: vi.fn(() => false),
     canRedo: vi.fn(() => false),
     undo: vi.fn(() => of({ success: true, operationType: 'undo' as const, affectedCellIds: [] })),

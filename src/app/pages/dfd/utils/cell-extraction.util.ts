@@ -46,13 +46,8 @@ export function extractCellsFromGraph(graph: Graph): Cell[] {
 
 /**
  * Capture one cell for a history entry, with every attrs selector (so undo can
- * restore icons and badges) and the same fields the operation executors
- * snapshot. Like the REST extraction it reads the cell store directly: X6's
- * toJSON() drops attrs that equal the shape defaults.
- *
- * A handler that edits a cell before it dispatches the operation must call this
- * before the edit and pass the result as `metadata.previousCellState`; the
- * executor's own capture would record the edited cell as the previous one (#1124).
+ * restore icons and badges). Like the REST extraction it reads the cell store
+ * directly: X6's toJSON() drops attrs that equal the shape defaults.
  *
  * @param cell An X6 node or edge
  * @returns The cell in X6 v2 nested format, not yet normalized

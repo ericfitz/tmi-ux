@@ -3,7 +3,8 @@
  *
  * This service is responsible for:
  * - Maintaining undo/redo stacks for diagram operations
- * - Adding history entries for user operations
+ * - Adding history entries for user operations, found by comparing the diagram
+ *   with its last committed copy
  * - Performing undo/redo by restoring the cell snapshots of history entries
  * - Coordinating broadcast (collaboration) vs auto-save (solo mode)
  * - Providing observables for history state changes
@@ -16,12 +17,12 @@ import { map, catchError, tap, finalize, toArray } from 'rxjs/operators';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppStateService } from './app-state.service';
-import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { Cell } from '../../../../core/types/websocket-message.types';
 import {
   HistoryEntry,
   HistoryState,
   HistoryConfig,
+  HistoryOperationType,
   HistoryStateChangeEvent,
   HistoryOperationEvent,
   DEFAULT_HISTORY_CONFIG,
@@ -32,6 +33,14 @@ import {
   OperationResult,
   RestoreCellsOperation,
 } from '../../types/graph-operation.types';
+import { CommittedDiagram } from '../../utils/committed-diagram';
+
+/** What the caller of `record` knows about the edit. */
+interface RecordRequest {
+  operationType: HistoryOperationType;
+  description: string;
+  operationId?: string;
+}
 
 @Injectable()
 export class AppHistoryService implements OnDestroy {
@@ -50,6 +59,12 @@ export class AppHistoryService implements OnDestroy {
   // Operation context (set during initialization)
   private _operationContext: OperationContext | null = null;
 
+  // Recording (the copy is created during initialization)
+  private _committed: CommittedDiagram | null = null;
+  private _recordRequest: RecordRequest | null = null;
+  private _recordTimer: ReturnType<typeof setTimeout> | null = null;
+  private _isGestureActive = false;
+
   // Statistics
   private _stats = {
     totalHistoryEntries: 0,
@@ -61,7 +76,6 @@ export class AppHistoryService implements OnDestroy {
     private readonly logger: LoggerService,
     private readonly graphOperationManager: AppGraphOperationManager,
     private readonly appStateService: AppStateService,
-    private readonly operationStateManager: AppOperationStateManager,
   ) {
     this._config = { ...DEFAULT_HISTORY_CONFIG };
     this._historyState = createEmptyHistoryState(this._config.maxHistorySize);
@@ -78,6 +92,7 @@ export class AppHistoryService implements OnDestroy {
     config?: Partial<HistoryConfig>,
   ): void {
     this._operationContext = operationContext;
+    this._committed = new CommittedDiagram(operationContext.graph);
 
     if (config) {
       this._config = { ...this._config, ...config };
@@ -108,6 +123,52 @@ export class AppHistoryService implements OnDestroy {
 
   get canRedo$(): Observable<boolean> {
     return this._canRedo$.asObservable();
+  }
+
+  /** Whether the user is in the middle of a drag or similar gesture. */
+  get isGestureActive(): boolean {
+    return this._isGestureActive;
+  }
+
+  /** Ask for the current edit to be recorded once the running code has finished. */
+  record(operationType: HistoryOperationType, description: string, operationId?: string): void {
+    if (!this._committed) return;
+    // The first request of a batch names the entry.
+    this._recordRequest ??= { operationType, description, operationId };
+    this._scheduleRecording();
+  }
+
+  /** Record now if asked to. Does nothing during a gesture. */
+  flushPending(): void {
+    if (this._recordTimer === null) return;
+    this._cancelScheduledRecording();
+    // A gesture is recorded when it ends; `endGesture` asks again.
+    if (!this._isGestureActive) this._recordDifference();
+  }
+
+  /** Run a change that is not the user's edit; it is never recorded. */
+  applyUnrecorded(change: () => void): void {
+    if (!this._committed) {
+      change();
+      return;
+    }
+    this.flushPending();
+    this._committed.applyUnrecorded(change);
+  }
+
+  /** Hold recording until `endGesture`, so a drag is one entry. */
+  beginGesture(): void {
+    if (!this._committed) return;
+    // A gesture that has just ended is recorded before the new one changes anything.
+    this.flushPending();
+    this._isGestureActive = true;
+  }
+
+  /** Ends the gesture and asks for a recording. Harmless when none is running. */
+  endGesture(): void {
+    if (!this._committed) return;
+    this._isGestureActive = false;
+    this._scheduleRecording();
   }
 
   /**
@@ -211,6 +272,7 @@ export class AppHistoryService implements OnDestroy {
    * Pops entry from undo stack, executes reverse operation, pushes to redo stack
    */
   undo(): Observable<OperationResult> {
+    this.flushPending();
     if (!this.canUndo()) {
       return throwError(() => new Error('Cannot undo: no operations in undo stack'));
     }
@@ -274,7 +336,7 @@ export class AppHistoryService implements OnDestroy {
       finalize(() => {
         // Clear the flag whether success or failure
         this.appStateService.setApplyingUndoRedo(false);
-        this._cancelDragTracking(entry);
+        this._syncAfterRestore();
       }),
       map(() => ({
         success: true,
@@ -290,6 +352,7 @@ export class AppHistoryService implements OnDestroy {
    * Pops entry from redo stack, executes forward operation, pushes to undo stack
    */
   redo(): Observable<OperationResult> {
+    this.flushPending();
     if (!this.canRedo()) {
       return throwError(() => new Error('Cannot redo: no operations in redo stack'));
     }
@@ -353,7 +416,7 @@ export class AppHistoryService implements OnDestroy {
       finalize(() => {
         // Clear the flag whether success or failure
         this.appStateService.setApplyingUndoRedo(false);
-        this._cancelDragTracking(entry);
+        this._syncAfterRestore();
       }),
       map(() => ({
         success: true,
@@ -368,6 +431,9 @@ export class AppHistoryService implements OnDestroy {
    * Clear all history
    */
   clear(): void {
+    this._cancelScheduledRecording();
+    this._recordRequest = null;
+    this._committed?.sync();
     this._historyState.undoStack = [];
     this._historyState.redoStack = [];
     this._historyState.currentIndex = -1;
@@ -415,6 +481,9 @@ export class AppHistoryService implements OnDestroy {
    * Returns number of operations undone
    */
   undoUntilOperationId(operationId: string): Observable<{ undoCount: number; success: boolean }> {
+    // A pending edit is newer than the target, so outside a gesture it is undone too.
+    this.flushPending();
+
     // First, scan to verify the operation exists
     const targetEntry = this.findEntryByOperationId(operationId);
     if (!targetEntry) {
@@ -478,6 +547,10 @@ export class AppHistoryService implements OnDestroy {
    * Cleanup
    */
   ngOnDestroy(): void {
+    // Angular destroys this before the editor component, so a pending edit is
+    // recorded (and so autosaved) here. Its broadcast relies on this service
+    // being listed before WebSocketPersistenceStrategy in the component's `providers`.
+    this.flushPending();
     this._destroy$.next();
     this._destroy$.complete();
     this._historyStateChange$.complete();
@@ -509,14 +582,41 @@ export class AppHistoryService implements OnDestroy {
     });
   }
 
-  /**
-   * Applying undo/redo geometry fires X6 change events that start drag
-   * tracking. Cancel it for the entry's cells, or a change with two geometry
-   * events (a top/left resize) would be recorded as a new drag.
-   */
-  private _cancelDragTracking(entry: HistoryEntry): void {
-    const cellIds = new Set([...entry.cells, ...entry.previousCells].map(cell => cell.id));
-    cellIds.forEach(cellId => this.operationStateManager.cancelDragTracking(cellId));
+  private _scheduleRecording(): void {
+    this._recordTimer ??= setTimeout(() => this.flushPending(), 0);
+  }
+
+  private _cancelScheduledRecording(): void {
+    if (this._recordTimer !== null) clearTimeout(this._recordTimer);
+    this._recordTimer = null;
+  }
+
+  /** Add an entry for what changed since the last commit, if anything did. */
+  private _recordDifference(): void {
+    const request = this._recordRequest;
+    this._recordRequest = null;
+    // Commits even when history is disabled, so re-enabling records no old changes.
+    const difference = this._committed?.commit();
+    if (!difference) return;
+
+    const timestamp = Date.now();
+    const affected = [...difference.cells, ...difference.previousCells];
+    this.addHistoryEntry({
+      id: `hist_${timestamp}_${Math.random().toString(36).slice(2, 11)}`,
+      timestamp,
+      operationType: request?.operationType ?? 'change-properties',
+      description: request?.description ?? 'Edit Diagram',
+      cells: difference.cells,
+      previousCells: difference.previousCells,
+      providerId: this._operationContext?.providerId,
+      operationId: request?.operationId,
+      metadata: { affectedCellIds: [...new Set(affected.map(cell => cell.id))] },
+    });
+  }
+
+  /** During a gesture the restore is applied to the copy itself, see `_restoreCells`. */
+  private _syncAfterRestore(): void {
+    if (!this._isGestureActive) this._committed?.sync();
   }
 
   /** Move the graph from the `replacedCells` snapshots to the `cells` snapshots. */
@@ -534,11 +634,21 @@ export class AppHistoryService implements OnDestroy {
       cells,
       replacedCells,
     };
-    return this.graphOperationManager.execute(operation, this._operationContext).pipe(
-      tap(result => {
-        // Thrown so the caller puts the entry back on its stack.
-        if (!result.success) throw new Error(result.error ?? 'Failed to restore cells');
-      }),
+    const context = this._operationContext;
+    const restore = (): Observable<OperationResult> =>
+      this.graphOperationManager.execute(operation, context).pipe(
+        tap(result => {
+          // Thrown so the caller puts the entry back on its stack.
+          if (!result.success) throw new Error(result.error ?? 'Failed to restore cells');
+        }),
+      );
+    if (!this._isGestureActive) return restore();
+
+    // A sync now would make the half-finished drag the starting point, so only
+    // the restore's own changes go into the copy. The restore is synchronous, and
+    // `execute` changes the graph as soon as it is called.
+    return new Observable(subscriber =>
+      this.applyUnrecorded(() => restore().subscribe(subscriber)),
     );
   }
 }

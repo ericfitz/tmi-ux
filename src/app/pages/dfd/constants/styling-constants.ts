@@ -70,8 +70,6 @@ export const DFD_STYLING = {
 
   // Selection styling effects
   SELECTION: {
-    STROKE_WIDTH: 2,
-    STROKE_COLOR: '#000000',
     GLOW_COLOR: 'rgba(255, 0, 0, 0.8)',
     GLOW_COLOR_PREFIX: 'rgba(255, 0, 0', // Color prefix for filter detection
     GLOW_BLUR_RADIUS: 8,
@@ -129,8 +127,7 @@ export const DFD_STYLING = {
 
     // Invalid embedding feedback (used in visual-effects service)
     INVALID_EMBEDDING: {
-      STROKE_WIDTH: 3,
-      STROKE_COLOR: '#ff0000', // Red
+      GLOW_COLOR_RGB: { r: 255, g: 0, b: 0 }, // Red
       DURATION_MS: 300,
     },
   },

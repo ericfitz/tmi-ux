@@ -29,9 +29,8 @@ import { DfdLayoutService } from './dfd-layout.service';
  * operations or touches change detection.
  *
  * The component retains the `onIconSelected` / `onIconRemoved` /
- * `onIconPlacementChanged` handlers: they own history capture, the
- * `executeOperation` dispatch, and the `cdr.detectChanges()` call, and they
- * delegate the per-cell mutations here.
+ * `onIconPlacementChanged` handlers: they record the edit in history and call
+ * `cdr.detectChanges()`, and they delegate the per-cell mutations here.
  */
 @Injectable({ providedIn: 'root' })
 export class DfdIconService {

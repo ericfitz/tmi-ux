@@ -9,7 +9,7 @@
  * - Collaboration and auto-save coordination
  */
 
-import { Injectable } from '@angular/core';
+import { Injectable, OnDestroy } from '@angular/core';
 import { Observable, Subject, BehaviorSubject, of, throwError, combineLatest } from 'rxjs';
 import { map, catchError, tap, switchMap, filter } from 'rxjs/operators';
 
@@ -29,7 +29,6 @@ import { InfraX6SelectionAdapter } from '../../infrastructure/adapters/infra-x6-
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
 import { AppHistoryService } from './app-history.service';
 import { AppOperationRejectionHandler } from './app-operation-rejection-handler.service';
-import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { UiPresenterCoordinatorService } from '../../presentation/services/ui-presenter-coordinator.service';
 import { NodeType } from '../../domain/value-objects/node-info';
 import { DfdStateStore } from '../../state/dfd.state';
@@ -45,12 +44,8 @@ import {
 } from '../../types/graph-operation.types';
 import { HistoryOperationType } from '../../types/history.types';
 import { normalizeCells } from '../../utils/cell-normalization.util';
-import {
-  shouldTriggerHistoryOrPersistence,
-  sanitizeCellForApi,
-  CANONICAL_EDGE_SHAPE,
-} from '../../utils/cell-property-filter.util';
-import { captureCellForHistory, extractCellsFromGraph } from '../../utils/cell-extraction.util';
+import { sanitizeCellForApi, CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
+import { extractCellsFromGraph } from '../../utils/cell-extraction.util';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
 
@@ -96,7 +91,7 @@ export interface ExportFormat {
 }
 
 @Injectable()
-export class AppDfdOrchestrator {
+export class AppDfdOrchestrator implements OnDestroy {
   private readonly _state$ = new BehaviorSubject<DfdState>(this._createInitialState());
   private readonly _stateChanged$ = new Subject<DfdState>();
 
@@ -122,6 +117,21 @@ export class AppDfdOrchestrator {
 
   private _totalErrors = 0;
 
+  // Fields, so that the functions removed are the ones that were added.
+  private readonly _onGestureStart = (event: Event): void => {
+    // Only the primary button drags; a touch has no button.
+    if (event.type === 'mousedown' && (event as MouseEvent).button !== 0) return;
+    if (!this._state$.value.readOnly) this.appHistoryService.beginGesture();
+  };
+  private readonly _onGestureEnd = (event: Event): void => {
+    // Another button or finger is still down.
+    if (event.type === 'mouseup' && (event as MouseEvent).buttons !== 0) return;
+    if ((event as Partial<TouchEvent>).touches?.length) return;
+    // A right press or a long press mid-drag opens a menu too; the drag goes on.
+    if (event.type === 'contextmenu' && !(event as MouseEvent).ctrlKey) return;
+    if (!this._state$.value.readOnly) this.appHistoryService.endGesture();
+  };
+
   constructor(
     private readonly logger: LoggerService,
     private readonly authService: AuthService,
@@ -136,7 +146,6 @@ export class AppDfdOrchestrator {
     private readonly dfdInfrastructure: AppDfdFacade,
     private readonly appRemoteOperationHandler: AppRemoteOperationHandler,
     private readonly appHistoryService: AppHistoryService,
-    private readonly appOperationStateManager: AppOperationStateManager,
     private readonly uiPresenterCoordinator: UiPresenterCoordinatorService,
     private readonly selectionAdapter: InfraX6SelectionAdapter,
     private readonly dfdStateStore: DfdStateStore,
@@ -813,7 +822,6 @@ export class AppDfdOrchestrator {
             priority: 'normal',
             timestamp: Date.now(),
             nodeData,
-            includeInHistory: true,
           };
 
           this.logger.debugComponent(
@@ -836,7 +844,6 @@ export class AppDfdOrchestrator {
           priority: 'normal',
           timestamp: Date.now(),
           nodeData: nodeDataOrType,
-          includeInHistory: true,
         };
 
         this.logger.debugComponent(
@@ -1145,8 +1152,39 @@ export class AppDfdOrchestrator {
   }
 
   /**
+   * Stop listening for gestures. Nothing else is torn down: the graph must
+   * outlive this service for the component's thumbnail save.
+   */
+  ngOnDestroy(): void {
+    if (!this._containerElement) return;
+    this._gestureListeners(this._containerElement).forEach(([target, type, listener]) =>
+      target.removeEventListener(type, listener, { capture: true }),
+    );
+  }
+
+  /**
    * Private implementation methods
    */
+
+  /**
+   * A gesture runs from a press in the diagram to the release anywhere, or to the
+   * context menu of a Control-click (macOS), which can swallow the release. The
+   * listeners are capture-phase because X6's vertex handles stop these events.
+   */
+  private _gestureListeners(
+    container: HTMLElement,
+  ): [EventTarget, string, (event: Event) => void][] {
+    return [
+      [container, 'mousedown', this._onGestureStart],
+      [container, 'touchstart', this._onGestureStart],
+      [container, 'dblclick', this._onGestureEnd],
+      [container, 'contextmenu', this._onGestureEnd],
+      [document, 'mouseup', this._onGestureEnd],
+      [document, 'touchend', this._onGestureEnd],
+      [document, 'touchcancel', this._onGestureEnd],
+    ];
+  }
+
   private _performInitialization(params: DfdInitializationParams): Observable<boolean> {
     // Initialize the graph through the infrastructure facade instead of creating our own
     this.dfdInfrastructure.initializeGraph(params.containerElement);
@@ -1205,6 +1243,10 @@ export class AppDfdOrchestrator {
       this._operationContext,
       params.diagramId,
       params.threatModelId,
+    );
+
+    this._gestureListeners(params.containerElement).forEach(([target, type, listener]) =>
+      target.addEventListener(type, listener, { capture: true, passive: true }),
     );
 
     // Initialize operation rejection handler
@@ -1275,11 +1317,6 @@ export class AppDfdOrchestrator {
       // - 'undo'/'redo': _executeUndoRedo saves once its cleanup has run
     });
 
-    // Subscribe to drag completion events for history recording
-    this.appOperationStateManager.dragCompletions$.subscribe(dragCompletion => {
-      this._handleDragCompletion(dragCompletion);
-    });
-
     // Subscribe to state correction events to trigger diagram resynchronization
     this.appStateService.triggerResyncEvents$.subscribe(() => {
       this.logger.info('State correction triggered - initiating diagram resynchronization');
@@ -1293,283 +1330,27 @@ export class AppDfdOrchestrator {
   }
 
   /**
-   * Handle operation completed event - record history for user interactions
+   * Handle operation completed event - ask history to record the user's edit.
+   * Failed operations too: what they did change is part of the diagram.
    */
-  private _handleOperationCompleted(event: OperationCompletedEvent): void {
-    const { operation, result, context } = event;
-
-    // Only record history for successful user interactions
-    if (!result.success) {
-      return;
-    }
-
-    // Check if this operation should be recorded in history
-    if (!this._shouldRecordInHistory(operation, result)) {
-      return;
-    }
-
-    // Use state snapshots from the operation result
-    if (!result.previousState || !result.currentState) {
-      this.logger.debugComponent(
-        'AppDfdOrchestrator',
-        'Skipping history entry - no state snapshots',
-        {
-          operationId: operation.id,
-          operationType: operation.type,
-        },
-      );
-      return;
-    }
-
-    // Create and add history entry
-    const historyEntry = this._createHistoryEntry(operation, result, context);
-    this.appHistoryService.addHistoryEntry(historyEntry);
-  }
-
-  /**
-   * Check if operation should be recorded in history
-   */
-  private _shouldRecordInHistory(operation: GraphOperation, result: OperationResult): boolean {
-    // Explicit opt-in required
-    if (!operation.includeInHistory) {
-      return false;
-    }
-
-    // Never record remote, undo-redo, or load operations
-    // Only user-interaction operations should be in local history
-    if (operation.source !== 'user-interaction') {
-      return false;
-    }
-
-    // Restoring a snapshot fires the same graph events as an edit, and their
-    // handlers dispatch operations; those are not new edits.
+  private _handleOperationCompleted({ operation, result }: OperationCompletedEvent): void {
+    // Graph events fired while an undo or a remote change is applied dispatch
+    // operations too; those are not new edits.
     const state = this.appStateService.getCurrentState();
-    if (state.isApplyingUndoRedo || state.isApplyingRemoteChange) {
-      return false;
-    }
-
-    // Skip visual effects
-    if (operation.metadata?.['isVisualEffect']) {
-      return false;
-    }
-
-    // Skip if no state captured
-    if (!result.previousState || !result.currentState) {
-      return false;
-    }
-
-    // Property-level filtering: check if changes are only to excluded properties
-    // If ALL changes are to excluded properties (visual effects, ports, zIndex, tools),
-    // then skip recording in history
-    if (result.affectedCellIds && result.affectedCellIds.length > 0) {
-      const graph = this.dfdInfrastructure.getGraph();
-      if (!graph) {
-        return true; // Can't check cells, allow recording
-      }
-
-      // Check each affected cell
-      const allCellsOnlyHaveExcludedChanges = result.affectedCellIds.every(cellId => {
-        const currentCell = graph.getCellById(cellId);
-        if (!currentCell) {
-          return false; // Cell doesn't exist, can't filter
-        }
-
-        // Find the previous state for this cell
-        const previousCellData = result.previousState?.find((c: any) => c.id === cellId);
-        if (!previousCellData) {
-          return false; // No previous state, can't filter
-        }
-
-        const currentCellData = currentCell.toJSON();
-
-        // Use property filter to determine if changes should trigger history
-        return !shouldTriggerHistoryOrPersistence(previousCellData, currentCellData);
-      });
-
-      if (allCellsOnlyHaveExcludedChanges) {
-        this.logger.debugComponent(
-          'AppDfdOrchestrator',
-          'Skipping history - all changes are to excluded properties',
-          {
-            operationId: operation.id,
-            affectedCellIds: result.affectedCellIds,
-          },
-        );
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * Create a history entry from an operation
-   */
-  private _createHistoryEntry(
-    operation: GraphOperation,
-    result: OperationResult,
-    _context: OperationContext,
-  ): any {
-    const timestamp = Date.now();
-    const providerId = this.authService.providerId;
-
-    // Use state snapshots from the operation result
-    // IMPORTANT: Normalize cells to remove excluded properties (visual effects, tools, etc.)
-    const currentCells = normalizeCells(result.currentState || []);
-    const previousCells = normalizeCells(result.previousState || []);
-
-    // Generate description based on operation type
-    const description = this._generateOperationDescription(operation, currentCells.length);
-
-    // Map operation type to history operation type (with operation for inference)
-    const operationType = this._mapToHistoryOperationType(operation.type, operation);
-
-    return {
-      id: `hist_${timestamp}_${Math.random().toString(36).substr(2, 9)}`,
-      timestamp,
-      operationType,
-      description,
-      cells: currentCells,
-      previousCells,
-      providerId,
-      operationId: operation.id,
-      metadata: {
-        affectedCellCount: result.affectedCellIds.length,
-        affectedCellIds: result.affectedCellIds,
-        nodeIds: currentCells.filter(c => c.shape !== CANONICAL_EDGE_SHAPE).map(c => c.id),
-        edgeIds: currentCells.filter(c => c.shape === CANONICAL_EDGE_SHAPE).map(c => c.id),
-      },
-    };
-  }
-
-  /**
-   * Handle drag completion events - record final drag state in history and broadcast to collaborators
-   */
-  private _handleDragCompletion(dragCompletion: any): void {
-    const graph = this.dfdInfrastructure.getGraph();
-    if (!graph) {
-      return;
-    }
-
-    const { cellId, dragType, initialState } = dragCompletion;
-
-    const cell = graph.getCellById(cellId);
-    if (!cell) {
-      return;
-    }
-
-    const currentPosition = cell.isNode?.() ? cell.getPosition() : undefined;
-    const currentSize = cell.isNode?.() ? cell.getSize() : undefined;
-    const currentVertices = cell.isEdge?.() ? cell.getVertices?.() || [] : undefined;
-
     if (
-      !this._hasDragChanged(dragType, initialState, currentPosition, currentSize, currentVertices)
+      operation.source !== 'user-interaction' ||
+      this._state$.value.readOnly ||
+      state.isApplyingUndoRedo ||
+      state.isApplyingRemoteChange
     ) {
-      this.logger.debugComponent(
-        'AppDfdOrchestrator',
-        'Skipping drag completion - no actual change detected',
-        { cellId, dragType },
-      );
       return;
     }
 
-    // Whole cells, as every other history entry carries: the WebSocket strategy
-    // sends entry.cells as `update` data, and the server stores that data as the
-    // whole cell (#1091). The previous cell is the same cell with its starting
-    // geometry (position and size, or vertices) put back: a drag changes nothing else.
-    const currentCells = normalizeCells([captureCellForHistory(cell)]);
-    const [currentCell] = currentCells;
-    const previousCells = normalizeCells([
-      { ...currentCell, ...this._dragStartGeometry(dragType, initialState) },
-    ]);
-
-    const timestamp = Date.now();
-    const historyEntry = {
-      id: `hist_${timestamp}_${Math.random().toString(36).substr(2, 9)}`,
-      timestamp,
-      operationType: this._dragOperationType(dragType),
-      description: this._dragDescription(dragType),
-      cells: currentCells,
-      previousCells,
-      providerId: this.authService.providerId,
-      metadata: {
-        dragType,
-        dragDuration: dragCompletion.duration || 0,
-        affectedCellIds: [cellId],
-      },
-    };
-
-    this.appHistoryService.addHistoryEntry(historyEntry);
-  }
-
-  /** Check whether a drag operation actually changed the cell state. */
-  private _hasDragChanged(
-    dragType: string,
-    initialState: any,
-    currentPosition: any,
-    currentSize: any,
-    currentVertices: any,
-  ): boolean {
-    switch (dragType) {
-      case 'move':
-      case 'resize':
-        // A resize from the top or left handle also moves the node, and a move
-        // records the size it started with, so either type compares both.
-        return (
-          (!!initialState.position &&
-            !!currentPosition &&
-            (Math.abs(initialState.position.x - currentPosition.x) > 0.01 ||
-              Math.abs(initialState.position.y - currentPosition.y) > 0.01)) ||
-          (!!initialState.size &&
-            !!currentSize &&
-            (Math.abs(initialState.size.width - currentSize.width) > 0.01 ||
-              Math.abs(initialState.size.height - currentSize.height) > 0.01))
-        );
-      case 'vertex':
-        return (
-          !!initialState.vertices &&
-          !!currentVertices &&
-          JSON.stringify(initialState.vertices) !== JSON.stringify(currentVertices)
-        );
-      default:
-        return false;
-    }
-  }
-
-  /** The geometry a drag started from, to lay over the cell's current state. */
-  private _dragStartGeometry(dragType: string, initialState: any): Record<string, unknown> {
-    switch (dragType) {
-      case 'move':
-      case 'resize':
-        return {
-          ...(initialState.position ? { position: initialState.position } : {}),
-          ...(initialState.size ? { size: initialState.size } : {}),
-        };
-      case 'vertex':
-        return initialState.vertices ? { vertices: initialState.vertices } : {};
-      default:
-        return {};
-    }
-  }
-
-  private static readonly DRAG_DESCRIPTIONS: Record<string, string> = {
-    move: 'Move Cell',
-    resize: 'Resize Cell',
-    vertex: 'Adjust Edge Vertices',
-  };
-
-  private static readonly DRAG_OPERATION_TYPES: Record<string, HistoryOperationType> = {
-    move: 'move-node',
-    resize: 'resize-node',
-    vertex: 'change-vertices',
-  };
-
-  private _dragDescription(dragType: string): string {
-    return AppDfdOrchestrator.DRAG_DESCRIPTIONS[dragType] || 'Unknown Operation';
-  }
-
-  private _dragOperationType(dragType: string): HistoryOperationType {
-    return AppDfdOrchestrator.DRAG_OPERATION_TYPES[dragType] || 'move-node';
+    this.appHistoryService.record(
+      this._mapToHistoryOperationType(operation),
+      this._generateOperationDescription(operation, result.affectedCellIds.length),
+      operation.id,
+    );
   }
 
   /**
@@ -1653,10 +1434,6 @@ export class AppDfdOrchestrator {
   private _describeUpdateOperation(operation: GraphOperation, cellCount: number): string | null {
     if (operation.type === 'update-node') {
       const { updates } = operation as UpdateNodeOperation;
-      if (updates.position && !updates.size) {
-        return cellCount > 1 ? `Move ${cellCount} Nodes` : 'Move Node';
-      }
-      if (updates.size && !updates.position) return 'Resize Node';
       if (updates.label !== undefined) return 'Edit Label';
       if (updates.properties) {
         return cellCount > 1 ? `Update ${cellCount} Cells` : 'Update Properties';
@@ -1666,7 +1443,6 @@ export class AppDfdOrchestrator {
     if (operation.type === 'update-edge') {
       const { updates } = operation as UpdateEdgeOperation;
       if (updates.label !== undefined) return 'Edit Label';
-      if (updates.vertices) return 'Adjust Edge Path';
       if (updates.source || updates.target) return 'Reconnect Edge';
     }
 
@@ -1677,19 +1453,12 @@ export class AppDfdOrchestrator {
    * Map GraphOperation type to HistoryOperationType
    * Provides detailed mapping including inference from update operations
    */
-  private _mapToHistoryOperationType(opType: string, operation?: GraphOperation): string {
+  private _mapToHistoryOperationType(operation: GraphOperation): HistoryOperationType {
     // For node update operations, infer more specific history type from what changed
-    if (opType === 'update-node' && operation) {
+    if (operation.type === 'update-node') {
       const updateOp = operation as UpdateNodeOperation;
       const updates = updateOp.updates;
 
-      // Infer specific operation types
-      if (updates.position && !updates.size) {
-        return 'move-node';
-      }
-      if (updates.size && !updates.position) {
-        return 'resize-node';
-      }
       if (updates.label !== undefined) {
         return 'change-label';
       }
@@ -1699,15 +1468,12 @@ export class AppDfdOrchestrator {
     }
 
     // For edge update operations, infer more specific history type
-    if (opType === 'update-edge' && operation) {
+    if (operation.type === 'update-edge') {
       const updateOp = operation as UpdateEdgeOperation;
       const updates = updateOp.updates;
 
       if (updates.label !== undefined) {
         return 'change-label';
-      }
-      if (updates.vertices) {
-        return 'change-vertices';
       }
       if (updates.source || updates.target) {
         return 'change-edge-endpoint';
@@ -1715,7 +1481,7 @@ export class AppDfdOrchestrator {
     }
 
     // Base type mapping
-    const typeMap: Record<string, string> = {
+    const typeMap: Record<string, HistoryOperationType> = {
       'create-node': 'add-node',
       'update-node': 'change-properties',
       'delete-node': 'delete',
@@ -1726,7 +1492,7 @@ export class AppDfdOrchestrator {
       'load-diagram': 'batch', // Load is essentially a batch of adds
     };
 
-    return typeMap[opType] || opType;
+    return typeMap[operation.type] || 'change-properties';
   }
 
   /**
@@ -1836,6 +1602,16 @@ export class AppDfdOrchestrator {
    * Handles collaboration check, WebSocket vs solo branching, and post-operation cleanup
    */
   private _executeUndoRedo(direction: 'undo' | 'redo'): Observable<OperationResult> {
+    // An undo in the middle of a drag would pull the diagram out from under it
+    if (this.appHistoryService.isGestureActive) {
+      return of({
+        success: true,
+        operationType: 'batch-operation' as const,
+        affectedCellIds: [],
+        timestamp: Date.now(),
+      });
+    }
+
     // Check if in active collaboration session
     const isCollaborating = this.collaborationService.isCollaborating();
 

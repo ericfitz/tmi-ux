@@ -358,6 +358,17 @@ describe('AppDiagramLoadingService', () => {
       }).toThrow('Loading failed');
     });
 
+    it('restores isApplyingRemoteChange when clearing the history throws', () => {
+      mockHistoryService.clear.mockImplementation(() => {
+        throw new Error('clear failed');
+      });
+
+      expect(() => {
+        service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-123', mockX6GraphAdapter);
+      }).toThrow('clear failed');
+      expect(mockAppStateService.setApplyingRemoteChange).toHaveBeenLastCalledWith(false);
+    });
+
     it('should not restore isApplyingRemoteChange if it was already true', () => {
       mockAppStateService.getCurrentState.mockReturnValue({
         isApplyingRemoteChange: true,
