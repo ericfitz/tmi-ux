@@ -44,9 +44,9 @@ pnpm run e2e:validate-schema
 
 ## Cleaning Up Leaked Test Data
 
-Every spec's cleanup is a best-effort `try`/`catch`, so any test that fails before its
-cleanup block leaves its `E2E `-prefixed entities behind — and deliberate negative-control
-runs (asserting that a test fails without its fix) leak by design.
+Specs delete what they create and fail when that delete fails, but a killed run still leaves
+its `E2E `-prefixed entities behind, and deliberate negative-control runs (asserting that a
+test fails without its fix) leak by design.
 
 This matters more than it sounds. The dashboard paginates: once enough leaked threat
 models pile up, the seeded `Seed TM - Full Fields` slides off page one and unrelated specs
@@ -66,8 +66,9 @@ pnpm run e2e:clean -- --help
 
 The tool deletes through the API (never SQL — sixteen tables have a `NO ACTION` foreign
 key to `threat_models`, so a direct `DELETE` rolls back on the `assets` FK), authenticates
-each test user through the OAuth stub, and keys strictly off the `E2E ` name prefix, so
-seeded `Seed …` fixtures are never touched. It covers threat models, projects, teams,
+each test user through the OAuth stub, and keys off the `E2E ` name prefix. It also deletes
+the seeded survey response and every copy of the seeded `Seed TM - Full Fields`, so run
+`make e2e-seed` in the tmi repo afterwards to recreate them. It covers threat models, projects, teams,
 surveys and the survey responses that would otherwise block a survey's deletion. It exits
 non-zero if any deletion fails rather than swallowing the error.
 
