@@ -25,8 +25,17 @@ export class MetadataFlow {
     await this.metadataDialog.deleteButton(index).click();
   }
 
+  /** Waits for the write: it is sent after the dialog closes, so reopening at once reads old data. */
   async saveAndClose() {
-    await this.metadataDialog.save();
+    const saved = this.page.waitForResponse(
+      resp =>
+        resp.request().method() !== 'GET' &&
+        /\/metadata(\/bulk)?$|\/(teams|projects)\/[0-9a-f-]{36}$/.test(
+          new URL(resp.url()).pathname,
+        ),
+      { timeout: 10000 },
+    );
+    await Promise.all([saved, this.metadataDialog.save()]);
     await this.page.locator('mat-dialog-container').waitFor({ state: 'hidden', timeout: 10000 });
   }
 }
