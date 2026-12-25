@@ -5,10 +5,10 @@ import { resolve } from 'path';
 export default defineConfig({
   resolve: {
     alias: {
-      '@app': resolve(__dirname, './src/app'),
-      '@assets': resolve(__dirname, './src/assets'),
-      '@environments': resolve(__dirname, './src/environments'),
-      '@testing': resolve(__dirname, './src/testing'),
+      '@app': resolve(import.meta.dirname, './src/app'),
+      '@assets': resolve(import.meta.dirname, './src/assets'),
+      '@environments': resolve(import.meta.dirname, './src/environments'),
+      '@testing': resolve(import.meta.dirname, './src/testing'),
     },
   },
   optimizeDeps: {
