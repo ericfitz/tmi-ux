@@ -24,5 +24,6 @@ Rejected: a new App or access token for one or both workflows. Every PR needs a 
 ## Consequences
 
 - Dependabot PRs wait until someone adds the version bump and merges them.
-- Nothing checks for open Dependabot alerts every day and acts on them.
+- Dependabot security updates stay on in the repository settings, so an alert with a fix gets a PR of
+  its own. An alert that Dependabot cannot fix needs a person to notice it.
 - No CI job runs an agent with a live Claude token any more.
