@@ -175,38 +175,6 @@ export class InfraWebsocketCollaborationAdapter {
   }
 
   /**
-   * Send a single cell add operation
-   */
-  addCell(cell: Cell): Observable<void> {
-    const cellOperation: CellOperation = {
-      id: cell.id,
-      operation: 'add',
-      data: cell,
-    };
-
-    return this.sendDiagramOperation([cellOperation]);
-  }
-
-  /**
-   * Send a single cell remove operation
-   */
-  removeCell(cellId: string): Observable<void> {
-    const cellOperation: CellOperation = {
-      id: cellId,
-      operation: 'remove',
-    };
-
-    return this.sendDiagramOperation([cellOperation]);
-  }
-
-  /**
-   * Send multiple cell operations as a batch
-   */
-  sendBatchOperation(operations: CellOperation[]): Observable<void> {
-    return this.sendDiagramOperation(operations);
-  }
-
-  /**
    * Request undo operation from server
    */
   requestUndo(): Observable<void> {
