@@ -15,6 +15,7 @@ import { partialMock } from '@testing/partial-mock';
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
 import { CellOperation } from '../../../../core/types/websocket-message.types';
 import { OperationContext } from '../../types/graph-operation.types';
+import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 
 describe('AppRemoteOperationHandler', () => {
   let service: AppRemoteOperationHandler;
@@ -209,6 +210,33 @@ describe('AppRemoteOperationHandler', () => {
       expect(mockHistoryCoordinator.executeRemoteOperation).toHaveBeenCalled();
     });
   });
+  describe('Remote whole-cell conversion', () => {
+    const convert = (data: Record<string, unknown>): any =>
+      service['_convertCellOperationToGraphOperation'](
+        { id: data['id'] as string, operation: 'update', data: data as never },
+        'a@b.c',
+        'op-1',
+      );
+
+    // #1056
+    it('carries the labels and data of a remote edge update', () => {
+      const labels = [{ position: 0.5, attrs: { text: { text: 'flow' } } }];
+      const data = { _metadata: [{ key: 'a', value: '1' }] };
+
+      const operation = convert({
+        id: 'edge-1',
+        shape: CANONICAL_EDGE_SHAPE,
+        source: { cell: 'a', port: 'right' },
+        target: { cell: 'b', port: 'left' },
+        labels,
+        data,
+      });
+
+      expect(operation.updates.labels).toEqual(labels);
+      expect(operation.updates.data).toEqual(data);
+    });
+  });
+
   describe('Remote node decorations', () => {
     // Fakes avoid rendering real X6 views, which jsdom cannot lay out.
     let fakeNode: { id: string; isNode: () => boolean };
@@ -314,7 +342,7 @@ describe('AppRemoteOperationHandler', () => {
           operation: 'update',
           data: {
             id: 'edge-1',
-            shape: 'edge',
+            shape: CANONICAL_EDGE_SHAPE,
             source: { cell: 'a' },
             target: { cell: 'b' },
           },

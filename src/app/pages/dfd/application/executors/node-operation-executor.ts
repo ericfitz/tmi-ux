@@ -501,6 +501,9 @@ export class NodeOperationExecutor implements OperationExecutor {
         for (const [k, v] of Object.entries(updates.properties)) {
           if (v === null || v === undefined) {
             delete merged[k];
+          } else if (k === 'portLabels') {
+            // Keyed by port id, and an update carries only the port that changed.
+            merged[k] = { ...(currentData[k] as object | undefined), ...(v as object) };
           } else {
             merged[k] = v;
           }

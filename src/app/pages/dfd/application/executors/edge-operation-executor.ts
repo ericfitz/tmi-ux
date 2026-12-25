@@ -112,6 +112,7 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
         },
         labels,
         data: {
+          ...edgeInfo.data,
           ...(edgeInfo as any).properties,
           edgeType: (edgeInfo as any).edgeType || 'data-flow',
         },
@@ -336,6 +337,11 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       return targetError;
     }
 
+    // A whole cell (remote operation or history replay) replaces the data.
+    if (updates.data !== undefined) {
+      edge.setData(updates.data, { overwrite: true });
+    }
+
     // Handle data properties
     if (updates.properties) {
       // X6 setData() deep-merges by default, which never shortens arrays (e.g.
@@ -417,7 +423,7 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
     if (updates.attrs) changed.push('attrs');
     if (updates.sourceNodeId || updates.source) changed.push('source');
     if (updates.targetNodeId || updates.target) changed.push('target');
-    if (updates.properties) changed.push('properties');
+    if (updates.data !== undefined || updates.properties) changed.push('properties');
 
     return changed;
   }

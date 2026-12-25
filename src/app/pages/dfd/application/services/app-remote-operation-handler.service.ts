@@ -504,6 +504,8 @@ export class AppRemoteOperationHandler implements OnDestroy {
       targetPortId,
       vertices: (cellData as any).vertices || [],
       attrs: cellData.attrs,
+      labels: (cellData as any).labels,
+      data: (cellData as any).data,
     });
 
     switch (cellOp.operation) {
@@ -523,7 +525,8 @@ export class AppRemoteOperationHandler implements OnDestroy {
           ...baseOperation,
           type: 'update-edge',
           edgeId: cellData.id,
-          updates: edgeInfo,
+          // EdgeInfo fills in empty data; a cell without data must not wipe it.
+          updates: { ...edgeInfo, data: (cellData as any).data },
         } as UpdateEdgeOperation;
 
       case 'remove':

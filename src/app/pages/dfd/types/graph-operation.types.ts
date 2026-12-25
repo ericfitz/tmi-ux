@@ -143,6 +143,8 @@ export interface EdgeUpdates {
   readonly targetNodeId?: string;
   /** New target port id; falls back to the edge's current target port. */
   readonly targetPort?: string;
+  /** Whole edge `data` (remote operations / history replay). Replaces the existing data. */
+  readonly data?: Record<string, unknown>;
   /** Edge `data` properties to shallow-merge onto the existing data. */
   readonly properties?: Record<string, unknown>;
   /** New edge path vertices, applied via `setVertices`. */

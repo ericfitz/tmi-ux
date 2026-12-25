@@ -536,6 +536,15 @@ describe('EdgeOperationExecutor', () => {
         });
       }));
 
+    it('replaces edge data with the data of a whole cell (#1056)', () => {
+      const edge = cells.get('e1') as MockEdgeData;
+      edge.setData({ _metadata: [{ key: 'a', value: '1' }], data_assets: ['x'] });
+
+      executor.execute(makeUpdateOp({ data: { _metadata: [] } }), context).subscribe();
+
+      expect(edge.getData()).toEqual({ _metadata: [] });
+    });
+
     it('applies vertices updates to the edge path', () =>
       new Promise<void>((resolve, reject) => {
         const newVertices = [
@@ -733,5 +742,29 @@ describe('EdgeOperationExecutor', () => {
           },
         });
       }));
+  });
+
+  // #1056: a remote add, or undo of a delete, carries the data in edgeInfo.
+  it('keeps the edge data of a created edge', () => {
+    const graph = {
+      getCellById: vi.fn((id: string) =>
+        id.startsWith('n') ? { id, isNode: () => true, isEdge: () => false } : undefined,
+      ),
+      addEdge: vi.fn(),
+    };
+    const op = {
+      id: 'create-1',
+      type: 'create-edge',
+      source: 'remote-collaboration',
+      priority: 'normal',
+      timestamp: Date.now(),
+      edgeInfo: { id: 'e9', data: { _metadata: [{ key: 'a', value: '1' }] } },
+      sourceNodeId: 'n1',
+      targetNodeId: 'n2',
+    } as unknown as CreateEdgeOperation;
+
+    executor.execute(op, { ...context, graph: graph as never }).subscribe();
+
+    expect(graph.addEdge.mock.calls[0][0].data._metadata).toEqual([{ key: 'a', value: '1' }]);
   });
 });
