@@ -23,10 +23,10 @@ updates:
       day: "monday" # every Monday morning
     target-branch: "main" # Adjust if your default branch is different
 
-    # One PR per week for all patch/minor updates. Required for hands-off
-    # merging (dependabot-auto-merge.yml): once the version-bump commit lands
-    # on a Dependabot branch, Dependabot stops rebasing it, so per-package PRs
-    # would deadlock on pnpm-lock.yaml conflicts. Majors stay one PR each.
+    # One PR per week for all patch/minor updates. Each PR needs a version bump
+    # commit by hand (ADR 0008), and Dependabot stops rebasing a branch once
+    # that lands, so per-package PRs would deadlock on pnpm-lock.yaml
+    # conflicts. Majors stay one PR each.
     groups:
       npm-patch-minor:
         patterns: ["*"]
