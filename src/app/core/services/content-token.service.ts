@@ -26,12 +26,17 @@ interface ContentTokenListResponse {
   content_tokens: ContentTokenInfo[];
 }
 
+/** The server's domain code lives in `details.code`; top-level `error` may become generic. */
+interface ErrorBody {
+  details?: { code?: string };
+}
+
 /** True for the server's 404 `feature_not_available` (delegated providers not configured). */
 function isFeatureNotAvailable(err: unknown): boolean {
   return (
     err instanceof HttpErrorResponse &&
     err.status === 404 &&
-    (err.error as { error?: string } | null)?.error === 'feature_not_available'
+    (err.error as ErrorBody | null)?.details?.code === 'feature_not_available'
   );
 }
 
@@ -141,7 +146,7 @@ function isProviderNotConfigured(err: unknown): boolean {
   if ((err as { status?: unknown }).status !== 422) return false;
   const body = (err as { error?: unknown }).error;
   if (typeof body !== 'object' || body === null) return false;
-  return (body as { error?: unknown }).error === 'content_token_provider_not_configured';
+  return (body as ErrorBody).details?.code === 'content_token_provider_not_configured';
 }
 
 /**
