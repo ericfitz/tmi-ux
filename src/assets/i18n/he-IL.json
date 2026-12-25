@@ -2013,8 +2013,8 @@
     "noCellsInDiagram": "לדיאגרמה זו אין תאים.",
     "noDiagramsInThreatModel": "למודל איומים זה אין דיאגרמות.",
     "notAssociatedWithAsset": "לא משויך לנכס.",
-    "notAssociatedWithCell": "לא משויך לתא.",
-    "notAssociatedWithDiagram": "לא משויך לדיאגרמה.",
+    "notAssociatedWithCell": "לא משויך לתא",
+    "notAssociatedWithDiagram": "לא משויך לדיאגרמה",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2155,6 +2155,7 @@
     "idLabel": "{{common.id}}",
     "importError": "ייבוא מודל האיומים נכשל: {{error}}.",
     "importFormatError": "פורמט מודל איומים לא חוקי: חסרים שדות נדרשים (ID, שם).",
+    "importPartial": "מודל האיומים יובא, אך ייבוא של חלק מהפריטים נכשל: {{name}}.",
     "importSuccess": "מודל האיומים יובא בהצלחה: {{name}}.",
     "importValidationError": "אימות מודל האיומים נכשל: {{errors}}.",
     "importing": "מייבא מודל איומים...",

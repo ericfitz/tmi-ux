@@ -2018,8 +2018,8 @@
     "noCellsInDiagram": "На этой диаграмме нет ячеек.",
     "noDiagramsInThreatModel": "В этой модели угроз нет диаграмм.",
     "notAssociatedWithAsset": "Не связано с активом.",
-    "notAssociatedWithCell": "Не связано с ячейкой.",
-    "notAssociatedWithDiagram": "Не связано с диаграммой.",
+    "notAssociatedWithCell": "Не связано с ячейкой",
+    "notAssociatedWithDiagram": "Не связано с диаграммой",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2160,6 +2160,7 @@
     "idLabel": "{{common.id}}",
     "importError": "Не удалось импортировать модель угроз: {{error}}.",
     "importFormatError": "Недопустимый формат модели угроз: отсутствуют обязательные поля (ID, name).",
+    "importPartial": "Модель угроз импортирована, но некоторые элементы импортировать не удалось: {{name}}.",
     "importSuccess": "Модель угроз успешно импортирована: {{name}}.",
     "importValidationError": "Ошибка валидации модели угроз: {{errors}}.",
     "importing": "Импорт модели угроз...",

@@ -51,10 +51,10 @@ test.describe.serial('Project Workflows', () => {
     try {
       // Projects first: a team that still has projects cannot be deleted.
       for (const name of [testProjectName, updatedProjectName, relatedProjectName]) {
-        await deleteByNameViaApi(page, 'projects', name, { missingOk: true });
+        await deleteByNameViaApi(page, 'projects', name);
       }
       for (const name of [testTeamName, altTeamName]) {
-        await deleteByNameViaApi(page, 'teams', name, { missingOk: true });
+        await deleteByNameViaApi(page, 'teams', name);
       }
     } finally {
       await context.close();

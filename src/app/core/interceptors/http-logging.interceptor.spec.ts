@@ -311,7 +311,7 @@ describe('HttpLoggingInterceptor', () => {
         `GET request to ${TEST_API_URL}:`,
         expect.objectContaining({
           headers: expect.objectContaining({
-            Authorization: 'Bearer abc1************l012',
+            Authorization: 'Bearer [REDACTED]',
             'Content-Type': 'application/json',
           }),
         }),

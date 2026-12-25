@@ -324,6 +324,9 @@ export function registerCustomShapes(): void {
     registeredShapes.add('flow');
     Shape.Edge.define({
       shape: 'flow',
+      // Saved cells and undo snapshots do not carry these.
+      connector: { name: DFD_STYLING.EDGES.CONNECTOR },
+      router: { name: DFD_STYLING.EDGES.ROUTER },
       markup: [
         {
           tagName: 'path',

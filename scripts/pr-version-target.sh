@@ -40,7 +40,7 @@ BASE=$(git show "$MERGE_BASE:package.json" | read_version)
 HEAD_VER=$(node -p "require('$ROOT/package.json').version")
 
 major() { printf '%s' "$1" | sed -E 's/^([0-9]+)\..*/\1/'; }
-has_pre() { printf '%s' "$1" | grep -q '-'; }
+has_pre() { [[ $1 == *-* ]]; }
 
 # Relevant-files filter: bump only for package.json or src/, excluding tests,
 # testing utilities, and environment configs. Infra-only changes (.github/,
@@ -58,9 +58,9 @@ SUBJECTS=$(git log --format='%s' "${MERGE_BASE}..HEAD")
 TYPES=$(printf '%s\n' "$SUBJECTS" \
   | grep -vE '^chore: bump version' \
   | sed -nE 's/^([a-z]+)(\(.+\))?!?: .+/\1/p' || true)
-if printf '%s\n' "$TYPES" | grep -qE '^(feat|refactor)$'; then
+if grep -qE '^(feat|refactor)$' <<<"$TYPES"; then
   BUMP='minor'
-elif printf '%s\n' "$TYPES" | grep -qE '^(fix|docs|perf|test|build|ci|chore|deps|ops)$'; then
+elif grep -qE '^(fix|docs|perf|test|build|ci|chore|deps|ops)$' <<<"$TYPES"; then
   BUMP='patch'
 else
   BUMP=''
@@ -72,7 +72,7 @@ fi
 # Human-owned versions are preserved/finalized (computed from HEAD_VER), never
 # auto-incremented; their signals survive re-runs. Everything else is a plain
 # bump computed from BASE.
-if printf '%s' "$HEAD_REF" | grep -qE '^release/' \
+if [[ $HEAD_REF == release/* ]] \
   || has_pre "$HEAD_VER" \
   || [ "$(major "$HEAD_VER")" -gt "$(major "$BASE")" ]; then
   TARGET=$(node "$ROOT/scripts/compute-next-version.mjs" "$HEAD_VER" "$BASE" "")

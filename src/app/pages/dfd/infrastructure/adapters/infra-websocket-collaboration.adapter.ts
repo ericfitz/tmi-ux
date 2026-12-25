@@ -22,8 +22,6 @@ import {
   Cell,
   UndoRequestMessage,
   RedoRequestMessage,
-  SyncRequestMessage,
-  SyncStatusRequestMessage,
   PresenterCursorMessage,
   PresenterSelectionMessage,
   CursorPosition,
@@ -213,42 +211,6 @@ export class InfraWebsocketCollaborationAdapter {
     };
 
     this.logger.debugComponent('WebSocketCollaboration', 'Requesting redo operation');
-    return this.webSocketAdapter.sendTMIMessage(message);
-  }
-
-  /**
-   * Request full diagram state from server
-   * If updateVector is provided and matches server's, server sends SyncStatusResponse instead
-   * If updateVector differs or is omitted, server sends DiagramStateMessage
-   */
-  sendSyncRequest(updateVector?: number): Observable<void> {
-    if (!this._config) {
-      return throwError(() => new Error('CollaborativeOperationService not initialized'));
-    }
-
-    const message: SyncRequestMessage = {
-      message_type: 'sync_request',
-      ...(updateVector !== undefined && { update_vector: updateVector }),
-    };
-
-    this.logger.info('Sending sync request', { updateVector });
-    return this.webSocketAdapter.sendTMIMessage(message);
-  }
-
-  /**
-   * Request sync status check from server (new sync protocol)
-   * Server responds with current update_vector only
-   */
-  sendSyncStatusRequest(): Observable<void> {
-    if (!this._config) {
-      return throwError(() => new Error('CollaborativeOperationService not initialized'));
-    }
-
-    const message: SyncStatusRequestMessage = {
-      message_type: 'sync_status_request',
-    };
-
-    this.logger.info('Sending sync status request');
     return this.webSocketAdapter.sendTMIMessage(message);
   }
 

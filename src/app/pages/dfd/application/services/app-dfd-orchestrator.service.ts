@@ -1075,13 +1075,6 @@ export class AppDfdOrchestrator {
     return this.export({ format: format as any });
   }
 
-  /**
-   * Event handling aliases
-   */
-  onWindowResize(width: number, height: number): void {
-    this.handleWindowResize(width, height);
-  }
-
   onKeyDown(event: KeyboardEvent): boolean {
     const shortcut = this._getKeyboardShortcut(event);
     return this.handleKeyboardShortcut(shortcut);
@@ -1347,6 +1340,13 @@ export class AppDfdOrchestrator {
     // Never record remote, undo-redo, or load operations
     // Only user-interaction operations should be in local history
     if (operation.source !== 'user-interaction') {
+      return false;
+    }
+
+    // Restoring a snapshot fires the same graph events as an edit, and their
+    // handlers dispatch operations; those are not new edits.
+    const state = this.appStateService.getCurrentState();
+    if (state.isApplyingUndoRedo || state.isApplyingRemoteChange) {
       return false;
     }
 
@@ -1667,7 +1667,7 @@ export class AppDfdOrchestrator {
 
     if (operation.type === 'update-edge') {
       const { updates } = operation as UpdateEdgeOperation;
-      if (updates.labels !== undefined) return 'Edit Label';
+      if (updates.label !== undefined) return 'Edit Label';
       if (updates.vertices) return 'Adjust Edge Path';
       if (updates.source || updates.target) return 'Reconnect Edge';
     }
@@ -1695,12 +1695,8 @@ export class AppDfdOrchestrator {
       if (updates.label !== undefined) {
         return 'change-label';
       }
-      // Check for embedding operations in metadata
-      if (updates.properties && typeof updates.properties === 'object') {
-        const props = updates.properties;
-        if ('parent' in props) {
-          return props['parent'] ? 'embed-node' : 'unembed-node';
-        }
+      if ('parent' in updates) {
+        return updates.parent ? 'embed-node' : 'unembed-node';
       }
     }
 
@@ -1709,7 +1705,7 @@ export class AppDfdOrchestrator {
       const updateOp = operation as UpdateEdgeOperation;
       const updates = updateOp.updates;
 
-      if (updates.labels !== undefined) {
+      if (updates.label !== undefined) {
         return 'change-label';
       }
       if (updates.vertices) {
@@ -1888,9 +1884,10 @@ export class AppDfdOrchestrator {
     return operation$.pipe(
       tap(result => {
         if (result.success) {
-          // Post-operation cleanup: clear visual effects, update embedding, update ports
+          // Post-operation cleanup: clear visual effects, update embedding, z-order and ports
           this.dfdInfrastructure.graphAdapter?.clearAllVisualEffects();
           this.dfdInfrastructure.graphAdapter?.updateAllEmbeddingAppearances();
+          this.dfdInfrastructure.graphAdapter?.recalculateZOrder();
           this.dfdInfrastructure.graphAdapter?.updateAllPortVisibility();
           this.logger.debugComponent('AppDfdOrchestrator', `Post-${direction} cleanup completed`);
         }

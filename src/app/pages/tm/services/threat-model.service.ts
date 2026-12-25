@@ -350,7 +350,7 @@ export class ThreatModelService implements OnDestroy {
             `threat_models/${id}/repositories`,
             'repositories',
           ),
-          assets: this.fetchAllPages<Asset>(`threat_models/${id}/assets`, 'assets'),
+          assets: this.getAllAssetsForThreatModel(id),
           diagrams: this.fetchAllDiagrams(id),
           threats: this.fetchAllThreats(id),
         }).pipe(
@@ -365,6 +365,11 @@ export class ThreatModelService implements OnDestroy {
         return of(undefined);
       }),
     );
+  }
+
+  /** Fetch every asset of a threat model; GET /threat_models/{id} does not include them. */
+  getAllAssetsForThreatModel(threatModelId: string): Observable<Asset[]> {
+    return this.fetchAllPages<Asset>(`threat_models/${threatModelId}/assets`, 'assets');
   }
 
   /**
@@ -767,6 +772,7 @@ export class ThreatModelService implements OnDestroy {
    */
   importThreatModel(data: Partial<ThreatModel> & { id: string; name: string }): Observable<{
     model: ThreatModel;
+    hasFailures: boolean;
   }> {
     this.logger.info('Importing threat model as new instance', {
       originalId: data.id,
@@ -777,7 +783,6 @@ export class ThreatModelService implements OnDestroy {
     // this.logger.debugComponent('ThreatModelService', 'Creating new threat model via API');
 
     return this.createNewThreatModelFromImport(data).pipe(
-      map(newModel => ({ model: newModel })),
       catchError(error => {
         this.logger.error('Failed to import threat model via API', error);
         throw error;
@@ -791,7 +796,7 @@ export class ThreatModelService implements OnDestroy {
    */
   private createNewThreatModelFromImport(
     data: Partial<ThreatModel> & { id: string; name: string },
-  ): Observable<ThreatModel> {
+  ): Observable<{ model: ThreatModel; hasFailures: boolean }> {
     this.logger.info('Starting orchestrated import of threat model with nested objects');
 
     // Use orchestrator to handle the complete import
@@ -873,7 +878,12 @@ export class ThreatModelService implements OnDestroy {
             this.logger.warn('Import completed with warnings', summary.errors);
           }
 
-          return summary.threatModel;
+          return {
+            model: summary.threatModel,
+            hasFailures:
+              summary.errors.length > 0 ||
+              Object.values(summary.counts).some(count => count.failed > 0),
+          };
         }),
       );
   }

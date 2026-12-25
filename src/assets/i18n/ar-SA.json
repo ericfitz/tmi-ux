@@ -2026,8 +2026,8 @@
     "noCellsInDiagram": "لا يحتوي هذا المخطط على أي خلايا.",
     "noDiagramsInThreatModel": "لا يحتوي نموذج التهديد هذا على أي مخططات.",
     "notAssociatedWithAsset": "غير مرتبط بأصل.",
-    "notAssociatedWithCell": "غير مرتبط بخلية.",
-    "notAssociatedWithDiagram": "غير مرتبط بمخطط.",
+    "notAssociatedWithCell": "غير مرتبط بخلية",
+    "notAssociatedWithDiagram": "غير مرتبط بمخطط",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2168,6 +2168,7 @@
     "idLabel": "{{common.id}}",
     "importError": "فشل استيراد نموذج التهديد: {{error}}.",
     "importFormatError": "تنسيق نموذج التهديد غير صالح: حقول مطلوبة مفقودة (ID, name).",
+    "importPartial": "تم استيراد نموذج التهديد، لكن تعذّر استيراد بعض العناصر: {{name}}.",
     "importSuccess": "تم استيراد نموذج التهديد بنجاح: {{name}}.",
     "importValidationError": "فشل التحقق من صحة نموذج التهديد: {{errors}}.",
     "importing": "جارٍ استيراد نموذج التهديد...",

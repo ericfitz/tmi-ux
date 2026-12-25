@@ -2014,8 +2014,8 @@
     "noCellsInDiagram": "इस आरेख में कोई सेल नहीं है।",
     "noDiagramsInThreatModel": "इस थ्रेट मॉडल में कोई आरेख नहीं है।",
     "notAssociatedWithAsset": "किसी संपत्ति से संबद्ध नहीं।",
-    "notAssociatedWithCell": "किसी सेल से संबद्ध नहीं।",
-    "notAssociatedWithDiagram": "किसी आरेख से संबद्ध नहीं।",
+    "notAssociatedWithCell": "किसी सेल से संबद्ध नहीं",
+    "notAssociatedWithDiagram": "किसी आरेख से संबद्ध नहीं",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2156,6 +2156,7 @@
     "idLabel": "{{common.id}}",
     "importError": "थ्रेट मॉडल आयात करने में विफल: {{error}}।",
     "importFormatError": "अमान्य थ्रेट मॉडल प्रारूप: आवश्यक फ़ील्ड (ID, नाम) अनुपस्थित।",
+    "importPartial": "थ्रेट मॉडल आयात हो गया, लेकिन कुछ आइटम आयात नहीं हो सके: {{name}}।",
     "importSuccess": "थ्रेट मॉडल सफलतापूर्वक आयात किया गया: {{name}}।",
     "importValidationError": "थ्रेट मॉडल सत्यापन विफल: {{errors}}।",
     "importing": "थ्रेट मॉडल आयात हो रहा है...",

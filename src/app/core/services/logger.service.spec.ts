@@ -314,8 +314,8 @@ describe('LoggerService', () => {
 
       // URL encoding converts [...REDACTED...] to ...%5BREDACTED%5D...
       expect(redactedUrl).toContain('%5BREDACTED%5D');
-      expect(redactedUrl).toContain('eyJh'); // First 4 chars
-      expect(redactedUrl).toContain('VCJ9'); // Last 4 chars
+      expect(redactedUrl).not.toContain('eyJh');
+      expect(redactedUrl).not.toContain('VCJ9');
       expect(redactedUrl).not.toContain('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'); // Full token should not appear
     });
 
@@ -397,11 +397,28 @@ describe('LoggerService', () => {
       const redactedUrl = lastCall[1] as string;
 
       expect(redactedUrl).toContain('%5BREDACTED%5D');
-      expect(redactedUrl).toContain('eyJh'); // First 4 chars
-      expect(redactedUrl).toContain('fQ%3D%3D'); // Last 4 chars URL-encoded (== becomes %3D%3D)
+      expect(redactedUrl).not.toContain('eyJh');
+      expect(redactedUrl).not.toContain('fQ%3D%3D');
       expect(redactedUrl).not.toContain(
         'eyJhbGciOiJIUzI1NiIsInR5YzRhOGIzZGMyNTE5ZWRlMTYiLCJyZXR1cm5VcmwiOiIvdG0ifQ==',
       ); // Full token
+    });
+
+    it('should redact OAuth authorization codes without an exchange marker (#1126)', () => {
+      const code = 'fake-authorization-code-0123456789';
+      service.info(`redirected to /cb?code=${code}`, { code }, `{"code":"${code}"}`);
+
+      const [message, ...params] = consoleSpy.info.mock.calls.at(-1) as unknown[];
+      expect(JSON.stringify([message, params])).not.toContain(code);
+      expect(service.exportAsJsonl()).not.toContain(code);
+    });
+
+    it('should keep error and status codes (#1126)', () => {
+      service.info('failed ?code=invalid_state', { code: 'token_refresh_failed' }, { code: 404 });
+
+      const [message, ...params] = consoleSpy.info.mock.calls.at(-1) as unknown[];
+      expect(message).toContain('code=invalid_state');
+      expect(params).toEqual([{ code: 'token_refresh_failed' }, { code: 404 }]);
     });
 
     it('should strip control characters from string params', () => {

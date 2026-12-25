@@ -52,7 +52,7 @@ test.describe.serial('DFD Editor Interactions', () => {
 
   test.afterAll(async () => {
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+      await threatModelFlow.deleteByNameViaApi(testTmName);
     } finally {
       await context.close();
     }

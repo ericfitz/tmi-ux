@@ -4,6 +4,7 @@
 
 import { Graph } from '@antv/x6';
 import { Observable } from 'rxjs';
+import { Cell } from '../../../core/types/websocket-message.types';
 import { EdgeInfo } from '../domain/value-objects/edge-info';
 import { EdgeLabel } from '../domain/value-objects/edge-label';
 import { EdgeTerminal } from '../domain/value-objects/edge-terminal';
@@ -21,7 +22,8 @@ export type GraphOperationType =
   | 'update-edge'
   | 'delete-edge'
   | 'batch-operation'
-  | 'load-diagram';
+  | 'load-diagram'
+  | 'restore-cells';
 
 /**
  * Source/context of the operation
@@ -64,6 +66,8 @@ export interface NodeData {
   readonly label?: string;
   readonly style?: Record<string, any>;
   readonly properties?: Record<string, any>;
+  /** Recorded for history only: the caller has already re-parented the node. */
+  readonly parent?: string | null;
 }
 
 /**
@@ -81,7 +85,6 @@ export interface UpdateNodeOperation extends GraphOperation {
   readonly type: 'update-node';
   readonly nodeId: string;
   readonly updates: Partial<NodeData>;
-  readonly previousState?: Partial<NodeData>;
 }
 
 /**
@@ -164,9 +167,6 @@ export interface UpdateEdgeOperation extends GraphOperation {
   readonly type: 'update-edge';
   readonly edgeId: string;
   readonly updates: EdgeUpdates;
-  // NOTE: `previousState` is not consumed by EdgeOperationExecutor (it captures
-  // previous state from the live graph). Left as `Partial<EdgeInfo>` — see #707.
-  readonly previousState?: Partial<EdgeInfo>;
 }
 
 /**
@@ -198,6 +198,17 @@ export interface LoadDiagramOperation extends GraphOperation {
 }
 
 /**
+ * Move the graph from one set of cell snapshots to another (undo, redo, remote
+ * changes). Cells only in `replacedCells` are removed; for cells in both, only
+ * the properties that differ are written.
+ */
+export interface RestoreCellsOperation extends GraphOperation {
+  readonly type: 'restore-cells';
+  readonly cells: Cell[];
+  readonly replacedCells: Cell[];
+}
+
+/**
  * Result of executing a graph operation
  */
 export interface OperationResult {
@@ -210,8 +221,8 @@ export interface OperationResult {
   readonly warnings?: string[];
   readonly metadata?: Record<string, any>;
   readonly undoOperation?: GraphOperation;
-  readonly previousState?: import('../../../core/types/websocket-message.types').Cell[]; // State before operation
-  readonly currentState?: import('../../../core/types/websocket-message.types').Cell[]; // State after operation
+  readonly previousState?: Cell[]; // State before operation
+  readonly currentState?: Cell[]; // State after operation
 }
 
 /**

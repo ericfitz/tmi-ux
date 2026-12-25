@@ -17,7 +17,6 @@ import {
   getLabelAttrsForIconPlacement,
 } from '../../types/icon-placement.types';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
-import { extractPortsForSave } from '../../utils/cell-extraction.util';
 import { isCellLayoutLocked, LOCK_BADGE_ICON_HREF } from '../../utils/layout-lock.util';
 import { DfdLayoutService } from './dfd-layout.service';
 
@@ -41,31 +40,6 @@ export class DfdIconService {
     private architectureIcon: ArchitectureIconService,
     private dfdLayout: DfdLayoutService,
   ) {}
-
-  /**
-   * Deep-clone a cell snapshot for history tracking. Used by handlers that
-   * mutate cell.data/attrs before calling executeOperation — the executor's
-   * own previousState capture runs after the mutation, so it would record
-   * the post-mutation state. metadata.previousCellState overrides that.
-   */
-  captureCellStateForHistory(cell: LayoutCell): unknown {
-    const parent = cell.getParent();
-    return JSON.parse(
-      JSON.stringify({
-        id: cell.id,
-        shape: cell.shape,
-        position: cell.getPosition(),
-        size: cell.getSize(),
-        attrs: cell.getAttrs(),
-        // Every real X6 cell has getProp; LayoutCell only narrows the surface this app uses.
-        ports: extractPortsForSave(cell as LayoutCell & { getProp(key: string): unknown }),
-        data: cell.getData(),
-        visible: cell.isVisible(),
-        zIndex: cell.getZIndex(),
-        parent: parent?.isNode() ? parent.id : undefined,
-      }),
-    );
-  }
 
   /**
    * Apply an architecture icon and its locked label to a cell: writes the

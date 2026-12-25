@@ -983,7 +983,7 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
     // itself only "provider_user_id or email".
     const providerId = rowRetyped
       ? parsed.provider_id || parsed.email
-      : auth.provider_id?.trim() || parsed.provider_id || parsed.email;
+      : (!auth._providerIdStale && auth.provider_id?.trim()) || parsed.provider_id || parsed.email;
 
     if (!providerId) {
       return null;

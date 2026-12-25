@@ -32,7 +32,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslocoModule } from '@jsverse/transloco';
 import { ActivatedRoute } from '@angular/router';
-import { Observable, of, Subject, Subscription } from 'rxjs';
+import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
@@ -44,6 +44,7 @@ import {
 } from '@app/shared/imports';
 
 // DFD v2 Architecture
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { AppDfdOrchestrator } from '../../application/services/app-dfd-orchestrator.service';
 import { AppDfdFacade } from '../../application/facades/app-dfd.facade';
 import { AppEdgeService } from '../../application/services/app-edge.service';
@@ -52,7 +53,6 @@ import { AppDiagramService } from '../../application/services/app-diagram.servic
 import { AppDiagramLoadingService } from '../../application/services/app-diagram-loading.service';
 import { AppRemoteOperationHandler } from '../../application/services/app-remote-operation-handler.service';
 import { AppHistoryService } from '../../application/services/app-history.service';
-import { AppCellOperationConverterService } from '../../application/services/app-cell-operation-converter.service';
 import { AppGraphOperationManager } from '../../application/services/app-graph-operation-manager.service';
 import { AppPersistenceCoordinator } from '../../application/services/app-persistence-coordinator.service';
 import { AppDiagramResyncService } from '../../application/services/app-diagram-resync.service';
@@ -164,7 +164,6 @@ type ExportFormat = 'png' | 'jpeg' | 'svg';
     AppDiagramLoadingService, // Diagram loading service
     AppRemoteOperationHandler, // Remote operation handler service
     AppHistoryService, // Custom history service for undo/redo
-    AppCellOperationConverterService, // Cell-to-operation converter service
     AppGraphOperationManager, // Operation manager service
     AppPersistenceCoordinator, // Simplified persistence coordination service
     AppDiagramResyncService, // Diagram resync service (changed from root to component-scoped)
@@ -1449,8 +1448,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
           // Load framework to get threat types
           this._subscriptions.add(
-            this.frameworkService.loadFramework(frameworkName).subscribe({
-              next: framework => {
+            forkJoin({
+              framework: this.frameworkService.loadFramework(frameworkName),
+              assets: this.threatModelService.getAllAssetsForThreatModel(threatModel.id),
+            }).subscribe({
+              next: ({ framework, assets }) => {
                 if (!framework) {
                   this.logger.warn('Framework not found, proceeding without framework', {
                     frameworkName,
@@ -1459,17 +1461,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
                 // Extract diagram and cell data from X6 graph
                 const graph = this.appDfdOrchestrator.getGraph;
-                let cellData;
-
-                if (graph && this.dfdId && this.diagramName) {
-                  cellData = this.cellDataExtractionService.extractFromX6Graph(
-                    graph,
-                    this.dfdId,
-                    this.diagramName,
-                  );
-                } else {
-                  cellData = { diagrams: [], cells: [] };
-                }
+                const cells =
+                  graph && this.dfdId
+                    ? this.cellDataExtractionService.extractFromX6Graph(graph, this.dfdId)
+                    : [];
 
                 // Determine shape type for threat type filtering
                 let shapeType: string | undefined;
@@ -1485,9 +1480,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                   diagramId: this.dfdId || undefined,
                   cellId: cellId,
                   diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
-                  cells: cellData.cells,
-                  assets:
-                    threatModel.assets?.map(a => ({ id: a.id, name: a.name, type: a.type })) || [],
+                  cells,
+                  assets: assets.map(a => ({ id: a.id, name: a.name, type: a.type })),
                   framework: framework || undefined,
                   shapeType: shapeType,
                 };
@@ -1555,17 +1549,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
           // Extract diagram and cell data from X6 graph
           const graph = this.appDfdOrchestrator.getGraph;
-          let cellData;
-
-          if (graph && this.dfdId && this.diagramName) {
-            cellData = this.cellDataExtractionService.extractFromX6Graph(
-              graph,
-              this.dfdId,
-              this.diagramName,
-            );
-          } else {
-            cellData = { diagrams: [], cells: [] };
-          }
+          const cells =
+            graph && this.dfdId
+              ? this.cellDataExtractionService.extractFromX6Graph(graph, this.dfdId)
+              : [];
 
           // Get cell label for display
           const cellLabel = getCellLabel(targetCell) || cellId;
@@ -1580,7 +1567,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             diagramId: this.dfdId || undefined,
             diagramName: this.diagramName || undefined,
             diagrams: (threatModel.diagrams ?? []).map(d => ({ id: d.id, name: d.name })),
-            cells: cellData.cells,
+            cells,
           };
 
           this.dfdDialog.openThreats(dialogData);
@@ -1778,7 +1765,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private _lockCellLayout(cell: any): void {
     // Lock applied: data change only, single history op.
-    const previousState = this.dfdIcon.captureCellStateForHistory(cell);
+    const previousState = captureCellForHistory(cell);
     const next = { ...cell.getData() };
     next._layoutLocked = true;
     cell.setData(next, { silent: true, overwrite: true });
@@ -1854,7 +1841,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const captureCell = (c: any): void => {
       if (!c?.id || previousStates.has(c.id)) return;
       if (!c.isNode?.()) return;
-      previousStates.set(c.id, this.dfdIcon.captureCellStateForHistory(c));
+      previousStates.set(c.id, captureCellForHistory(c));
     };
 
     captureCell(triggerCell);
@@ -2187,7 +2174,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           .subscribe((cell: Cell) => {
             this._confirmDeletionIfNeeded([cell]).subscribe(confirmed => {
               if (confirmed) {
-                this.dfdInfrastructure.executeDirectCellDeletion(cell);
+                this.dfdInfrastructure.deleteCells([cell]).subscribe();
               }
             });
           }),
@@ -2222,8 +2209,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const onParent = ({ node, previous }: { node: any; previous: any }): void => {
       if (this._inLayoutCycle) return;
       // The sender lays out its own change; doing it here too would record and
-      // broadcast the collaborator's change as this user's.
-      if (this.appStateService.getCurrentState().isApplyingRemoteChange) return;
+      // broadcast the collaborator's change as this user's. Undo and redo restore
+      // the recorded layout.
+      const { isApplyingRemoteChange, isApplyingUndoRedo } = this.appStateService.getCurrentState();
+      if (isApplyingRemoteChange || isApplyingUndoRedo) return;
       const newParent = node.getParent?.();
       if (newParent) {
         this._runLayoutCycle(newParent, 'ports');
@@ -2396,14 +2385,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const node = graph.getCellById(event.nodeId);
     if (!node || !node.isNode()) return;
 
-    // Read previous port label state
-    const ports = node.getPorts();
-    const port = ports.find((p: any) => p.id === event.portId);
-    const previousText = port?.label?.text || '';
-    const previousPosition =
-      (typeof port?.label?.position === 'string'
-        ? port.label.position
-        : port?.label?.position?.name) || DEFAULT_PORT_LABEL_POSITION;
+    const previousCellState = captureCellForHistory(node);
 
     // Apply port label via X6 API
     node.setPortProp(event.portId, 'label', {
@@ -2419,20 +2401,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       priority: 'normal' as const,
       timestamp: Date.now(),
       nodeId: event.nodeId,
-      updates: {
-        properties: {
-          portLabels: {
-            [event.portId]: { text: event.text, position: event.position },
-          },
-        },
-      },
-      previousState: {
-        properties: {
-          portLabels: {
-            [event.portId]: { text: previousText, position: previousPosition },
-          },
-        },
-      },
+      updates: {},
+      metadata: { previousCellState },
       includeInHistory: true,
     };
 
@@ -2592,7 +2562,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       this._graphResizeFrame = requestAnimationFrame(() => {
         this._graphResizeFrame = 0;
-        this.appDfdOrchestrator.onWindowResize(outer.clientWidth, outer.clientHeight);
+        this.appDfdOrchestrator.handleWindowResize(outer.clientWidth, outer.clientHeight);
       });
     });
     this._graphResizeObserver.observe(outer);
@@ -2767,7 +2737,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       // and the executor captures previousState AFTER the handler runs, so
       // history would otherwise see no diff. metadata.previousCellState
       // overrides the executor's capture.
-      const previousCellState = this.dfdIcon.captureCellStateForHistory(cell);
+      const previousCellState = captureCellForHistory(cell);
 
       const previousData = cell.getData() ?? {};
       cell.setData({ ...previousData, _arch: event.arch }, { silent: true });
@@ -2783,7 +2753,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         timestamp: Date.now(),
         nodeId: cellId,
         updates: { properties: { _arch: event.arch } },
-        previousState: { properties: { _arch: previousData._arch ?? null } },
         includeInHistory: true,
         metadata: { previousCellState },
       };
@@ -2802,7 +2771,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const cell = graph.getCellById(cellId);
       if (!cell || !cell.isNode()) continue;
 
-      const previousCellState = this.dfdIcon.captureCellStateForHistory(cell);
+      const previousCellState = captureCellForHistory(cell);
 
       const previousData = cell.getData() ?? {};
       const restData: Record<string, unknown> = { ...previousData };
@@ -2822,7 +2791,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         timestamp: Date.now(),
         nodeId: cellId,
         updates: { properties: { _arch: null } },
-        previousState: { properties: { _arch: previousData._arch ?? null } },
         includeInHistory: true,
         metadata: { previousCellState },
       };
@@ -2845,7 +2813,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const previousArch = previousData._arch as ArchIconData | undefined;
       if (!previousArch) continue;
 
-      const previousCellState = this.dfdIcon.captureCellStateForHistory(cell);
+      const previousCellState = captureCellForHistory(cell);
 
       const newArch: ArchIconData = {
         ...previousArch,
@@ -2862,7 +2830,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         timestamp: Date.now(),
         nodeId: cellId,
         updates: { properties: { _arch: newArch } },
-        previousState: { properties: { _arch: previousArch } },
         includeInHistory: true,
         metadata: { previousCellState },
       };

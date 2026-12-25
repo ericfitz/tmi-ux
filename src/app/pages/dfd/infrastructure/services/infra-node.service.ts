@@ -38,6 +38,7 @@ import { getX6ShapeForNodeType } from '../adapters/infra-x6-shape-definitions';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { InfraX6CoreOperationsService } from './infra-x6-core-operations.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
+import { setCellParent } from '../../utils/cell-restore.util';
 
 /**
  * Consolidated service for node creation, management, and operations in DFD diagrams
@@ -455,37 +456,16 @@ export class InfraNodeService {
         const parent = node.getParent();
         const children = node.getChildren();
 
-        // Re-parent children to the removed node's parent (or null if no grandparent)
-        if (children && children.length > 0) {
-          children.forEach(child => {
-            if (child.isNode()) {
-              if (parent && parent.isNode()) {
-                // Move child to grandparent
-                child.setParent(parent);
-                if (logOperation) {
-                  this.logger.debugComponent(
-                    'InfraNodeService',
-                    'Re-parented child to grandparent',
-                    {
-                      childId: child.id,
-                      newParentId: parent.id,
-                      removedNodeId: nodeId,
-                    },
-                  );
-                }
-              } else {
-                // Unembed child (make it a root node)
-                child.removeFromParent();
-                if (logOperation) {
-                  this.logger.debugComponent('InfraNodeService', 'Unembedded child node', {
-                    childId: child.id,
-                    removedNodeId: nodeId,
-                  });
-                }
-              }
-            }
-          });
-        }
+        // Move children to the removed node's parent, or to the top level: X6
+        // removes a node's remaining children with it. Embedded edges only need
+        // to leave; X6 re-embeds them the next time an end moves.
+        children?.forEach(child => {
+          if (child.isNode()) {
+            setCellParent(graph, child.id, parent?.id ?? null);
+          } else {
+            node.unembed(child);
+          }
+        });
 
         // 3. Remove all connected edges using InfraEdgeService for proper cleanup
         connectedEdges.forEach(edge => {

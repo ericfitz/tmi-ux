@@ -12,9 +12,10 @@ import { DfdCollaborationService } from '../../../../core/services/dfd-collabora
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { DfdStateStore } from '../../state/dfd.state';
 import { partialMock } from '@testing/partial-mock';
+import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
 import { CellOperation } from '../../../../core/types/websocket-message.types';
-import { OperationContext } from '../../types/graph-operation.types';
+import { OperationContext, RestoreCellsOperation } from '../../types/graph-operation.types';
 import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 
 describe('AppRemoteOperationHandler', () => {
@@ -86,6 +87,7 @@ describe('AppRemoteOperationHandler', () => {
       mockVisualEffectsService,
       mockDfdIcon,
       mockEmbeddingAdapter,
+      new InfraNodeConfigurationService(),
     );
   });
 
@@ -210,44 +212,101 @@ describe('AppRemoteOperationHandler', () => {
     });
   });
   describe('Remote whole-cell conversion', () => {
-    const convert = (data: Record<string, unknown>): any =>
-      service['_convertCellOperationToGraphOperation'](
+    const convert = (data: Record<string, unknown>): any => {
+      vi.spyOn(mockGraph, 'getCellById').mockReturnValue({} as never);
+      service.initialize(mockGraph, {} as OperationContext);
+      return service['_convertCellOperationToGraphOperation'](
         { id: data['id'] as string, operation: 'update', data: data as never },
         'a@b.c',
         'op-1',
       );
+    };
+    const edge = {
+      id: 'edge-1',
+      shape: CANONICAL_EDGE_SHAPE,
+      source: { cell: 'a', port: 'right' },
+      target: { cell: 'b', port: 'left' },
+    };
 
-    // #1056
-    it('carries the labels and data of a remote edge update', () => {
-      const labels = [{ position: 0.5, attrs: { text: { text: 'flow' } } }];
-      const data = { _metadata: [{ key: 'a', value: '1' }] };
-
-      const operation = convert({
-        id: 'edge-1',
-        shape: CANONICAL_EDGE_SHAPE,
-        source: { cell: 'a', port: 'right' },
-        target: { cell: 'b', port: 'left' },
-        labels,
-        data,
-      });
-
-      expect(operation.updates.labels).toEqual(labels);
-      expect(operation.updates.data).toEqual(data);
-    });
-
-    // #1092: the whole cell must not be written into node data.
-    it('updates node data from the cell data only', () => {
-      const node = {
+    it('passes the whole cell through, without the parent', () => {
+      const cell = {
         id: 'node-1',
         shape: 'process',
         position: { x: 10, y: 10 },
-        size: { width: 80, height: 40 },
-      };
-
-      expect(convert({ ...node, data: { _metadata: [] } }).updates.properties).toEqual({
+        attrs: { body: { fill: '#ff0000' } },
+        ports: {
+          groups: new InfraNodeConfigurationService().getNodePorts('process').groups,
+          items: [
+            { id: 'p1', group: 'top', label: { text: 'in', position: { name: 'outside' } } },
+            { id: 'p2', group: 'left' },
+          ],
+        },
         data: { _metadata: [] },
+      };
+      expect(convert({ ...cell, parent: 'p' }).cells).toEqual([cell]);
+    });
+
+    // X6 renders these as they are: arbitrary elements, event handlers, innerHTML.
+    it('drops markup, tools and html that a collaborator puts in a cell', () => {
+      const markup = [{ tagName: 'foreignObject', children: [{ tagName: 'script' }] }];
+      const port = { id: 'p1', group: 'top' };
+      const label = { text: 'in', position: { name: 'outside', args: { html: 'x' } }, markup };
+      const [node] = convert({
+        id: 'node-1',
+        shape: 'process',
+        markup,
+        portMarkup: markup,
+        tools: [{ name: 'button', args: { markup } }],
+        attrs: { body: { fill: '#fff', html: '<b>x</b>', onclick: 'x()' }, evil: { html: 'x' } },
+        ports: {
+          groups: { top: { markup } },
+          items: [{ ...port, label, markup, attrs: { circle: { html: 'x' } } }],
+        },
+      }).cells;
+      const [flow] = convert({
+        ...edge,
+        markup,
+        router: { name: 'nope' },
+        connector: 'nope',
+        defaultLabel: { markup },
+        attrs: { line: { stroke: '#000', html: 'x' }, evil: { html: 'x' } },
+        labels: [{ markup, attrs: { text: { text: 'Flow', html: 'x' } } }],
+      }).cells;
+
+      expect(node).toEqual({
+        id: 'node-1',
+        shape: 'process',
+        attrs: { body: { fill: '#fff' } },
+        ports: {
+          groups: new InfraNodeConfigurationService().getNodePorts('process').groups,
+          items: [{ ...port, label: { text: 'in', position: { name: 'outside' } } }],
+        },
       });
-      expect(convert(node).updates.properties).toBeUndefined();
+      expect(flow).toEqual({
+        ...edge,
+        attrs: { line: { stroke: '#000' } },
+        labels: [{ attrs: { text: { text: 'Flow' } } }],
+        vertices: [],
+      });
+    });
+
+    it('uses the id of the operation, not one inside the data', () => {
+      vi.spyOn(mockGraph, 'getCellById').mockReturnValue({} as never);
+      service.initialize(mockGraph, {} as OperationContext);
+      const operation = service['_convertCellOperationToGraphOperation'](
+        { id: 'node-1', operation: 'update', data: { id: 'other', shape: 'process' } },
+        'a@b.c',
+        'op-1',
+      ) as RestoreCellsOperation;
+      expect(operation.cells[0].id).toBe('node-1');
+    });
+
+    it('clears the bends and labels a whole edge omits, but not for a partial edge', () => {
+      expect(convert({ ...edge, attrs: { line: {} } }).cells[0]).toMatchObject({
+        vertices: [],
+        labels: [],
+      });
+      expect(convert(edge).cells).toEqual([edge]);
     });
   });
 
@@ -414,6 +473,7 @@ describe('AppRemoteOperationHandler', () => {
         mockVisualEffectsService,
         mockDfdIcon,
         mockEmbeddingAdapter,
+        new InfraNodeConfigurationService(),
       );
       realHandler.initialize(mockGraph, operationContext());
       let flagDuringRefresh: boolean | undefined;

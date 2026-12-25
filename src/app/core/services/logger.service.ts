@@ -50,19 +50,20 @@ const LOG_BUFFER_SIZE = 1500;
  */
 const SENSITIVE_URL_PARAMS = ['access_token', 'token', 'refresh_token', 'api_key', 'apikey'];
 
-/**
- * Number of characters to show at start and end of redacted values
- */
-const REDACTION_VISIBLE_CHARS = 4;
-
 /** Strings mentioning these belong to an OAuth authorization-code exchange or its callback. */
 const OAUTH_EXCHANGE_MARKERS = /code_verifier|grant_type|oauth2\/(?:token|callback)/;
 
 /** `code=` / `code_verifier=` in a query string, fragment or urlencoded body. */
-const OAUTH_PARAM_PATTERN = /((?:^|[?&#])(?:code|code_verifier)=)[^&#\s"']*/g;
+const OAUTH_PARAM_PATTERN = /((?:^|[?&#])(?:code|code_verifier)=)([^&#\s"']*)/g;
 
 /** `"code": "..."` / `"code_verifier": "..."` in a serialized JSON body. */
-const OAUTH_JSON_PATTERN = /("(?:code|code_verifier)"\s*:\s*")(?:\\.|[^"\\])*/g;
+const OAUTH_JSON_PATTERN = /("(?:code|code_verifier)"\s*:\s*")((?:\\.|[^"\\])*)/g;
+
+/**
+ * An OAuth authorization code outside a recognizable exchange: long, opaque and
+ * containing a digit, which API error codes such as `token_refresh_failed` are not.
+ */
+const OPAQUE_CODE_PATTERN = /^(?=.*\d)[^\s"']{16,}$/;
 
 /**
  * Structured log entry stored in the ring buffer
@@ -280,7 +281,7 @@ export class LoggerService {
    */
   private formatMessage(level: LogLevel, message: string): string {
     const timestamp = new Date().toISOString();
-    return `${timestamp} [${level}] ${message}`;
+    return `${timestamp} [${level}] ${this.redactOAuthSecrets(message)}`;
   }
 
   /**
@@ -294,32 +295,18 @@ export class LoggerService {
   }
 
   /**
-   * Redact sensitive URL parameters from a URL string
-   * Shows first and last few characters of sensitive values with [...REDACTED...] in between
+   * Redact sensitive URL parameters from a URL string.
    * Handles both query parameters (after ?) and fragment parameters (after #)
    */
   private redactUrl(url: string): string {
     try {
       const urlObj = new URL(url);
 
-      // Helper function to redact a parameter value
-      const redactValue = (value: string): string => {
-        if (value.length > REDACTION_VISIBLE_CHARS * 2) {
-          const start = value.substring(0, REDACTION_VISIBLE_CHARS);
-          const end = value.substring(value.length - REDACTION_VISIBLE_CHARS);
-          return `${start}...[REDACTED]...${end}`;
-        } else {
-          // If value is too short, just show [REDACTED]
-          return '[REDACTED]';
-        }
-      };
-
       // Redact query parameters
       const params = urlObj.searchParams;
       SENSITIVE_URL_PARAMS.forEach(param => {
         if (params.has(param)) {
-          const value = params.get(param) || '';
-          params.set(param, redactValue(value));
+          params.set(param, '[REDACTED]');
         }
       });
 
@@ -330,8 +317,7 @@ export class LoggerService {
 
         SENSITIVE_URL_PARAMS.forEach(param => {
           if (fragmentParams.has(param)) {
-            const value = fragmentParams.get(param) || '';
-            fragmentParams.set(param, redactValue(value));
+            fragmentParams.set(param, '[REDACTED]');
             hasRedaction = true;
           }
         });
@@ -350,15 +336,13 @@ export class LoggerService {
 
   /**
    * Fully replace OAuth authorization codes and PKCE verifiers embedded in a string.
-   * Unlike other secrets, no prefix or suffix is kept.
+   * Within an OAuth exchange every `code` value is replaced; elsewhere only opaque ones.
    */
   private redactOAuthSecrets(value: string): string {
-    if (!OAUTH_EXCHANGE_MARKERS.test(value)) {
-      return value;
-    }
-    return value
-      .replace(OAUTH_PARAM_PATTERN, '$1[REDACTED]')
-      .replace(OAUTH_JSON_PATTERN, '$1[REDACTED]');
+    const isExchange = OAUTH_EXCHANGE_MARKERS.test(value);
+    const redact = (match: string, prefix: string, secret: string): string =>
+      isExchange || OPAQUE_CODE_PATTERN.test(secret) ? `${prefix}[REDACTED]` : match;
+    return value.replace(OAUTH_PARAM_PATTERN, redact).replace(OAUTH_JSON_PATTERN, redact);
   }
 
   /**
@@ -377,7 +361,7 @@ export class LoggerService {
       return param.map(item => this.redactSensitiveData(item));
     }
     if (param !== null && typeof param === 'object') {
-      // `code` is only a secret next to these; API error codes stay visible.
+      // Next to these any `code` is a secret; elsewhere only an opaque one is.
       const isTokenExchange = 'code_verifier' in param || 'grant_type' in param;
       // fromEntries defines own properties, so a caller-chosen key cannot reach a prototype.
       const sanitized = Object.fromEntries(
@@ -386,7 +370,9 @@ export class LoggerService {
           .filter(([key]) => key !== '__proto__' && key !== 'constructor' && key !== 'prototype')
           .map(([key, value]) => [
             key,
-            key === 'code_verifier' || (key === 'code' && isTokenExchange)
+            key === 'code_verifier' ||
+            (key === 'code' &&
+              (isTokenExchange || (typeof value === 'string' && OPAQUE_CODE_PATTERN.test(value))))
               ? '[REDACTED]'
               : this.redactSensitiveData(value),
           ]),

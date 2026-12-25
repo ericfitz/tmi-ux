@@ -27,7 +27,7 @@ userTest.describe('Google Drive — unlink clears picker metadata cascade', () =
   userTest.afterEach(async ({ userPage }) => {
     const tmFlow = new ThreatModelFlow(userPage);
     for (const name of createdTms.splice(0)) {
-      await tmFlow.deleteByNameViaApi(name, { missingOk: true });
+      await tmFlow.deleteByNameViaApi(name);
     }
   });
 

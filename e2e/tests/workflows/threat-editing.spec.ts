@@ -45,7 +45,7 @@ test.describe.serial('Threat Editing', () => {
   test.afterAll(async () => {
     test.setTimeout(60000);
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+      await threatModelFlow.deleteByNameViaApi(testTmName);
     } finally {
       await context.close();
     }

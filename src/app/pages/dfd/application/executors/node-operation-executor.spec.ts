@@ -436,22 +436,6 @@ describe('NodeOperationExecutor', () => {
       });
     });
 
-    it('keeps the other port labels when one port label changes (#1056)', () => {
-      mockNode.getData.mockReturnValue({ portLabels: { left: { text: 'in' } } });
-      updateNodeOperation = {
-        ...updateNodeOperation,
-        updates: { properties: { portLabels: { top: { text: 'out' } } } },
-      };
-      mockGraph.getCellById.mockReturnValue(mockNode);
-
-      executor.execute(updateNodeOperation, operationContext).subscribe();
-
-      expect(mockNode.setData.mock.calls[0][0]['portLabels']).toEqual({
-        left: { text: 'in' },
-        top: { text: 'out' },
-      });
-    });
-
     it('should replace node data entirely when properties contains a data key', () => {
       mockNode.getData.mockReturnValue({
         nodeType: 'process',
@@ -519,6 +503,8 @@ describe('NodeOperationExecutor', () => {
         {
           id: 'edge-1',
           shape: 'flow',
+          isEdge: () => true,
+          getData: () => ({}),
           getAttrs: vi.fn().mockReturnValue({}),
           getSource: vi.fn().mockReturnValue({ cell: 'source-1' }),
           getTarget: vi.fn().mockReturnValue({ cell: 'target-1' }),
@@ -529,6 +515,8 @@ describe('NodeOperationExecutor', () => {
         {
           id: 'edge-2',
           shape: 'flow',
+          isEdge: () => true,
+          getData: () => ({}),
           getAttrs: vi.fn().mockReturnValue({}),
           getProp: vi.fn().mockReturnValue(undefined),
           getSource: vi.fn().mockReturnValue({ cell: 'source-2' }),

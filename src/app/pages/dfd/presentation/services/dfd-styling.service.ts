@@ -1,11 +1,13 @@
 import { Injectable } from '@angular/core';
 
+import { Cell } from '../../../../core/types/websocket-message.types';
 import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { NodeType } from '../../domain/value-objects/node-info';
 import { GraphOperation } from '../../types/graph-operation.types';
 import { getLabelPositionFromAttrs, LABEL_POSITION_ATTRS } from '../../types/label-position.types';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { ArchIconData } from '../../types/arch-icon.types';
+import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import {
   CellStyleInfo,
   StyleChangeEvent,
@@ -23,8 +25,8 @@ import { IconPickerCellInfo } from '../../presentation/components/icon-picker-pa
  * It never dispatches operations or touches change detection. The mutation
  * methods (`applyNodeStyleChange`, `applyEdgeStyleChange`, `clearCustomFormatting`)
  * mutate the cell AND build the history `GraphOperation` describing that change
- * — `previousState` is captured before mutation, so the read and the write
- * cannot be split. The component receives the returned operation and performs
+ * — the previous cell is captured before the mutation and travels in
+ * `metadata.previousCellState`, so undo can restore it. The component receives the returned operation and performs
  * the `executeOperation(...).subscribe(...)` dispatch plus `cdr.detectChanges()`.
  */
 @Injectable({ providedIn: 'root' })
@@ -103,14 +105,12 @@ export class DfdStylingService {
    * the returned operation.
    */
   applyNodeStyleChange(cell: LayoutCell, event: StyleChangeEvent): GraphOperation | null {
-    const previousAttrs = cell.getAttrs() ?? {};
-    const previousBody = (previousAttrs['body'] || {}) as Record<string, any>;
-    const previousText = (previousAttrs['text'] || {}) as Record<string, any>;
+    const previousCellState = captureCellForHistory(cell);
     const previousData = cell.getData() ?? {};
 
     // Handle label position changes separately
     if (event.property === 'labelPosition') {
-      return this.applyLabelPositionChange(cell, event, previousText, previousData);
+      return this.applyLabelPositionChange(cell, event, previousCellState, previousData);
     }
 
     const attrPathMap: Record<string, string> = {
@@ -147,19 +147,7 @@ export class DfdStylingService {
           ? { customStyles: true, customFill: true }
           : { customStyles: true },
       },
-      previousState: {
-        style: {
-          stroke: previousBody['stroke'],
-          fill: previousBody['fill'],
-          fillOpacity: previousBody['fillOpacity'] ?? 1,
-        },
-        properties: setsCustomFill
-          ? {
-              customStyles: previousData['customStyles'] || false,
-              customFill: previousData['customFill'] || false,
-            }
-          : { customStyles: previousData['customStyles'] || false },
-      },
+      metadata: { previousCellState },
       includeInHistory: true,
     } as GraphOperation;
   }
@@ -172,7 +160,7 @@ export class DfdStylingService {
   private applyLabelPositionChange(
     cell: LayoutCell,
     event: StyleChangeEvent,
-    previousText: Record<string, any>,
+    previousCellState: Cell,
     previousData: Record<string, any>,
   ): GraphOperation | null {
     const positionKey = event.value as string;
@@ -203,15 +191,7 @@ export class DfdStylingService {
         },
         properties: { customStyles: true },
       },
-      previousState: {
-        style: {
-          refX: previousText['refX'] ?? '50%',
-          refY: previousText['refY'] ?? '50%',
-          textAnchor: previousText['textAnchor'] ?? 'middle',
-          textVerticalAnchor: previousText['textVerticalAnchor'] ?? 'middle',
-        },
-        properties: { customStyles: previousData['customStyles'] || false },
-      },
+      metadata: { previousCellState },
       includeInHistory: true,
     } as GraphOperation;
   }
@@ -222,8 +202,7 @@ export class DfdStylingService {
    * dispatches the returned operation.
    */
   applyEdgeStyleChange(cell: LayoutCell, event: StyleChangeEvent): GraphOperation {
-    const previousAttrs = cell.getAttrs() ?? {};
-    const previousLine = (previousAttrs['line'] || {}) as Record<string, any>;
+    const previousCellState = captureCellForHistory(cell);
 
     cell.setAttrByPath('line/stroke', event.value);
 
@@ -237,9 +216,7 @@ export class DfdStylingService {
       updates: {
         style: { stroke: event.value },
       },
-      previousState: {
-        style: { stroke: previousLine['stroke'] },
-      },
+      metadata: { previousCellState },
       includeInHistory: true,
     } as GraphOperation;
   }
@@ -251,6 +228,8 @@ export class DfdStylingService {
    * returned operation, and triggers change detection.
    */
   clearCustomFormatting(cell: LayoutCell): GraphOperation | null {
+    const previousCellState = captureCellForHistory(cell);
+
     if (cell.isNode()) {
       const data = cell.getData() ?? {};
       const nodeType = data['nodeType'] || cell.shape || 'process';
@@ -291,6 +270,7 @@ export class DfdStylingService {
           },
           properties: { customStyles: undefined, customFill: undefined },
         },
+        metadata: { previousCellState },
         includeInHistory: true,
       } as GraphOperation;
     }
@@ -309,6 +289,7 @@ export class DfdStylingService {
         updates: {
           style: { stroke: defaultStroke },
         },
+        metadata: { previousCellState },
         includeInHistory: true,
       } as GraphOperation;
     }

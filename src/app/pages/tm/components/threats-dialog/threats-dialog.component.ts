@@ -2,11 +2,11 @@ import { Component, Inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatTable, MatTableDataSource } from '@angular/material/table';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { take } from 'rxjs';
+import { forkJoin, take } from 'rxjs';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DIALOG_IMPORTS, DATA_MATERIAL_IMPORTS } from '@app/shared/imports';
-import { Threat } from '../../models/threat-model.model';
+import { Asset, Threat } from '../../models/threat-model.model';
 import type { components } from '@app/generated/api-types';
 import {
   ThreatEditorDialogComponent,
@@ -168,11 +168,14 @@ export class ThreatsDialogComponent implements OnInit {
   private openThreatEditorDialog(threat: Threat, framework?: FrameworkModel): void {
     // The threat update PUT replaces stored metadata, and threats from the list
     // endpoint carry none (#1076); load it first so an edit cannot clear it.
-    this.threatModelService
-      .getThreatMetadata(this.data.threatModelId!, threat.id)
+    forkJoin({
+      metadata: this.threatModelService.getThreatMetadata(this.data.threatModelId!, threat.id),
+      assets: this.threatModelService.getAllAssetsForThreatModel(this.data.threatModelId!),
+    })
       .pipe(take(1))
       .subscribe({
-        next: metadata => this.openThreatEditorDialogWith({ ...threat, metadata }, framework),
+        next: ({ metadata, assets }) =>
+          this.openThreatEditorDialogWith({ ...threat, metadata }, assets, framework),
         error: error => this.logger.error('Failed to load threat metadata for edit', error),
       });
   }
@@ -180,7 +183,11 @@ export class ThreatsDialogComponent implements OnInit {
   /**
    * Opens the threat editor for a threat whose stored metadata is loaded
    */
-  private openThreatEditorDialogWith(threat: Threat, framework?: FrameworkModel): void {
+  private openThreatEditorDialogWith(
+    threat: Threat,
+    assets: Asset[],
+    framework?: FrameworkModel,
+  ): void {
     const dialogData: ThreatEditorDialogData = {
       threat: threat,
       threatModelId: this.data.threatModelId!,
@@ -189,6 +196,7 @@ export class ThreatsDialogComponent implements OnInit {
       cellId: threat.cell_id,
       diagrams: this.data.diagrams || [],
       cells: this.data.cells || [],
+      assets: assets.map(a => ({ id: a.id, name: a.name, type: a.type })),
       framework: framework,
     };
 

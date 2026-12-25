@@ -106,7 +106,7 @@ test.describe.serial('DFD Collaboration', () => {
           { apiUrl: testConfig.apiUrl, tmId: threatModelId, dId: diagramId },
         );
       }
-      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+      await threatModelFlow.deleteByNameViaApi(testTmName);
     } finally {
       await context.close();
     }

@@ -7,7 +7,7 @@
 
 import '@angular/compiler';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import type { Graph } from '@antv/x6';
 import { AppHistoryService } from './app-history.service';
 import { HistoryEntry } from '../../types/history.types';
@@ -16,7 +16,6 @@ import { OperationContext } from '../../types/graph-operation.types';
 import { type MockLoggerService, createTypedMockLoggerService } from '../../../../../testing/mocks';
 import type { AppStateService } from './app-state.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
-import { AppCellOperationConverterService } from './app-cell-operation-converter.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { partialMock } from '@testing/partial-mock';
 
@@ -32,15 +31,6 @@ describe('AppHistoryService', () => {
     setApplyingUndoRedo: ReturnType<typeof vi.fn>;
   };
   let mockOperationStateManager: { cancelDragTracking: ReturnType<typeof vi.fn> };
-  let mockCellOperationConverter: {
-    convertCellsToOperations: ReturnType<typeof vi.fn>;
-    convertCellToOperation: ReturnType<typeof vi.fn>;
-    createNodeOperation: ReturnType<typeof vi.fn>;
-    createNodeUpdateOperation: ReturnType<typeof vi.fn>;
-    createEdgeOperation: ReturnType<typeof vi.fn>;
-    createEdgeUpdateOperation: ReturnType<typeof vi.fn>;
-    createDeleteOperation: ReturnType<typeof vi.fn>;
-  };
 
   const mockOperationContext: OperationContext = {
     // graphOperationManager.execute is mocked below, so `graph` is never dereferenced;
@@ -114,27 +104,10 @@ describe('AppHistoryService', () => {
 
     mockOperationStateManager = { cancelDragTracking: vi.fn() };
 
-    mockCellOperationConverter = {
-      convertCellsToOperations: vi.fn(() => [
-        {
-          operationType: 'update-node',
-          nodeId: 'cell-1',
-          updates: {},
-        },
-      ]),
-      convertCellToOperation: vi.fn(),
-      createNodeOperation: vi.fn(),
-      createNodeUpdateOperation: vi.fn(),
-      createEdgeOperation: vi.fn(),
-      createEdgeUpdateOperation: vi.fn(),
-      createDeleteOperation: vi.fn(),
-    };
-
     service = new AppHistoryService(
       mockLogger,
       partialMock<AppGraphOperationManager>(mockGraphOperationManager),
       mockAppStateService,
-      partialMock<AppCellOperationConverterService>(mockCellOperationConverter),
       partialMock<AppOperationStateManager>(mockOperationStateManager),
     );
   });
@@ -343,7 +316,6 @@ describe('AppHistoryService', () => {
         mockLogger,
         partialMock<AppGraphOperationManager>(mockGraphOperationManager),
         mockAppStateService,
-        partialMock<AppCellOperationConverterService>(mockCellOperationConverter),
         partialMock<AppOperationStateManager>(mockOperationStateManager),
       );
 
@@ -414,7 +386,7 @@ describe('AppHistoryService', () => {
       });
     });
 
-    it('should convert cells to operations', async () => {
+    it('should restore the previous cells over the current ones', async () => {
       const cell = createMockCell('cell-1');
       const prevCell = createMockCell('cell-1', 50, 50);
       const entry = createMockHistoryEntry('1', [cell], [prevCell]);
@@ -422,10 +394,14 @@ describe('AppHistoryService', () => {
 
       await new Promise<void>(resolve => {
         service.undo().subscribe(() => {
-          expect(mockCellOperationConverter.convertCellsToOperations).toHaveBeenCalledWith(
-            [prevCell],
-            [cell],
-            'undo-redo',
+          expect(mockGraphOperationManager.execute).toHaveBeenCalledWith(
+            expect.objectContaining({
+              type: 'restore-cells',
+              source: 'undo-redo',
+              cells: [prevCell],
+              replacedCells: [cell],
+            }),
+            mockOperationContext,
           );
           resolve();
         });
@@ -533,20 +509,15 @@ describe('AppHistoryService', () => {
       expect(mockAppStateService.setApplyingUndoRedo).toHaveBeenCalledWith(false);
     });
 
-    it('should fail if no operations generated', async () => {
-      mockCellOperationConverter.convertCellsToOperations.mockReturnValue([]);
+    it('should fail and keep the entry when the restore reports a failure', async () => {
+      mockGraphOperationManager.execute.mockReturnValue(of({ success: false, error: 'nope' }));
+      service.addHistoryEntry(createMockHistoryEntry('1', [createMockCell('cell-1')], []));
 
-      const cell = createMockCell('cell-1');
-      const entry = createMockHistoryEntry('1', [cell], []);
-      service.addHistoryEntry(entry);
+      await expect(firstValueFrom(service.undo())).rejects.toThrow('nope');
 
-      await expect(async () => {
-        await new Promise((resolve, reject) => {
-          service.undo().subscribe({
-            error: reject,
-          });
-        });
-      }).rejects.toThrow('Failed to generate undo operations');
+      expect(service.getHistoryState().undoStack).toHaveLength(1);
+      expect(service.getHistoryState().redoStack).toHaveLength(0);
+      expect(mockAppStateService.setApplyingUndoRedo).toHaveBeenLastCalledWith(false);
     });
   });
 

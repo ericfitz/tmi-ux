@@ -275,17 +275,15 @@ describe('InfraX6EmbeddingAdapter', () => {
       });
 
       // Embed the child first
-      childNode.setParent(parentNode);
+      parentNode.addChild(childNode);
     });
 
     it('should successfully unembed a node', () => {
-      // Mock removeFromParent method
-      childNode.removeFromParent = vi.fn();
-
       const result = adapter.unembedNode(graph, childNode);
 
       expect(result).toBe(true);
-      expect(childNode.removeFromParent).toHaveBeenCalled();
+      expect(childNode.getParent()).toBeNull();
+      expect(graph.getCellById(childNode.id)).toBe(childNode);
       expect(mockLogger.info).toHaveBeenCalledWith('Manually unembedded node', {
         nodeId: childNode.id,
         formerParentId: parentNode.id,
@@ -316,12 +314,6 @@ describe('InfraX6EmbeddingAdapter', () => {
         body: { fill: 'rgb(240, 250, 255)', fillOpacity: 0.9 },
       });
       childNode.setAttrs = vi.fn();
-
-      // Mock removeFromParent to actually remove the parent relationship
-      childNode.removeFromParent = vi.fn(() => {
-        childNode.setParent(null);
-        return childNode;
-      });
 
       adapter.unembedNode(graph, childNode);
 

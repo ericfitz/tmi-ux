@@ -2011,8 +2011,8 @@
     "noCellsInDiagram": "このダイアグラムにはセルがありません。",
     "noDiagramsInThreatModel": "この脅威モデルにはダイアグラムがありません。",
     "notAssociatedWithAsset": "アセットに関連付けられていません。",
-    "notAssociatedWithCell": "セルに関連付けられていません。",
-    "notAssociatedWithDiagram": "ダイアグラムに関連付けられていません。",
+    "notAssociatedWithCell": "セルに関連付けられていません",
+    "notAssociatedWithDiagram": "ダイアグラムに関連付けられていません",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
@@ -2153,6 +2153,7 @@
     "idLabel": "{{common.id}}",
     "importError": "脅威モデルのインポートに失敗しました: {{error}}。",
     "importFormatError": "無効な脅威モデル形式: 必須フィールド（ID、名前）がありません。",
+    "importPartial": "脅威モデルをインポートしましたが、一部の項目のインポートに失敗しました: {{name}}。",
     "importSuccess": "脅威モデルが正常にインポートされました: {{name}}。",
     "importValidationError": "脅威モデルのバリデーションに失敗しました: {{errors}}。",
     "importing": "脅威モデルをインポート中...",

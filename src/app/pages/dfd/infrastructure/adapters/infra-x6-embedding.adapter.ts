@@ -25,6 +25,7 @@ import { LoggerService } from '../../../../core/services/logger.service';
 import { InfraEmbeddingService } from '../services/infra-embedding.service';
 import { InfraX6ZOrderAdapter } from './infra-x6-z-order.adapter';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
+import { setCellParent } from '../../utils/cell-restore.util';
 import { getNodeTypeInfo } from '../../utils/x6-cell-extensions';
 
 /**
@@ -91,7 +92,7 @@ export class InfraX6EmbeddingAdapter {
     }
 
     // Remove parent relationship
-    node.removeFromParent();
+    setCellParent(graph, node.id, null);
 
     // Trigger unembedded event manually
     this.handleNodeUnembedded(graph, node);
@@ -158,9 +159,7 @@ export class InfraX6EmbeddingAdapter {
           });
 
           // Fix by unembedding the node
-          node.removeFromParent();
-          // Ensure parent is fully cleared (X6 internal state cleanup)
-          (node as any).setParent(null);
+          setCellParent(graph, node.id, null);
           this.handleNodeUnembedded(graph, node);
           fixedCount++;
         }
@@ -432,11 +431,7 @@ export class InfraX6EmbeddingAdapter {
 
       // Revert to previous parent, or unembed if it no longer exists
       const previousParent = graph.getCellById(previousParentId);
-      if (previousParent && previousParent.isNode()) {
-        node.setParent(previousParent);
-      } else {
-        node.removeFromParent();
-      }
+      setCellParent(graph, node.id, previousParent?.isNode() ? previousParentId : null);
 
       return;
     }
@@ -507,7 +502,7 @@ export class InfraX6EmbeddingAdapter {
 
   /**
    * Handle node unembedded event
-   * Note: This is called AFTER removeFromParent, which is already in history.
+   * Note: This is called AFTER the node is unembedded, which is already in history.
    * Style updates should not create a separate history entry.
    */
   private handleNodeUnembedded(graph: Graph, node: Node): void {
@@ -522,7 +517,7 @@ export class InfraX6EmbeddingAdapter {
 
     try {
       // Update visual appearance and z-order without adding to history
-      // The removeFromParent operation is already in history; these are just visual updates
+      // The unembedding is already in history; these are just visual updates
       this.historyCoordinator.executeVisualEffect(graph, () => {
         // Recalculate embedding appearance based on new embedding depth
         const newDepth = this.infraEmbeddingService.calculateEmbeddingDepth(node);

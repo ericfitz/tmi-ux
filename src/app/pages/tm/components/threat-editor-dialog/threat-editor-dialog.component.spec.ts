@@ -101,13 +101,24 @@ describe('ThreatEditorDialogComponent', () => {
       expect(component.threatForm.get('timmy_enabled')?.value).toBe(true);
     });
 
-    it('requires a name and caps it at 100 characters', () => {
+    it('requires a name and caps it at 256 characters', () => {
       const component = build({ threatModelId: 'tm-1', mode: 'create' });
       const name = component.threatForm.get('name');
 
       expect(name?.hasError('required')).toBe(true);
-      name?.setValue('a'.repeat(101));
+      name?.setValue('a'.repeat(257));
       expect(name?.hasError('maxlength')).toBe(true);
+    });
+  });
+
+  describe('field limits (#1126)', () => {
+    it('allows the name and description lengths the API accepts', () => {
+      const component = build({ threatModelId: 'tm-1', mode: 'create' });
+
+      component.threatForm.patchValue({ name: 'n'.repeat(256), description: 'd'.repeat(2048) });
+
+      expect(component.threatForm.get('name')?.errors).toBeNull();
+      expect(component.threatForm.get('description')?.errors).toBeNull();
     });
   });
 

@@ -19,7 +19,8 @@
  */
 
 import { Injectable } from '@angular/core';
-import { Observable, of, forkJoin } from 'rxjs';
+import { Observable, of } from 'rxjs';
+import { v4 as uuidv4 } from 'uuid';
 import { Cell } from '@antv/x6';
 import { tap, map } from 'rxjs/operators';
 import { LoggerService } from '../../../../core/services/logger.service';
@@ -37,8 +38,10 @@ import { AppOperationStateManager } from '../services/app-operation-state-manage
 import { InfraEmbeddingService } from '../../infrastructure/services/infra-embedding.service';
 import { AppGraphOperationManager } from '../services/app-graph-operation-manager.service';
 import {
+  BatchOperation,
   CreateNodeOperation,
   DeleteEdgeOperation,
+  DeleteNodeOperation,
   OperationContext,
   NodeData,
 } from '../../types/graph-operation.types';
@@ -317,128 +320,79 @@ export class AppDfdFacade {
   }
 
   /**
-   * Execute a direct cell deletion (called after any confirmation has been obtained).
-   * Delegates to the graph adapter for proper history and port visibility handling.
-   */
-  executeDirectCellDeletion(cell: Cell): void {
-    this.infraX6GraphAdapter.executeCellDeletion(cell);
-  }
-
-  /**
-   * Delete selected cells from the graph.
-   * Nodes are deleted via InfraNodeService.removeNode() which handles embedding
-   * cleanup, edge removal, port visibility, and z-order updates.
-   * Edges are deleted via the operation manager.
+   * Delete the selected cells as one undoable operation.
    */
   deleteSelectedCells(): Observable<{ success: boolean; deletedCount: number }> {
-    try {
-      const graph = this.infraX6GraphAdapter.getGraph();
-      const selectedCells = graph.getSelectedCells();
-
-      if (selectedCells.length === 0) {
-        return of({ success: true, deletedCount: 0 });
-      }
-
-      this.logger.debugComponent('AppDfdFacade', 'Deleting selected cells', {
-        cellCount: selectedCells.length,
-      });
-
-      // Separate nodes and edges
-      const nodes = selectedCells.filter((cell: any) => cell.isNode?.());
-      const edges = selectedCells.filter((cell: any) => cell.isEdge?.());
-
-      // Sort nodes deepest-first so children are deleted before parents
-      // when both are selected
-      nodes.sort((a: any, b: any) => {
-        const depthA = this.infraEmbeddingService.calculateEmbeddingDepth(a);
-        const depthB = this.infraEmbeddingService.calculateEmbeddingDepth(b);
-        return depthB - depthA;
-      });
-
-      // Delete nodes via InfraNodeService (handles embedding, edges, z-order)
-      let nodeSuccessCount = 0;
-      nodes.forEach((node: any) => {
-        const success = this.infraNodeService.removeNode(graph, node.id);
-        if (success) {
-          nodeSuccessCount++;
-        } else {
-          this.logger.error('Failed to delete node', { nodeId: node.id });
-        }
-      });
-
-      // Delete edges via operation manager
-      const edgeOperations: Observable<any>[] = edges.map((edge: any) =>
-        this._createDeleteEdgeOperation(edge, graph),
-      );
-
-      if (edgeOperations.length === 0) {
-        return of({
-          success: nodeSuccessCount === nodes.length,
-          deletedCount: nodeSuccessCount,
-        });
-      }
-
-      return forkJoin(edgeOperations).pipe(
-        map(results => {
-          const edgeSuccessCount = results.filter(r => r.success).length;
-          const totalSuccess = nodeSuccessCount + edgeSuccessCount;
-          const totalCount = nodes.length + edges.length;
-
-          this.logger.debugComponent('AppDfdFacade', 'Delete operations completed', {
-            total: totalCount,
-            successful: totalSuccess,
-          });
-
-          return {
-            success: totalSuccess === totalCount,
-            deletedCount: totalSuccess,
-          };
-        }),
-      );
-    } catch (error) {
-      this.logger.error('Error deleting selected cells via facade', { error });
-      return of({ success: false, deletedCount: 0 });
-    }
+    return this.deleteCells(this.infraX6GraphAdapter.getGraph().getSelectedCells());
   }
 
   /**
-   * Create and execute a DeleteEdgeOperation
+   * Delete cells, with their connected edges, as one undoable operation.
+   * Children of a deleted node move to its parent.
    */
-  private _createDeleteEdgeOperation(edge: any, graph: any): Observable<any> {
-    const edgeId = edge.id;
+  deleteCells(cells: Cell[]): Observable<{ success: boolean; deletedCount: number }> {
+    if (cells.length === 0) {
+      return of({ success: true, deletedCount: 0 });
+    }
 
-    this.logger.debugComponent('AppDfdFacade', 'Creating DeleteEdgeOperation', { edgeId });
-
-    const operation: DeleteEdgeOperation = {
-      id: `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      type: 'delete-edge',
-      source: 'user-interaction',
+    const graph = this.infraX6GraphAdapter.getGraph();
+    const base = {
+      source: 'user-interaction' as const,
       timestamp: Date.now(),
-      priority: 'normal',
-      edgeId,
+      priority: 'normal' as const,
       includeInHistory: true,
     };
-
+    // Edges first, so a selected edge is not already gone with its node; then
+    // nodes deepest first, so children go before their parents.
+    const edges = cells.filter(cell => cell.isEdge());
+    const nodes = cells
+      .filter(cell => cell.isNode())
+      .sort(
+        (a, b) =>
+          this.infraEmbeddingService.calculateEmbeddingDepth(b) -
+          this.infraEmbeddingService.calculateEmbeddingDepth(a),
+      );
+    const operations = [
+      ...edges.map((edge): DeleteEdgeOperation => ({
+        ...base,
+        id: uuidv4(),
+        type: 'delete-edge',
+        edgeId: edge.id,
+      })),
+      ...nodes.map((node): DeleteNodeOperation => ({
+        ...base,
+        id: uuidv4(),
+        type: 'delete-node',
+        nodeId: node.id,
+      })),
+    ];
+    const batch: BatchOperation = {
+      ...base,
+      id: uuidv4(),
+      type: 'batch-operation',
+      operations,
+      description: 'Delete',
+    };
     const context: OperationContext = {
       graph,
-      diagramId: '', // Will be set by caller if needed
+      diagramId: '',
       threatModelId: '',
       providerId: '',
       isCollaborating: false,
       permissions: [],
     };
 
-    return this.graphOperationManager.execute(operation, context).pipe(
+    return this.graphOperationManager.execute(batch, context).pipe(
       tap(result => {
         if (!result.success) {
-          this.logger.error('Failed to delete edge', {
-            edgeId,
-            error: result.error,
-          });
-        } else {
-          this.logger.debugComponent('AppDfdFacade', 'Edge deleted successfully', { edgeId });
+          this.logger.error('Failed to delete cells', { error: result.error });
         }
+        this.infraX6GraphAdapter.updateAllPortVisibility();
       }),
+      map(result => ({
+        success: result.success,
+        deletedCount: cells.filter(cell => !graph.getCellById(cell.id)).length,
+      })),
     );
   }
 
@@ -467,10 +421,10 @@ export class AppDfdFacade {
         },
       );
 
-      // First, copy to clipboard using X6's clipboard
-      graph.cut(selectedCells);
+      // Copy, then delete as an operation: graph.cut() would remove the cells
+      // without a history entry.
+      graph.copy(selectedCells);
 
-      // Then delete the cells via GraphOperations for history tracking
       return this.deleteSelectedCells().pipe(
         map(result => ({
           success: result.success,

@@ -3111,7 +3111,31 @@ describe('ThreatModelService', () => {
         service.importThreatModel({ id: 'orig-id', name: 'Imported TM' }).subscribe({
           next: result => {
             try {
-              expect(result).toEqual({ model: imported });
+              expect(result).toEqual({ model: imported, hasFailures: false });
+              resolve();
+            } catch (e) {
+              reject(e instanceof Error ? e : new Error(String(e)));
+            }
+          },
+          error: err => reject(err instanceof Error ? err : new Error(String(err))),
+        });
+      }));
+
+    it('reports failures when some items were not imported (#1126)', () =>
+      new Promise<void>((resolve, reject) => {
+        vi.mocked(importOrchestrator.orchestrateImport).mockReturnValue(
+          of({
+            success: true,
+            threatModel: testThreatModel1,
+            counts: { threats: { success: 1, failed: 1 } },
+            errors: [],
+          }),
+        );
+
+        service.importThreatModel({ id: 'orig-id', name: 'x' }).subscribe({
+          next: result => {
+            try {
+              expect(result.hasFailures).toBe(true);
               resolve();
             } catch (e) {
               reject(e instanceof Error ? e : new Error(String(e)));

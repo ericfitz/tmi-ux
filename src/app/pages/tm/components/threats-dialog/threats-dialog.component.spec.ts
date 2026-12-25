@@ -152,6 +152,27 @@ describe('ThreatsDialogComponent', () => {
       mockFrameworkService['loadAllFrameworks'].mockReturnValue(of([]));
       mockThreatModelService['getThreatMetadata'] = vi.fn().mockReturnValue(of(stored));
       mockThreatModelService['updateThreat'].mockReturnValue(of(makeThreat('t1')));
+      mockThreatModelService['getAllAssetsForThreatModel'] = vi.fn().mockReturnValue(of([]));
+    });
+
+    it('passes the threat model assets to the editor (#1126)', () => {
+      mockThreatModelService['getAllAssetsForThreatModel'].mockReturnValue(
+        of([{ id: 'a1', name: 'Database', type: 'data', description: 'x' }]),
+      );
+      mockDialog.open.mockReturnValue({ afterClosed: vi.fn().mockReturnValue(of(null)) });
+      const threat = makeThreat('t1', { asset_id: 'a1' });
+      const component = build({ threats: [threat], threatModelId: 'tm-1' });
+
+      component.editThreat(threat);
+
+      expect(mockDialog.open).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            assets: [{ id: 'a1', name: 'Database', type: 'data' }],
+          }),
+        }),
+      );
     });
 
     it('sends the stored metadata, not the empty list copy, when saving an edit', () => {

@@ -52,7 +52,7 @@ test.describe.serial('DFD Translation & Icon Integrity', () => {
     // Clean up via API: the reviewer's default dashboard filter does not show
     // a just-created TM, so UI-driven deletion waits out the hook timeout.
     try {
-      await threatModelFlow.deleteByNameViaApi(testTmName, { missingOk: true });
+      await threatModelFlow.deleteByNameViaApi(testTmName);
     } finally {
       await context.close();
     }

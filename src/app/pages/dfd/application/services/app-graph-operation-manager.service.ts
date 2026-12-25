@@ -19,6 +19,7 @@ import { NodeOperationExecutor } from '../executors/node-operation-executor';
 import { EdgeOperationExecutor } from '../executors/edge-operation-executor';
 import { BatchOperationExecutor } from '../executors/batch-operation-executor';
 import { LoadDiagramExecutor } from '../executors/load-diagram-executor';
+import { RestoreCellsExecutor } from '../executors/restore-cells-executor';
 import {
   GraphOperation,
   OperationContext,
@@ -83,6 +84,7 @@ export class AppGraphOperationManager implements IGraphOperationManager {
     this.addExecutor(edgeExecutor);
     this.addExecutor(batchExecutor);
     this.addExecutor(loadDiagramExecutor);
+    this.addExecutor(new RestoreCellsExecutor(this.logger, this.infraNodeService));
 
     // Register individual executors with the batch executor for delegation
     batchExecutor.registerExecutor('create-node', nodeExecutor);
