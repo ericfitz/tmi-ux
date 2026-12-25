@@ -112,6 +112,13 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # `pnpm run verify` (lint:i18n) and the Python half of the bump skill need
+      # uv. SHA-pinned, and no cache: this job holds the OAuth token.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+
       - name: Install Claude Code CLI (pinned)
         env:
           # Pinned so a new CLI release can't run here with the OAuth token
