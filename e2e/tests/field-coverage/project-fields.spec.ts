@@ -42,7 +42,7 @@ userTest.describe('Project Field Coverage', () => {
 
       // Open edit dialog for seeded project
       const projectsPage = new ProjectsPage(userPage);
-      await projectsPage.editButton(SEEDED_PROJECT).click();
+      await projectsPage.editButton(SEEDED_PROJECT).first().click();
       await userPage.locator('mat-dialog-container').waitFor({ state: 'visible' });
 
       // Verify the field element is visible
