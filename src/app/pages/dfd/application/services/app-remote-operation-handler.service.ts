@@ -434,7 +434,8 @@ export class AppRemoteOperationHandler implements OnDestroy {
       size: normalizedCell.size,
       label: typeof label === 'string' ? label : undefined,
       style: normalizedCell.attrs,
-      properties: normalizedCell,
+      // Only the cell data: the other keys are geometry and attrs, not node data.
+      properties: normalizedCell['data'] ? { data: normalizedCell['data'] } : undefined,
     };
 
     switch (cellOp.operation) {

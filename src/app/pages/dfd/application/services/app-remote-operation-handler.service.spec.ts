@@ -235,6 +235,21 @@ describe('AppRemoteOperationHandler', () => {
       expect(operation.updates.labels).toEqual(labels);
       expect(operation.updates.data).toEqual(data);
     });
+
+    // #1092: the whole cell must not be written into node data.
+    it('updates node data from the cell data only', () => {
+      const node = {
+        id: 'node-1',
+        shape: 'process',
+        position: { x: 10, y: 10 },
+        size: { width: 80, height: 40 },
+      };
+
+      expect(convert({ ...node, data: { _metadata: [] } }).updates.properties).toEqual({
+        data: { _metadata: [] },
+      });
+      expect(convert(node).updates.properties).toBeUndefined();
+    });
   });
 
   describe('Remote node decorations', () => {
