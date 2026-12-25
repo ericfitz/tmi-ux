@@ -3021,6 +3021,9 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       });
     }
 
+    // The reset paints type defaults; reapply the nesting shade of embedded nodes.
+    this.dfdInfrastructure.graphAdapter?.updateAllEmbeddingAppearances();
+
     this.updateStylePanelCells();
     this.updateIconPickerCells();
     this.cdr.detectChanges();
