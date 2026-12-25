@@ -567,9 +567,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     // this.logger.info('DfdComponent v2 ngOnDestroy called');
 
-    // Record a pending edit, so that the check below and autosave see it.
-    this.appDfdOrchestrator.getHistoryService().flushPending();
-
     // Save diagram with SVG thumbnail before destroying component
     if (this.appDfdOrchestrator.getState().hasUnsavedChanges && !this.isReadOnlyMode) {
       this.logger.info('Saving diagram with SVG thumbnail on component destroy');
@@ -1188,8 +1185,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.logger.debugComponent('DfdComponent', 'Paste operation initiated');
     this.dfdInfrastructure.paste();
-    // Only pasted nodes have operations that record them; record the paste itself.
-    this.appDfdOrchestrator.getHistoryService().record('batch', 'Paste');
   }
 
   // Template compatibility methods
@@ -2734,7 +2729,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const changed = this.dfdLayout.applyAutoLayout(triggerCell, graph, sortBy);
       if (changed) {
         this.dfdLayout.cascadeContainerLayout(triggerCell, graph);
-        this.appDfdOrchestrator.getHistoryService().record('batch', 'Auto-layout');
+        // A reader can still resize a node; that is not an edit to record.
+        if (!this.isReadOnlyMode) {
+          this.appDfdOrchestrator.getHistoryService().record('batch', 'Auto-layout');
+        }
       }
       return changed;
     } finally {

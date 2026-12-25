@@ -548,7 +548,8 @@ export class AppHistoryService implements OnDestroy {
    */
   ngOnDestroy(): void {
     // Angular destroys this before the editor component, so a pending edit is
-    // recorded (and so autosaved) here.
+    // recorded (and so autosaved) here. Its broadcast relies on this service
+    // being listed before WebSocketPersistenceStrategy in the component's `providers`.
     this.flushPending();
     this._destroy$.next();
     this._destroy$.complete();

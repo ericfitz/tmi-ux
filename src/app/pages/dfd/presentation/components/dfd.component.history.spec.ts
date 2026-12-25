@@ -36,6 +36,7 @@ describe('DfdComponent history', () => {
     subscribeToAutoLayoutTriggers(): void;
     subscribeToAutoLayoutPreferences(): void;
     _rightClickedCell: unknown;
+    isReadOnlyMode: boolean;
   };
 
   let graph: Graph;
@@ -244,6 +245,23 @@ describe('DfdComponent history', () => {
     });
 
     await expectOneEntry(() => box.addChild(a), ['a', 'b', 'box'], 'batch', 'Auto-layout');
+  });
+
+  it('records no layout change when a reader resizes a node in an auto-fit container', async () => {
+    await given(() => {
+      box.addChild(b);
+      comp.subscribeToAutoLayoutTriggers();
+      box.addChild(a);
+    });
+    comp.isReadOnlyMode = true;
+    const before = snapshot();
+
+    a.resize(300, 90);
+    graph.trigger('node:resized', { node: a });
+    await settle();
+
+    expect(snapshot()['box']).not.toEqual(before['box']);
+    expect(history.getUndoStack()).toHaveLength(0);
   });
 
   it('never records a preference change', async () => {

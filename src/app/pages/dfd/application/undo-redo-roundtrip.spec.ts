@@ -481,18 +481,12 @@ describe('undo/redo round trip', () => {
       }) as T;
     }
 
-    it.each([
-      // X6 copies an edge's end nodes with it.
-      ['an edge, with no operations to record it', ['e'], false],
-      ['two nodes and their edge', ['a', 'b', 'e'], true],
-    ])('records a paste of %s as one entry', async (_name, copied, handled) => {
+    it('records a paste of two nodes and their edge as one entry', async () => {
       graph.use(new Clipboard());
-      if (handled) {
-        graph.on('node:added', ({ node: added }) => {
-          facade.handleNodeAdded(added, 'd', true).subscribe();
-        });
-      }
-      graph.copy(copied.map(id => graph.getCellById(id)));
+      graph.on('node:added', ({ node: added }) => {
+        facade.handleNodeAdded(added, 'd', true).subscribe();
+      });
+      graph.copy(['a', 'b', 'e'].map(id => graph.getCellById(id)));
 
       const entry = await expectOneEntry(() => component<{ onPaste(): void }>().onPaste());
       expect(entry.cells).toHaveLength(3);

@@ -25,7 +25,6 @@ describe('DfdComponent layout', () => {
     appDfdOrchestrator: {
       handleWindowResize: ReturnType<typeof vi.fn>;
       getState: () => { hasUnsavedChanges: boolean };
-      getHistoryService: () => { flushPending: () => void };
     };
     logger: { warn: ReturnType<typeof vi.fn> };
     cdr: { markForCheck: ReturnType<typeof vi.fn> };
@@ -52,7 +51,6 @@ describe('DfdComponent layout', () => {
     comp.appDfdOrchestrator = {
       handleWindowResize: vi.fn(),
       getState: () => ({ hasUnsavedChanges: false }),
-      getHistoryService: () => ({ flushPending: vi.fn() }),
     };
     comp.logger = { warn: vi.fn() };
     comp.cdr = { markForCheck: vi.fn() };
