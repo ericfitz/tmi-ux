@@ -831,6 +831,7 @@ export class ThreatModelService implements OnDestroy {
         // Diagram operations
         createDiagram: (tmId, diagram) => this.createDiagram(tmId, diagram),
         updateDiagram: (tmId, diagramId, diagram) => this.updateDiagram(tmId, diagramId, diagram),
+        deleteDiagram: (tmId, diagramId) => this.deleteDiagram(tmId, diagramId),
 
         // Threat operations
         createThreat: (tmId, threat) => this.createThreat(tmId, threat),

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { Observable, of, forkJoin } from 'rxjs';
-import { map, catchError, switchMap } from 'rxjs/operators';
+import { Observable, of, forkJoin, throwError } from 'rxjs';
+import { map, catchError, switchMap, tap } from 'rxjs/operators';
 import type {
   ThreatModel,
   Asset,
@@ -72,6 +72,7 @@ export interface ImportDependencies {
     diagramId: string,
     diagram: ApiDfdDiagramInput,
   ) => Observable<Diagram>;
+  deleteDiagram: (tmId: string, diagramId: string) => Observable<boolean>;
   createThreat: (tmId: string, threat: ApiThreatInput) => Observable<Threat>;
   createDocument: (tmId: string, document: ApiDocumentInput) => Observable<TMDocument>;
   createRepository: (tmId: string, repository: ApiRepositoryInput) => Observable<Repository>;
@@ -635,11 +636,6 @@ export class ImportOrchestratorService {
     } = this._fieldFilter.filterDiagram(diagram);
     return deps.createDiagram(threatModelId, filtered).pipe(
       switchMap(created => {
-        // Track ID translation
-        if (originalId) {
-          this._idTranslation.setDiagramId(originalId, created.id);
-        }
-
         // Determine if we need to update the diagram with additional fields
         // that couldn't be set in the CREATE request (which only accepts name + type)
         const hasCells = cells && cells.length > 0;
@@ -704,6 +700,17 @@ export class ImportOrchestratorService {
           }
 
           return deps.updateDiagram(threatModelId, created.id, diagramUpdate).pipe(
+            catchError((updateError: unknown) => {
+              // Do not leave the empty shell behind; report the update failure either way
+              this._logger.warn(`Failed to update diagram for ${created.id}`, updateError);
+              return deps.deleteDiagram(threatModelId, created.id).pipe(
+                catchError(deleteError => {
+                  this._logger.warn(`Failed to delete empty diagram ${created.id}`, deleteError);
+                  return of(false);
+                }),
+                switchMap(() => throwError(() => updateError)),
+              );
+            }),
             switchMap(updatedDiagram => {
               // Update metadata if present
               if (metadata && metadata.length > 0) {
@@ -716,11 +723,6 @@ export class ImportOrchestratorService {
                 );
               }
               return of({ success: true, data: updatedDiagram, originalId });
-            }),
-            catchError(error => {
-              this._logger.warn(`Failed to update diagram for ${created.id}`, error);
-              // Still consider it a success since diagram was created, just without additional fields
-              return of({ success: true, data: created, originalId });
             }),
           );
         }
@@ -737,6 +739,12 @@ export class ImportOrchestratorService {
         }
 
         return of({ success: true, data: created, originalId });
+      }),
+      // Only imported diagrams are mapped, so threats never point at a removed one
+      tap(result => {
+        if (originalId) {
+          this._idTranslation.setDiagramId(originalId, result.data.id);
+        }
       }),
       catchError(error => {
         this._logger.warn(`Failed to import diagram ${originalId || 'unknown'}`, error);
