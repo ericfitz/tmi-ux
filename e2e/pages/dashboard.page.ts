@@ -42,7 +42,18 @@ export class DashboardPage {
   async openByName(name: string, timeout = 10000): Promise<void> {
     await this.waitForReady(timeout);
     await this.moreFiltersButton().click();
-    await this.nameFilter().fill(name);
+    // The card may already be listed before the filter applies. Clicking it then
+    // is lost when the filtered list replaces it, so wait for that response.
+    await Promise.all([
+      this.page.waitForResponse(
+        resp => {
+          const url = new URL(resp.url());
+          return url.pathname.endsWith('/threat_models') && url.searchParams.get('name') === name;
+        },
+        { timeout },
+      ),
+      this.nameFilter().fill(name),
+    ]);
 
     const card = this.tmCard(name).first();
     await card.waitFor({ state: 'visible', timeout });
