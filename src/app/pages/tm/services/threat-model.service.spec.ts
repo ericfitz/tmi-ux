@@ -2145,6 +2145,35 @@ describe('ThreatModelService', () => {
           });
       }));
 
+    it.each([
+      { length: 102400, sent: true },
+      { length: 102401, sent: false },
+    ])(
+      'patchDiagramWithImage with a $length character svg sends the image: $sent',
+      ({ length, sent }) => {
+        vi.mocked(apiService.patch).mockReturnValue(of({ id: diagramId } as unknown as Diagram));
+        const cells = [] as unknown as Parameters<typeof service.patchDiagramWithImage>[2];
+        const svg = 'A'.repeat(length);
+
+        service.patchDiagramWithImage(tmId, diagramId, cells, { svg }).subscribe();
+
+        expect(vi.mocked(apiService.patch).mock.calls[0][1]).toEqual([
+          { op: 'replace', path: '/cells', value: cells },
+          ...(sent ? [{ op: 'replace', path: '/image', value: { svg } }] : []),
+        ]);
+      },
+    );
+
+    it('updateDiagram omits an image whose svg exceeds the server limit', () => {
+      vi.mocked(apiService.put).mockReturnValue(of({ id: diagramId } as unknown as Diagram));
+
+      service
+        .updateDiagram(tmId, diagramId, { name: 'x', image: { svg: 'A'.repeat(102401) } })
+        .subscribe();
+
+      expect(vi.mocked(apiService.put).mock.calls[0][1]).toEqual({ name: 'x' });
+    });
+
     it('patchDiagramProperties builds operations only for the provided fields', () =>
       new Promise<void>((resolve, reject) => {
         const diagram = { id: diagramId } as unknown as Diagram;

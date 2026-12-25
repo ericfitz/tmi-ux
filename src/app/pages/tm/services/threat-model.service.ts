@@ -138,6 +138,9 @@ export interface ThreatModelListParams {
   status_updated_before?: string;
 }
 
+/** `maxLength` of a diagram's `image.svg` in the server's OpenAPI schema. */
+const MAX_DIAGRAM_SVG_LENGTH = 102400;
+
 /**
  * Parameters for listing and filtering threats via
  * GET /threat_models/{threat_model_id}/threats.
@@ -1369,10 +1372,13 @@ export class ThreatModelService implements OnDestroy {
     diagramId: string,
     diagram: Partial<ApiDfdDiagramInput>,
   ): Observable<Diagram> {
+    const { image, ...withoutImage } = diagram;
+    const body = this._isSvgOverLimit(diagramId, image?.svg) ? withoutImage : diagram;
+
     return this.apiService
       .put<Diagram>(
         `threat_models/${threatModelId}/diagrams/${diagramId}`,
-        diagram as Record<string, unknown>,
+        body as Record<string, unknown>,
       )
       .pipe(
         catchError(error => {
@@ -1383,6 +1389,24 @@ export class ThreatModelService implements OnDestroy {
           throw error;
         }),
       );
+  }
+
+  /**
+   * Whether a thumbnail exceeds the server's `image.svg` maxLength, counted in
+   * characters of the base64 string as sent. Logs a warning when it does.
+   * The thumbnail is already SVGO-optimized, so callers omit it and the stored
+   * one stays stale.
+   */
+  private _isSvgOverLimit(diagramId: string, svg: string | undefined): boolean {
+    if (!svg || svg.length <= MAX_DIAGRAM_SVG_LENGTH) {
+      return false;
+    }
+    this.logger.warn('Diagram thumbnail exceeds the server limit; saving without it', {
+      diagramId,
+      length: svg.length,
+      limit: MAX_DIAGRAM_SVG_LENGTH,
+    });
+    return true;
   }
 
   /**
@@ -1433,18 +1457,17 @@ export class ThreatModelService implements OnDestroy {
     // Exclude update_vector from image data when sending PATCH request
     const { update_vector, ...imageDataForPatch } = imageData;
 
-    const operations = [
+    const operations: { op: 'replace'; path: string; value: unknown }[] = [
       {
         op: 'replace' as const,
         path: '/cells',
         value: cells,
       },
-      {
-        op: 'replace' as const,
-        path: '/image',
-        value: imageDataForPatch,
-      },
     ];
+    // An oversized thumbnail must not make the server reject the cells with it.
+    if (!this._isSvgOverLimit(diagramId, imageDataForPatch.svg)) {
+      operations.push({ op: 'replace' as const, path: '/image', value: imageDataForPatch });
+    }
 
     // this.logger.debugComponent(
     // 'ThreatModelService',
