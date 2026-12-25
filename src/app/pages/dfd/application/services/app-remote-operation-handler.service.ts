@@ -14,6 +14,7 @@ import { takeUntil } from 'rxjs/operators';
 import { Graph } from '@antv/x6';
 
 import { LoggerService } from '../../../../core/services/logger.service';
+import { AppHistoryService } from './app-history.service';
 import { AppStateService } from './app-state.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
 import { AppOperationStateManager } from './app-operation-state-manager.service';
@@ -75,6 +76,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
     private readonly dfdIcon: DfdIconService,
     private readonly embeddingAdapter: InfraX6EmbeddingAdapter,
     private readonly nodeConfiguration: InfraNodeConfigurationService,
+    private readonly historyService: AppHistoryService,
   ) {
     // this.logger.debugComponent('AppRemoteOperationHandler', 'constructed');
   }
@@ -160,18 +162,21 @@ export class AppRemoteOperationHandler implements OnDestroy {
       operationId,
     });
 
-    // Process each cell operation in the batch sequentially
-    for (const cellOperation of cellOperations) {
-      this._handleRemoteOperation(
-        cellOperation,
-        email,
-        displayName,
-        `${operationId}-${cellOperation.id}`,
-      );
-    }
+    // Not the user's edit: kept out of history, even in the middle of a drag
+    this.historyService.applyUnrecorded(() => {
+      // Process each cell operation in the batch sequentially
+      for (const cellOperation of cellOperations) {
+        this._handleRemoteOperation(
+          cellOperation,
+          email,
+          displayName,
+          `${operationId}-${cellOperation.id}`,
+        );
+      }
 
-    // Once per batch, after every cell exists (a parent may follow its child).
-    this._refreshRemoteEmbedding(cellOperations);
+      // Once per batch, after every cell exists (a parent may follow its child).
+      this._refreshRemoteEmbedding(cellOperations);
+    });
   }
 
   /**

@@ -1336,8 +1336,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       const targetId = edge.getTargetCellId();
 
       if (sourceId && targetId) {
+        // Emitted at once, so that the edge is named when the release records it
+        this.logger.debugComponent('X6Graph', 'Emitting edge added event');
+        this._edgeAdded$.next(edge);
+
         // CRITICAL FIX: Add a small delay to ensure X6 has fully established the connection
-        // before capturing the port information and setting zIndex - may need to revisit this implementation for reliability
+        // before setting zIndex and port visibility - may need to revisit this implementation for reliability
         setTimeout(() => {
           this.logger.debugComponent(
             'DFD',
@@ -1351,11 +1355,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
             },
           );
 
-          // Emit the edge added event first so label can be set
-          this.logger.debugComponent('X6Graph', 'Emitting edge added event');
-          this._edgeAdded$.next(edge);
-
-          // Then set edge z-order and update port visibility (all excluded from history as visual effects)
+          // Set edge z-order and update port visibility (all excluded from history as visual effects)
           this._historyCoordinator.executeVisualEffect(this._graph!, () => {
             // Set edge z-order to the higher of source or target node z-orders
             this._zOrderAdapter.setEdgeZOrderFromConnectedNodes(this._graph!, edge);
