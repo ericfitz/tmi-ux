@@ -5,7 +5,7 @@
 import '@angular/compiler';
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { of, throwError, Subject } from 'rxjs';
+import { firstValueFrom, of, throwError, Subject } from 'rxjs';
 
 // Mock X6 Graph before importing AppDfdOrchestrator
 vi.mock('@antv/x6', () => {
@@ -994,7 +994,6 @@ describe('AppDfdOrchestrator', () => {
     it('should get auto-save state', () => {
       const state = service.getAutoSaveState();
       expect(state.enabled).toBeDefined();
-      expect(state.lastSavedHistoryIndex).toBeDefined();
       expect(state.hasUnsavedChanges).toBeDefined();
       expect(state.lastSaved).toBeDefined();
     });
@@ -1009,6 +1008,48 @@ describe('AppDfdOrchestrator', () => {
       service.disableAutoSave();
       const state = service.getAutoSaveState();
       expect(state.enabled).toBe(false);
+    });
+  });
+
+  describe('Auto-save on edits', () => {
+    beforeEach(async () => {
+      await firstValueFrom(
+        service.initialize({
+          diagramId: 'test-diagram',
+          threatModelId: 'test-tm',
+          containerElement: mockContainerElement,
+          readOnly: false,
+          autoSaveMode: 'auto',
+        }),
+      );
+      mockDfdFacade.graphAdapter = {
+        clearAllVisualEffects: vi.fn(),
+        updateAllEmbeddingAppearances: vi.fn(),
+        recalculateZOrder: vi.fn(),
+        updateAllPortVisibility: vi.fn(),
+      };
+      mockPersistenceCoordinator.save.mockClear();
+    });
+
+    // The undo stack stops growing at its size limit and shrinks on undo (#1131)
+    it.each([
+      ['the undo stack is full', [50, 50, 50]],
+      ['an undo shortened the undo stack', [3, 2]],
+    ])('should save every edit when %s', (_case, undoStackSizes) => {
+      for (const undoStackSize of undoStackSizes) {
+        mockAppHistoryService.historyStateChange$.next({
+          changeType: 'entry-added',
+          undoStackSize,
+        });
+      }
+
+      expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(undoStackSizes.length);
+    });
+
+    it.each(['undo', 'redo'] as const)('should save after %s', async direction => {
+      await firstValueFrom(service[direction]());
+
+      expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
     });
   });
 
