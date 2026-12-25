@@ -94,19 +94,6 @@ export class AppRemoteOperationHandler implements OnDestroy {
       }),
     );
 
-    // Keep legacy individual operation subscription for compatibility
-    this._subscriptions.add(
-      this.appStateService.applyOperationEvents$.pipe(takeUntil(this._destroy$)).subscribe({
-        next: event => {
-          this._handleRemoteOperation(event.operation, event.email, event.email, event.operationId);
-          this._refreshRemoteEmbedding([event.operation]);
-        },
-        error: error => {
-          this.logger.error('Error in remote operation event stream', { error });
-        },
-      }),
-    );
-
     this._initialized = true;
     // this.logger.info('AppRemoteOperationHandler initialized');
   }

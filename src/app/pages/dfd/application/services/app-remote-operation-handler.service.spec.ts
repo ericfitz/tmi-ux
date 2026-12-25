@@ -40,7 +40,6 @@ describe('AppRemoteOperationHandler', () => {
 
     mockAppStateService = {
       applyBatchedOperationsEvents$: of(),
-      applyOperationEvents$: of(),
       getCurrentState: vi.fn().mockReturnValue({
         isApplyingRemoteChange: false,
         readOnly: false,

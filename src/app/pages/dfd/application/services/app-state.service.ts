@@ -102,11 +102,6 @@ export class AppStateService implements OnDestroy {
   );
 
   // Event emitters for operations that need to be applied to the graph
-  private readonly _applyOperationEvent$ = new Subject<{
-    operation: CellOperation;
-    email: string;
-    operationId: string;
-  }>();
   private readonly _applyBatchedOperationsEvent$ = new Subject<{
     operations: CellOperation[];
     email: string;
@@ -121,7 +116,6 @@ export class AppStateService implements OnDestroy {
     cells: WSCell[];
   }>();
 
-  public readonly applyOperationEvents$ = this._applyOperationEvent$.asObservable();
   public readonly applyBatchedOperationsEvents$ = this._applyBatchedOperationsEvent$.asObservable();
   public readonly applyCorrectionEvents$ = this._applyCorrectionEvent$.asObservable();
   public readonly triggerResyncEvents$ = this._triggerResyncEvent$.asObservable();

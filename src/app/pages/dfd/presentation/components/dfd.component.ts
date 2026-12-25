@@ -306,6 +306,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     private dfdLayout: DfdLayoutService,
     private dfdIcon: DfdIconService,
     private dfdStyling: DfdStylingService,
+    private appStateService: AppStateService,
   ) {}
 
   ngOnInit(): void {
@@ -2220,6 +2221,9 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const onParent = ({ node, previous }: { node: any; previous: any }): void => {
       if (this._inLayoutCycle) return;
+      // The sender lays out its own change; doing it here too would record and
+      // broadcast the collaborator's change as this user's.
+      if (this.appStateService.getCurrentState().isApplyingRemoteChange) return;
       const newParent = node.getParent?.();
       if (newParent) {
         this._runLayoutCycle(newParent, 'ports');
