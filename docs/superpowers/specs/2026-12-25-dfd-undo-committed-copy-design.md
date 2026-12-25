@@ -1,6 +1,7 @@
 # DFD undo: compare against the last-committed copy
 
 Issue: #1130 (first item). Follows #1124, #1125, #1126 (PR #1129).
+Status: approved by Eric, 2026-12-25.
 
 ## Why
 
@@ -42,8 +43,8 @@ Goal: a new kind of edit cannot bring this class of bug back, because no edit si
 - The history service has one call, "record now, with this type and description". Edit sites that
   change the graph themselves call it directly. Operations from the user call it when they complete,
   including failed or partly failed ones: what they did change is recorded.
-- Every user edit is recorded; there is no opt-in flag (`includeInHistory` goes away). **Proposed, new
-  behavior:** data-asset and cell-metadata edits, which are not recorded today, become undo steps and
+- Every user edit is recorded; there is no opt-in flag (`includeInHistory` goes away). **New behavior
+  (human decision, Eric, 2026-12-25):** data-asset and cell-metadata edits, which are not recorded today, become undo steps and
   are autosaved and sent to collaborators like other edits.
 - Requests made in the same turn of the event loop become one entry, so a paste, a multi-cell icon
   change or an auto-layout is one undo step. The entry takes the first request's type, description and
