@@ -3,12 +3,7 @@ import { Cell, Graph } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
-import {
-  getApplicationMetadata,
-  getNodeTypeInfo,
-  removeApplicationMetadata,
-  setApplicationMetadata,
-} from '../../utils/x6-cell-extensions';
+import { getNodeTypeInfo } from '../../utils/x6-cell-extensions';
 
 /**
  * Interface for tracking active visual effects
@@ -16,9 +11,10 @@ import {
 interface ActiveEffect {
   timer: any;
   cell: Cell;
-  effectType: 'fade';
+  effectType: 'fade' | 'invalid-drop';
   startTime: number;
   color: { r: number; g: number; b: number };
+  wasSelected?: boolean;
 }
 
 /**
@@ -307,7 +303,7 @@ export class InfraVisualEffectsService {
   }
 
   /**
-   * Apply invalid embedding visual feedback (red stroke)
+   * Apply invalid embedding visual feedback (red glow)
    * Shows user that the current drop target is not valid
    */
   applyInvalidEmbeddingFeedback(cell: Cell, _graph?: any): void {
@@ -315,28 +311,19 @@ export class InfraVisualEffectsService {
       return;
     }
 
-    // Store original stroke attributes
-    const originalStroke = cell.attr('body/stroke') || '#333333';
-    const originalStrokeWidth = cell.attr('body/strokeWidth') || 2;
-
-    // Convert to string to avoid object serialization issues
-    const strokeStr = typeof originalStroke === 'string' ? originalStroke : '#333333';
-    const strokeWidthStr = String(Number(originalStrokeWidth));
-
-    setApplicationMetadata(cell, '_originalStroke', strokeStr);
-    setApplicationMetadata(cell, '_originalStrokeWidth', strokeWidthStr);
-
-    // Apply red stroke to indicate invalid target (using constants)
-    cell.attr('body/stroke', DFD_STYLING.HIGHLIGHTING.INVALID_EMBEDDING.STROKE_COLOR);
-    cell.attr('body/strokeWidth', DFD_STYLING.HIGHLIGHTING.INVALID_EMBEDDING.STROKE_WIDTH);
+    const color = DFD_STYLING.HIGHLIGHTING.INVALID_EMBEDDING.GLOW_COLOR_RGB;
+    // Read before the red glow overwrites the selection glow
+    const wasSelected = this.isCellSelected(cell);
+    cell.attr(this._glowAttr(cell), DFD_STYLING_HELPERS.getCreationFilterWithColor(color, 1));
 
     // Track the effect
     this.activeEffects.set(cell.id, {
       timer: null,
       cell,
-      effectType: 'fade', // Reuse type since TypeScript doesn't allow extending the union
+      effectType: 'invalid-drop',
       startTime: Date.now(),
-      color: { r: 255, g: 0, b: 0 },
+      color,
+      wasSelected,
     });
 
     this.logger.debugComponent('DfdVisualEffects', 'Applied invalid embedding feedback', {
@@ -346,34 +333,40 @@ export class InfraVisualEffectsService {
 
   /**
    * Remove invalid embedding visual feedback
-   * Restores original stroke attributes
+   * Restores the selection glow if the cell had one
    */
   removeInvalidEmbeddingFeedback(cell: Cell, _graph?: any): void {
     const activeEffect = this.activeEffects.get(cell.id);
-    if (!activeEffect) {
+    if (activeEffect?.effectType !== 'invalid-drop') {
       return;
     }
 
-    // Restore original stroke
-    let originalStroke = '#333333';
-    let originalStrokeWidth = 2;
-
-    const storedStroke = getApplicationMetadata(cell, '_originalStroke');
-    const storedWidth = getApplicationMetadata(cell, '_originalStrokeWidth');
-    if (storedStroke) originalStroke = storedStroke;
-    if (storedWidth) originalStrokeWidth = Number(storedWidth);
-
-    cell.attr('body/stroke', originalStroke);
-    cell.attr('body/strokeWidth', originalStrokeWidth);
-
-    // Clean up metadata and tracking
-    removeApplicationMetadata(cell, '_originalStroke');
-    removeApplicationMetadata(cell, '_originalStrokeWidth');
+    const attr = this._glowAttr(cell);
+    // A selection change during the feedback has already replaced the red glow
+    const redGlow = DFD_STYLING_HELPERS.getCreationFilterWithColor(activeEffect.color, 1);
+    if (cell.attr(attr) === redGlow) {
+      cell.attr(
+        attr,
+        activeEffect.wasSelected
+          ? DFD_STYLING_HELPERS.getSelectionFilter(getNodeTypeInfo(cell)?.type || 'unknown')
+          : 'none',
+      );
+    }
     this.activeEffects.delete(cell.id);
 
     this.logger.debugComponent('DfdVisualEffects', 'Removed invalid embedding feedback', {
       cellId: cell.id,
     });
+  }
+
+  /**
+   * The attribute that carries a cell's glow. A transparent body (icon-only
+   * mode, #638) has nothing to draw a shadow around, so the icon takes it.
+   */
+  private _glowAttr(cell: Cell): string {
+    if (!cell.isNode()) return 'line/filter';
+    if (getNodeTypeInfo(cell)?.type === 'text-box') return 'text/filter';
+    return cell.attr('body/stroke') === 'transparent' ? 'icon/filter' : 'body/filter';
   }
 
   /**
@@ -472,35 +465,11 @@ export class InfraVisualEffectsService {
       //   willApplyFilter: !DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity),
       // });
 
-      if (nodeType === 'text-box') {
-        if (DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)) {
-          // Remove both filter and fill effects
-          cell.attr('text/filter', 'none');
-          cell.attr('body/fill', 'transparent'); // Restore default transparent fill
-        } else {
-          // IMPORTANT: Apply fill FIRST, then drop shadow, so shadow is visible against the background
-          const fillColorString = `rgba(${color.r}, ${color.g}, ${color.b}, ${opacity * 0.3})`; // Lower opacity for fill
-          cell.attr('body/fill', fillColorString);
-
-          const filterValue = DFD_STYLING_HELPERS.getCreationFilterWithColor(color, opacity);
-          cell.attr('text/filter', filterValue);
-
-          // this.logger.info('[VisualEffects] Applied body fill then text filter to text-box', {
-          //   fillColor: fillColorString,
-          //   filterValue,
-          // });
-        }
+      const filterAttr = DFD_STYLING_HELPERS.getFilterAttribute(nodeType);
+      if (DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)) {
+        cell.attr(filterAttr, 'none');
       } else {
-        if (DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)) {
-          cell.attr('body/filter', 'none');
-        } else {
-          const filterValue = DFD_STYLING_HELPERS.getCreationFilterWithColor(color, opacity);
-          cell.attr('body/filter', filterValue);
-          // this.logger.info('[VisualEffects] Applied body filter to node type', {
-          //   nodeType,
-          //   filterValue,
-          // });
-        }
+        cell.attr(filterAttr, DFD_STYLING_HELPERS.getCreationFilterWithColor(color, opacity));
       }
     } else if (cell.isEdge()) {
       if (DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)) {
@@ -525,12 +494,7 @@ export class InfraVisualEffectsService {
       const nodeTypeInfo = getNodeTypeInfo(cell);
       const nodeType = nodeTypeInfo?.type || 'unknown';
 
-      if (nodeType === 'text-box') {
-        cell.attr('text/filter', 'none');
-        cell.attr('body/fill', 'transparent'); // Restore default transparent fill
-      } else {
-        cell.attr('body/filter', 'none');
-      }
+      cell.attr(DFD_STYLING_HELPERS.getFilterAttribute(nodeType), 'none');
     } else if (cell.isEdge()) {
       cell.attr('line/filter', 'none');
     }
@@ -543,24 +507,7 @@ export class InfraVisualEffectsService {
     // Check if cell has selection filter attributes that would indicate it's selected
     // Only rely on filter attributes, not stroke width (which can match default stroke width)
     try {
-      if (cell.isNode()) {
-        // Use getNodeTypeInfo for reliable node type detection
-        const nodeTypeInfo = getNodeTypeInfo(cell);
-        const nodeType = nodeTypeInfo?.type || 'unknown';
-
-        if (nodeType === 'text-box') {
-          const filter = cell.attr('text/filter');
-          return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
-        } else {
-          const filter = cell.attr('body/filter');
-          // Only check filter, not stroke width (stroke width can match default values)
-          return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
-        }
-      } else if (cell.isEdge()) {
-        const filter = cell.attr('line/filter');
-        // Only check filter, not stroke width (stroke width can match default values)
-        return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
-      }
+      return DFD_STYLING_HELPERS.isSelectionFilter(cell.attr<string>(this._glowAttr(cell)));
     } catch (error) {
       this.logger.debugComponent('DfdVisualEffects', 'Error checking selection state', {
         cellId: cell.id,
