@@ -1313,6 +1313,35 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       },
     );
 
+    // Edge bends made by the user with the vertices tool
+    this._graph.on(
+      'edge:change:vertices',
+      ({
+        edge,
+        previous,
+        options,
+      }: {
+        edge: Edge;
+        previous?: Array<{ x: number; y: number }>;
+        options?: { ui?: boolean; toolId?: string; selection?: string; translateBy?: unknown };
+      }) => {
+        // Only user edits: load, undo and remote changes set vertices without
+        // `ui`, and edges dragged along with a selection are not bends.
+        if (!options?.ui || options.selection || options.translateBy) return;
+        if (!this._historyCoordinator.isDragInProgress(edge.id)) {
+          if (this._isApplyingHistoryOrRemoteChange()) return;
+          this._historyCoordinator.startDragTracking(edge.id, 'vertex', {
+            vertices: previous ?? [],
+          });
+        }
+        // A tool drag ends at edge:mouseup, however long the pointer rests.
+        // Removing a vertex has no mouseup, so it completes on the timer.
+        if (!options.toolId) {
+          this._historyCoordinator.updateDragTracking(edge.id);
+        }
+      },
+    );
+
     // Node data changes (for label edits, etc.)
     this._graph.on(
       'cell:change:data',

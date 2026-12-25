@@ -1478,8 +1478,7 @@ export class AppDfdOrchestrator {
     // Whole cells, as every other history entry carries: the WebSocket strategy
     // sends entry.cells as `update` data, and the server stores that data as the
     // whole cell (#1091). The previous cell is the same cell with its starting
-    // geometry put back; the only other change a drag makes is the vertex copy
-    // in data._metadata, which the vertex change handler rewrites on undo.
+    // geometry (position and size, or vertices) put back: a drag changes nothing else.
     const currentCells = normalizeCells([captureCellForHistory(cell)]);
     const [currentCell] = currentCells;
     const previousCells = normalizeCells([
