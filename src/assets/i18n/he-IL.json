@@ -1564,6 +1564,7 @@
     "actions": {
       "login": "התחברות"
     },
+    "diagramLoadFailed": "לא ניתן היה לטעון את הדיאגרמה, ולכן העריכה מושבתת. סגרו את הדיאגרמה ופתחו אותה שוב.",
     "operationError": "הפעולה {{operation}} נכשלה: {{errorMessage}}.",
     "operationFailed": "הפעולה נכשלה",
     "operations": {

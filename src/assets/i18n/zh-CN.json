@@ -1562,6 +1562,7 @@
     "actions": {
       "login": "登录"
     },
+    "diagramLoadFailed": "无法加载图表，因此已禁用编辑。请关闭图表后重新打开。",
     "operationError": "{{operation}} 失败：{{errorMessage}}。",
     "operationFailed": "操作失败",
     "operations": {

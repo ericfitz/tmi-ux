@@ -579,6 +579,13 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
     return this.showPreset('embeddingValidationError', message);
   }
 
+  /** Tell the user that the diagram did not load, so it cannot be edited */
+  showDiagramLoadFailed(): Observable<void> {
+    return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {
+      duration: 10000,
+    });
+  }
+
   /**
    * Dismiss all active notifications
    */

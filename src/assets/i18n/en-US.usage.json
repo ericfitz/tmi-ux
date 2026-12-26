@@ -16706,7 +16706,7 @@
         "classes": [],
         "context": "disconnected: 'collaboration.soloTransition.disconnected',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 715
+        "line": 722
       }
     ]
   },
@@ -16730,7 +16730,7 @@
         "classes": [],
         "context": "ended_after_rejections: 'collaboration.soloTransition.endedAfterRejections',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 714
+        "line": 721
       }
     ]
   },
@@ -16754,7 +16754,7 @@
         "classes": [],
         "context": "ended_by_you: 'collaboration.soloTransition.endedByYou',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 713
+        "line": 720
       }
     ]
   },
@@ -16778,7 +16778,7 @@
         "classes": [],
         "context": "error: 'collaboration.soloTransition.error',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 716
+        "line": 723
       }
     ]
   },
@@ -16802,7 +16802,7 @@
         "classes": [],
         "context": "left: 'collaboration.soloTransition.left',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 711
+        "line": 718
       }
     ]
   },
@@ -16826,7 +16826,7 @@
         "classes": [],
         "context": "left_after_rejections: 'collaboration.soloTransition.leftAfterRejections',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 712
+        "line": 719
       }
     ]
   },
@@ -38184,6 +38184,24 @@
         "context": "actionLabel = this._transloco.translate('notifications.actions.login');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
         "line": 354
+      }
+    ]
+  },
+  "notifications.diagramLoadFailed": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {",
+        "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
+        "line": 584
       }
     ]
   },

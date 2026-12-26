@@ -1574,6 +1574,7 @@
     "actions": {
       "login": "تسجيل الدخول"
     },
+    "diagramLoadFailed": "تعذّر تحميل المخطط، لذلك تم إيقاف التحرير. أغلق المخطط ثم افتحه مرة أخرى.",
     "operationError": "فشل في {{operation}}: {{errorMessage}}.",
     "operationFailed": "فشلت العملية",
     "operations": {
