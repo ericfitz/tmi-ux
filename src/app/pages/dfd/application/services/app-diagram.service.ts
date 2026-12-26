@@ -266,6 +266,9 @@ export class AppDiagramService {
         );
         // Clear existing graph first
         graph.clearCells();
+        // X6 removes a drawing in the next frame, and drops that when a cell with the
+        // same id is added before it. The reset removes the drawings now.
+        graph.resetCells([]);
 
         this.logger.debugComponent('DfdDiagram', 'Adding nodes to graph', {
           nodeCount: nodes.length,

@@ -473,8 +473,8 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
       p => !currentUserIds.has(p.user.provider_id),
     );
 
-    // Handle based on initiating_user field
-    if (message.initiating_user === null) {
+    // Only a removal by the host has an initiating user; the server omits an empty one
+    if (!message.initiating_user) {
       this._handleSystemParticipantEvent(joinedUsers, leftUsers);
     } else {
       this._handleUserInitiatedRemoval(leftUsers, message.initiating_user);
