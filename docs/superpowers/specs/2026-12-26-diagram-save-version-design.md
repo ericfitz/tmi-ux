@@ -28,56 +28,59 @@ Not merged before ericfitz/tmi#1388 is deployed: today's CORS would block every 
 
 ## Approaches
 
-1. **One owner of the version, which also sends the writes one at a time (chosen).** Cell saves and
-   property edits both increase the version, so two in flight at once would refuse each other.
-2. Version in `DfdStateStore`, sent by each caller. Smaller, but the name field and an autosave can
-   conflict with each other.
-3. An HTTP interceptor that remembers the last version per URL. Covers every object, but the threat
-   editor and the threat page also read diagrams: it would record a version the canvas never loaded,
-   and hide the conflict.
+1. **The orchestrator's existing save queue holds the version and also sends the property edits
+   (chosen).** It already sends one save at a time. Cell saves and property edits both increase the
+   version, so two in flight at once would refuse each other.
+2. A separate service with its own queue. A second queue under the first one, for no gain.
+3. The version in `DfdStateStore`, sent by each caller. That store is shared by the whole app, so a
+   late save on leaving could send another diagram's version.
+4. An HTTP interceptor that remembers the last version per URL. The threat editor and the threat page
+   also read diagrams: it would record a version the canvas never loaded, and hide the conflict.
 
 ## Design
 
-**`AppDiagramVersionService`** (new, provided with the editor's other services) holds the version the
-canvas is based on, and a queue of writes.
+**The version.** The orchestrator has one field, `_baseVersion: number | '*' | null`: the `version`
+(not `update_vector`, which counts only cell changes) that the canvas is based on. It is set when
+cells are put on the canvas from a GET: `loadDiagram()` and a resync, whose result carries it. Other
+reads of the diagram do not touch it. With `null` (the server sent none) no header is sent.
 
-- `loaded(version)`: called where cells are put on the canvas from a GET: the first load and the
-  resync. Not by other reads of the diagram.
-- `write(send, mode)`: runs `send(ifMatch)` after earlier writes have finished.
-  - `based-on` (cell saves): sends the held version; on success holds the version in the response.
-  - `overwrite` (the user's choice in the dialog): sends `*`; on success holds the version in the
-    response.
-  - `independent` (name, description, flags): sends `*`, because it replaces only its own field and
-    loses nobody's work, so it never needs the dialog. On success it holds the response's version
-    only if that is the held version plus one. Otherwise someone else also wrote, and the next cell
-    save must still find that out.
-- With no version held (a server that sends none), no header is sent.
+- **Cell saves** send it when they are sent, not when they are queued, and then hold the version in the
+  response.
+- **Property edits** (name, description, the two flags) go through the same queue, before a waiting
+  cell save, each one in turn. They send `*`: each replaces only its own field, so it loses nobody's
+  cells and never needs the dialog. They hold the response's version only if it is the held one plus
+  one. Otherwise someone else also wrote, and the next cell save must still find that out. The queue
+  owns the request, so leaving the editor does not cancel it, and `AppPendingSavesService` tracks it.
 
-`ApiService.patch` takes an optional `ifMatch`; the three diagram PATCH methods of
-`ThreatModelService` pass it on.
+`ApiService.patch` and the diagram PATCH methods of `ThreatModelService` take an optional version.
 
 **Telling the two 409s apart.** `SaveResult` gets `errorCode`, the body's `error`. Only
-`version_mismatch` opens the dialog. Any other 409 is treated as an active session, as now.
+`version_mismatch` is a conflict. Any other 409 is an active session, as now.
 
-**On a mismatch** the orchestrator drops the save that is waiting (it would be refused too) and emits
-`saveConflict$`. The component makes the diagram read-only, through `_mayEdit()`, so nothing more is
-edited or saved, and opens the shared confirm dialog, which cannot be dismissed:
+**On a conflict** the orchestrator:
+
+- does nothing more if there are no unsaved changes: a refused thumbnail loses nothing;
+- otherwise keeps the refused save, or the newer one that is waiting, completes both results with
+  `false` (a reopened diagram waits for them), refuses further saves until the user has chosen, and
+  emits `saveConflict$`.
+
+The component makes the diagram read-only through `_mayEdit()` and opens the shared confirm dialog,
+once, with `disableClose` and `closeOnNavigation: false` (browser Back must not discard the choice):
 
 > **This diagram has changed**
 > Someone else saved a newer version while you were editing, so your latest changes were not saved.
 > [Load latest version] [Overwrite with mine]
 
-- *Load latest*: `reload()`. Editing returns when it succeeds. If it fails, the dialog opens again.
-- *Overwrite*: editing returns and the canvas is saved with `overwrite`. If that fails, the normal
-  handling of a failed save applies and the canvas keeps the unsaved mark.
-- If a session is joined while the dialog is open, it closes: the session's state replaces the canvas.
+- *Load latest*: `reload()`, which also refreshes the name, the description and the flags. Editing
+  returns when it succeeds. If it fails, the dialog opens again.
+- *Overwrite*: `_baseVersion` becomes `*`, editing returns and the canvas is saved. A retry or a newer
+  save then overwrites too, until one succeeds and gives the number again.
+- *After leaving the editor* the canvas is gone. The first button says *Discard my changes* and does
+  nothing more; *Overwrite* sends the kept save again.
 
-**On leaving the editor** the save runs after the canvas is gone. The dialog then offers *Discard my
-changes* (nothing more to do) and *Overwrite with mine*, which sends the same cells again.
-
-**When this user ends a session**, the version held is older than the session's edits. The other
-endings already lock the diagram and reload it; this one reloads it too, read-only until done and
-without the "session elsewhere" banner. If the reload fails, that path's check continues to retry.
+**When this user ends a session**, the version held is older than the session's edits.
+`endCollaboration` emits `leftActiveSession$` on success as well, so the existing lock, check and
+reload run. The "session elsewhere" banner shows for a second or two.
 
 ## Defaults
 
@@ -87,9 +90,10 @@ without the "session elsewhere" banner. If the reload fails, that path's check c
 
 ## Tests
 
-- Version service: order of writes, the header per mode, the plus-one rule, a failed write does not
-  block the next.
-- Strategy: `errorCode` is passed on. Orchestrator: a mismatch drops the waiting save and emits
-  `saveConflict$`, not `saveRefused$`; another 409 does the reverse.
-- Component: both choices, a failed reload, leaving, and the reload after ending a session.
+- Strategy: the version is sent and `errorCode` is passed on.
+- Orchestrator: the version after a load, a resync, a save and a property edit (held plus one, and
+  not); order of a property edit and a cell save; a conflict completes the waiting results, refuses
+  further saves and emits `saveConflict$`, not `saveRefused$`; another 409 does the reverse; no event
+  without unsaved changes; overwrite survives a failed save.
+- Component: both choices, a failed reload, a conflict after leaving, one dialog for two refusals.
 - By hand on k3s-rp once tmi#1388 is there: two browsers, each case.
