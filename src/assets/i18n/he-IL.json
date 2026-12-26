@@ -930,6 +930,7 @@
       "metadata": "{{common.metadata}}",
       "note": "הערה",
       "notes": "הערות",
+      "permissions": "הרשאות",
       "project": "פרויקט",
       "projects": "פרויקטים",
       "report": "דוח",
@@ -957,6 +958,11 @@
     "provider": "ספק",
     "readOnly": "קריאה בלבד",
     "readOnlyTooltip": "יש לך גישה לקריאה בלבד למודל איומים זה. פנה לבעלים לבקשת הרשאות עריכה",
+    "requestFailed": {
+      "delete": "המחיקה נכשלה: {{item}}. דבר לא הוסר.",
+      "load": "הטעינה נכשלה: {{item}}. נסו שוב.",
+      "save": "השמירה נכשלה: {{item}}. השינוי שלכם לא נשמר."
+    },
     "retry": "נסה שוב",
     "roles": {
       "owner": "בעלים",

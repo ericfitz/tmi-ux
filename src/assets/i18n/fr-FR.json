@@ -930,6 +930,7 @@
       "metadata": "{{common.metadata}}",
       "note": "Note",
       "notes": "Notes",
+      "permissions": "Autorisations",
       "project": "Projet",
       "projects": "Projets",
       "report": "Rapport",
@@ -957,6 +958,11 @@
     "provider": "Fournisseur",
     "readOnly": "Lecture Seule",
     "readOnlyTooltip": "Vous avez un accès en lecture seule à ce modèle de menace. Contactez le propriétaire pour demander des autorisations de modification",
+    "requestFailed": {
+      "delete": "Échec de la suppression : {{item}}. Rien n'a été supprimé.",
+      "load": "Échec du chargement : {{item}}. Réessayez.",
+      "save": "Échec de l'enregistrement : {{item}}. Votre modification n'a pas été enregistrée."
+    },
     "retry": "Réessayer",
     "roles": {
       "owner": "Proprietaire",

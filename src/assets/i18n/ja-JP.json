@@ -926,6 +926,7 @@
       "metadata": "{{common.metadata}}",
       "note": "ノート",
       "notes": "ノート",
+      "permissions": "権限",
       "project": "プロジェクト",
       "projects": "プロジェクト",
       "report": "レポート",
@@ -953,6 +954,11 @@
     "provider": "プロバイダー",
     "readOnly": "読み取り専用",
     "readOnlyTooltip": "この脅威モデルへの読み取り専用アクセス権があります。編集権限を要求するにはオーナーに連絡してください",
+    "requestFailed": {
+      "delete": "削除できませんでした: {{item}}。何も削除されていません。",
+      "load": "読み込めませんでした: {{item}}。もう一度お試しください。",
+      "save": "保存できませんでした: {{item}}。変更は保存されていません。"
+    },
     "retry": "再試行",
     "roles": {
       "owner": "オーナー",

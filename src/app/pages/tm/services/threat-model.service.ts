@@ -27,7 +27,6 @@ import {
   tap,
   retryWhen,
   mergeMap,
-  take,
   expand,
   reduce,
 } from 'rxjs/operators';
@@ -413,10 +412,6 @@ export class ThreatModelService implements OnDestroy {
         }),
         map(response => (response[itemsKey] as T[]) || []),
         reduce((all: T[], page: T[]) => all.concat(page), []),
-        catchError(error => {
-          this.logger.error(`Error fetching all pages from ${endpoint}`, error);
-          return of([] as T[]);
-        }),
       );
   }
 
@@ -2273,7 +2268,6 @@ export class ThreatModelService implements OnDestroy {
 
         return timer(delayMs);
       }),
-      take(3), // Maximum 3 retry attempts
     );
   }
 

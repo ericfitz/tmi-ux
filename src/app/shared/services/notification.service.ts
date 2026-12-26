@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { HttpErrorResponse } from '@angular/common/http';
+import { TranslocoService } from '@jsverse/transloco';
 
 import { LoggerService } from '../../core/services/logger.service';
 import { extractHttpErrorMessage } from '../utils/http-error.utils';
@@ -31,7 +32,36 @@ export class NotificationService {
   constructor(
     private snackBar: MatSnackBar,
     private logger: LoggerService,
+    private transloco: TranslocoService,
   ) {}
+
+  /**
+   * Log a failed request and tell the user what could not be saved, deleted or loaded.
+   * No message for 400 or 403: ApiService already answers those with a validation
+   * dialog and the unauthorized page.
+   * @param operation What the request was doing
+   * @param itemKey Translation key of the noun naming what failed
+   * @param logMessage Technical message for the log
+   * @param error The error, if the request produced one
+   */
+  showRequestFailed(
+    operation: 'save' | 'delete' | 'load',
+    itemKey: string,
+    logMessage: string,
+    error?: unknown,
+  ): void {
+    this.logger.error(logMessage, error);
+    if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 403)) {
+      return;
+    }
+    this.snackBar.open(
+      this.transloco.translate(`common.requestFailed.${operation}`, {
+        item: this.transloco.translate<string>(itemKey),
+      }),
+      this.transloco.translate('common.close'),
+      { duration: 5000 },
+    );
+  }
 
   /**
    * Show a save error notification with detailed server error information

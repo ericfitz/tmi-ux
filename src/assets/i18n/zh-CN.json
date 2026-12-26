@@ -926,6 +926,7 @@
       "metadata": "{{common.metadata}}",
       "note": "笔记",
       "notes": "笔记",
+      "permissions": "权限",
       "project": "项目",
       "projects": "项目",
       "report": "报告",
@@ -953,6 +954,11 @@
     "provider": "提供商",
     "readOnly": "只读",
     "readOnlyTooltip": "您对此威胁模型具有只读访问权限。请联系所有者请求编辑权限",
+    "requestFailed": {
+      "delete": "无法删除：{{item}}。未移除任何内容。",
+      "load": "无法加载：{{item}}。请重试。",
+      "save": "无法保存：{{item}}。您的更改未被存储。"
+    },
     "retry": "重试",
     "roles": {
       "owner": "所有者",
