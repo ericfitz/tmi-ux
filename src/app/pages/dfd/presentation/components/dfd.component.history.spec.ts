@@ -31,6 +31,7 @@ describe('DfdComponent history', () => {
     onIconRemoved(event: unknown): void;
     onIconPlacementChanged(event: unknown): void;
     onPortLabelChanged(event: unknown): void;
+    dfdLayout: { applyAutoLayout(cell: unknown, graph: unknown): boolean };
     toggleLayoutLock(): void;
     addInverseConnection(): void;
     subscribeToAutoLayoutTriggers(): void;
@@ -245,6 +246,52 @@ describe('DfdComponent history', () => {
     });
 
     await expectOneEntry(() => box.addChild(a), ['a', 'b', 'box'], 'batch', 'Auto-layout');
+  });
+
+  it('rearranges an auto-fit container when nodes are dragged out of it', async () => {
+    await given(() => {
+      box.addChild(a);
+      box.addChild(b);
+      comp.dfdLayout.applyAutoLayout(box, graph);
+      comp.subscribeToAutoLayoutTriggers();
+    });
+    const fitted = box.getSize();
+
+    await expectOneEntry(
+      () => box.unembed(a, { ui: true }),
+      ['a', 'b', 'box'],
+      'batch',
+      'Auto-layout',
+    );
+    expect(box.getSize().width).toBeLessThan(fitted.width);
+
+    // A drop straight into another container
+    graph
+      .addNode({ id: 'box2', shape: 'security-boundary', width: 200, height: 150 })
+      .insertChild(b, undefined, { ui: true });
+    expect(box.getSize()).toEqual({ width: 200, height: 150 });
+  });
+
+  it('arranges a container that holds an edge between its nodes', async () => {
+    await given(() => {
+      box.addChild(a);
+      box.addChild(b);
+      box.addChild(graph.addEdge({ id: 'e', shape: 'flow', source: 'a', target: 'b' }));
+    });
+
+    expect(comp.dfdLayout.applyAutoLayout(box, graph)).toBe(true);
+  });
+
+  it('leaves the old container alone when the user did not drag the node out', async () => {
+    await given(() => {
+      comp.subscribeToAutoLayoutTriggers();
+      box.addChild(a);
+      box.addChild(b);
+    });
+    const fitted = box.getSize();
+
+    box.unembed(a);
+    expect(box.getSize()).toEqual(fitted);
   });
 
   it('records no layout change when a reader resizes a node in an auto-fit container', async () => {

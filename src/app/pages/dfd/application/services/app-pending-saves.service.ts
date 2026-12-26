@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, filter, finalize, map, take } from 'rxjs';
+import { BehaviorSubject, Observable, filter, finalize, take } from 'rxjs';
 
 /**
  * Diagram saves that have not finished. Root-level, because a save outlives the editor
@@ -14,9 +14,6 @@ export class AppPendingSavesService {
 
   /** Count a save as unfinished until its result completes or fails. */
   track(diagramId: string, result$: Observable<unknown>): void {
-    if (this._saves$.value.has(result$)) {
-      return;
-    }
     this._saves$.next(new Map(this._saves$.value).set(result$, diagramId));
     result$
       .pipe(
@@ -31,11 +28,10 @@ export class AppPendingSavesService {
   }
 
   /** Emits once, when no save of the diagram is unfinished. */
-  whenSaved(diagramId: string): Observable<void> {
+  whenSaved(diagramId: string): Observable<unknown> {
     return this._saves$.pipe(
       filter(saves => ![...saves.values()].includes(diagramId)),
       take(1),
-      map(() => undefined),
     );
   }
 }

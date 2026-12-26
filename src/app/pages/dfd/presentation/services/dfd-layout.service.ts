@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+import { isEdgeShape } from '../../utils/cell-property-filter.util';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import {
@@ -23,6 +24,14 @@ import {
 } from '../../utils/auto-layout.util';
 import { isCellLayoutLocked } from '../../utils/layout-lock.util';
 import { measureLabelWidth } from '../../utils/text-measurement.util';
+
+/**
+ * The embedded cells that container fit arranges. X6 also embeds an edge in the
+ * container that holds both its ends; edges and text boxes are left alone.
+ */
+export function getLayoutChildren(cell: LayoutCell): LayoutCell[] {
+  return (cell.getChildren() ?? []).filter(c => c.shape !== 'text-box' && !isEdgeShape(c.shape));
+}
 
 /**
  * Auto-layout glue for the DFD page (#638, #642).
@@ -58,8 +67,7 @@ export class DfdLayoutService {
     if (!this.userPreferences.getPreferences().autoLayoutEnabled) return false;
     if (isCellLayoutLocked(cell)) return false;
     const data = cell.getData() ?? {};
-    const allChildren = cell.getChildren() ?? [];
-    const layoutChildren = allChildren.filter(c => c.shape !== 'text-box');
+    const layoutChildren = getLayoutChildren(cell);
     if (layoutChildren.length > 0) {
       return this.applyContainerFit(cell, layoutChildren, graph, sortBy);
     }
@@ -297,8 +305,7 @@ export class DfdLayoutService {
       const autoFit = data['_archAutoFit'] as
         { kind: 'icon-only' | 'container'; width: number; height: number } | undefined;
       if (!autoFit || autoFit.kind !== 'container') break;
-      const allChildren = parent.getChildren() ?? [];
-      const layoutChildren = allChildren.filter(c => c.shape !== 'text-box');
+      const layoutChildren = getLayoutChildren(parent);
       if (layoutChildren.length === 0) break;
       this.applyContainerFit(parent, layoutChildren, graph, 'ports');
       parent = parent.getParent();
@@ -317,9 +324,7 @@ export class DfdLayoutService {
     for (const node of graph.getNodes()) {
       if (isCellLayoutLocked(node)) continue;
       const data = node.getData();
-      const allChildren = node.getChildren() ?? [];
-      const hasLayoutChildren = allChildren.some(c => c.shape !== 'text-box');
-      if (data?.['_arch'] || hasLayoutChildren) {
+      if (data?.['_arch'] || getLayoutChildren(node).length > 0) {
         this.applyAutoLayout(node, graph);
       }
     }

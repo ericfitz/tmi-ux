@@ -12,7 +12,12 @@ import {
   RestoreCellsOperation,
 } from '../../types/graph-operation.types';
 import { isEdgeShape } from '../../utils/cell-property-filter.util';
-import { changedCellProperties, restoreCell, setCellParent } from '../../utils/cell-restore.util';
+import {
+  changedCellProperties,
+  isEndMissing,
+  restoreCell,
+  setCellParent,
+} from '../../utils/cell-restore.util';
 import { BaseOperationExecutor } from './base-operation-executor';
 
 /** Writes whole-cell snapshots to the graph for undo, redo and remote changes. */
@@ -46,6 +51,11 @@ export class RestoreCellsExecutor extends BaseOperationExecutor {
       const nodes = targets.filter(cell => !isEdgeShape(cell.shape));
       const edges = targets.filter(cell => isEdgeShape(cell.shape));
       for (const cell of [...nodes, ...edges]) {
+        // Failing would leave the step on the undo stack, blocking every older one
+        if (operation.source === 'undo-redo' && isEndMissing(graph, cell)) {
+          this.logger.warn('Not restoring an edge whose end is gone', { cellId: cell.id });
+          continue;
+        }
         restoreCell(graph, cell);
       }
       for (const cell of nodes) {

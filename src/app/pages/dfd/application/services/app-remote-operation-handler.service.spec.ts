@@ -12,6 +12,7 @@ import { DfdCollaborationService } from '../../../../core/services/dfd-collabora
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { DfdStateStore } from '../../state/dfd.state';
 import { partialMock } from '@testing/partial-mock';
+import { InfraPortStateService } from '../../infrastructure/services/infra-port-state.service';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 import { AppHistoryService } from './app-history.service';
 import { AppRemoteOperationHandler } from './app-remote-operation-handler.service';
@@ -20,6 +21,7 @@ import { OperationContext, RestoreCellsOperation } from '../../types/graph-opera
 import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 
 describe('AppRemoteOperationHandler', () => {
+  const portState = partialMock<InfraPortStateService>({ onConnectionChange: vi.fn() });
   let service: AppRemoteOperationHandler;
   let mockLogger: any;
   let mockAppStateService: any;
@@ -90,6 +92,7 @@ describe('AppRemoteOperationHandler', () => {
       mockEmbeddingAdapter,
       new InfraNodeConfigurationService(),
       partialMock<AppHistoryService>({ applyUnrecorded: (change: () => void) => change() }),
+      portState,
     );
   });
 
@@ -477,6 +480,7 @@ describe('AppRemoteOperationHandler', () => {
         mockEmbeddingAdapter,
         new InfraNodeConfigurationService(),
         partialMock<AppHistoryService>({ applyUnrecorded: (change: () => void) => change() }),
+        portState,
       );
       realHandler.initialize(mockGraph, operationContext());
       let flagDuringRefresh: boolean | undefined;
@@ -500,6 +504,7 @@ describe('AppRemoteOperationHandler', () => {
         addNode: model.addNode.bind(model),
         getCellById: model.getCell.bind(model),
         getNodes: model.getNodes.bind(model),
+        getConnectedEdges: model.getConnectedEdges.bind(model),
       } as unknown as Graph;
     });
 

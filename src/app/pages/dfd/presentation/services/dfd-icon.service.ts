@@ -18,7 +18,7 @@ import {
 } from '../../types/icon-placement.types';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { isCellLayoutLocked, LOCK_BADGE_ICON_HREF } from '../../utils/layout-lock.util';
-import { DfdLayoutService } from './dfd-layout.service';
+import { DfdLayoutService, getLayoutChildren } from './dfd-layout.service';
 
 /**
  * Architecture-icon application glue for the DFD page.
@@ -155,7 +155,7 @@ export class DfdIconService {
     const fit = cell.getData<{ _archAutoFit?: { kind?: string } }>()?._archAutoFit;
     if (!fit) return false;
     if (fit.kind !== 'container') return true;
-    return (cell.getChildren() ?? []).some(c => c.shape !== 'text-box');
+    return getLayoutChildren(cell).length > 0;
   }
 
   /**

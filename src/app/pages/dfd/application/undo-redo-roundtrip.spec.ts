@@ -18,6 +18,7 @@ import { InfraX6EmbeddingAdapter } from '../infrastructure/adapters/infra-x6-emb
 import { InfraX6GraphAdapter } from '../infrastructure/adapters/infra-x6-graph.adapter';
 import { InfraX6SelectionAdapter } from '../infrastructure/adapters/infra-x6-selection.adapter';
 import { InfraX6ZOrderAdapter } from '../infrastructure/adapters/infra-x6-z-order.adapter';
+import { InfraEdgeQueryService } from '../infrastructure/services/infra-edge-query.service';
 import { InfraEdgeService } from '../infrastructure/services/infra-edge.service';
 import { InfraEmbeddingService } from '../infrastructure/services/infra-embedding.service';
 import { InfraPortStateService } from '../infrastructure/services/infra-port-state.service';
@@ -195,6 +196,8 @@ describe('undo/redo round trip', () => {
       new InfraEmbeddingService(logger),
       partialMock<DfdIconService>({ applyIconsOnLoad: vi.fn() }),
     );
+    const portState = new InfraPortStateService(new InfraEdgeQueryService(logger), logger);
+    portState.setHistoryCoordinator(stateManager);
     const remoteHandler = new AppRemoteOperationHandler(
       logger,
       appState,
@@ -208,6 +211,7 @@ describe('undo/redo round trip', () => {
       partialMock<InfraX6EmbeddingAdapter>({ updateAllEmbeddingAppearances: vi.fn() }),
       new InfraNodeConfigurationService(),
       history,
+      portState,
     );
     // The graph is built above, not loaded
     vi.spyOn(loading, 'isDiagramLoaded', 'get').mockReturnValue(true);
@@ -388,8 +392,9 @@ describe('undo/redo round trip', () => {
         graph
           .getCellById('outer')
           .getChildren()
-          ?.map(c => c.id),
-      ).toEqual(['a', 'b']);
+          ?.map(c => c.id)
+          .sort(),
+      ).toEqual(['a', 'b', 'e']);
     });
 
     it('keeps the contents of a deleted top-level boundary', async () => {
@@ -403,6 +408,30 @@ describe('undo/redo round trip', () => {
 
     it('restores a node together with its edge', async () => {
       await expectOneStep(['a'], ['b', 'box', 'outer']);
+    });
+
+    // Otherwise the bends of the edge stay behind when the boundary is dragged
+    it('restores an edge as part of the boundary around both its ends', async () => {
+      await firstValueFrom(facade.deleteCells([box, node, graph.getCellById('b')]));
+      await firstValueFrom(history.undo());
+
+      expect(graph.getCellById('e').getParent()?.id).toBe('box');
+    });
+
+    it('undoes past an edge whose end is gone for good', async () => {
+      const deleteCell = (id: string): Promise<unknown> =>
+        firstValueFrom(facade.deleteCells([graph.getCellById(id)]));
+      graph.addNode({ id: 'other', shape: 'process', width: 80, height: 60 });
+      history.clear();
+      await deleteCell('other');
+      history.flushPending();
+      await deleteCell('e');
+      history.applyUnrecorded(() => void graph.removeNode('b'));
+
+      await firstValueFrom(history.undo());
+      expect(graph.getCellById('e')).toBeNull();
+      await firstValueFrom(history.undo());
+      expect(graph.getCellById('other')).toBeTruthy();
     });
   });
 
@@ -880,6 +909,38 @@ describe('undo/redo round trip', () => {
         expect(history.getUndoStack()).toHaveLength(1);
         await undo();
         expect(snapshot()['a']).toEqual({ ...theirs, position: { x: 10, y: 20 } });
+      });
+
+      it('keeps an edge inside the container both its ends are put in', () => {
+        batch(update('b', data => (data['parent'] = 'box')));
+        expect(graph.getCellById('e').getParent()?.id).toBe('box');
+      });
+
+      it('shows the ports of an edge that one adds and hides them when it goes', () => {
+        const visibility = (): unknown =>
+          (node.getPort('top')?.attrs?.['circle']?.['style'] as { visibility?: string } | undefined)
+            ?.visibility;
+        const data = {
+          ...(structuredClone(snapshot()['e']) as SentCell),
+          id: 'theirs',
+          source: { cell: 'a', port: 'top' },
+        } as unknown as SentCell;
+
+        batch({ id: 'theirs', operation: 'add', data });
+        expect(visibility()).toBe('visible');
+        batch({
+          id: 'theirs',
+          operation: 'update',
+          data: { ...data, source: { cell: 'a', port: 'bottom' } },
+        });
+        expect(visibility()).toBe('hidden');
+      });
+
+      it('keeps the ports when an update has none', () => {
+        const count = node.getPorts().length;
+        batch(update('a', data => (data['ports'] = { groups: {} })));
+        expect(count).toBeGreaterThan(0);
+        expect(node.getPorts()).toHaveLength(count);
       });
 
       it.each([
