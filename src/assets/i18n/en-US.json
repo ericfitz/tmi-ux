@@ -1868,6 +1868,7 @@
     "actions": {
       "login": "Login"
     },
+    "diagramLoadFailed": "Couldn't load the diagram, so editing is turned off. Close the diagram and open it again.",
     "operationError": "Failed to {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operation failed",
     "operations": {

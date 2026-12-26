@@ -1566,6 +1566,7 @@
     "actions": {
       "login": "लॉगिन"
     },
+    "diagramLoadFailed": "डायग्राम लोड नहीं हो सका, इसलिए संपादन बंद है। डायग्राम बंद करें और उसे फिर से खोलें।",
     "operationError": "{{operation}} में विफल: {{errorMessage}}।",
     "operationFailed": "कार्रवाई विफल रही",
     "operations": {

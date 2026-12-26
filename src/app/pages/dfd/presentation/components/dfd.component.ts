@@ -53,6 +53,7 @@ import { AppDiagramLoadingService } from '../../application/services/app-diagram
 import { AppRemoteOperationHandler } from '../../application/services/app-remote-operation-handler.service';
 import { AppHistoryService } from '../../application/services/app-history.service';
 import { AppGraphOperationManager } from '../../application/services/app-graph-operation-manager.service';
+import { AppNotificationService } from '../../application/services/app-notification.service';
 import { AppPersistenceCoordinator } from '../../application/services/app-persistence-coordinator.service';
 import { AppDiagramResyncService } from '../../application/services/app-diagram-resync.service';
 import { AppWebSocketEventProcessor } from '../../application/services/app-websocket-event-processor.service';
@@ -234,6 +235,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedCellIsLockEligible = false;
   rightClickedCellIsLocked = false;
   isSystemInitialized = false;
+  private _loadFailed = false;
 
   // Undo/redo state properties
   canUndo = false;
@@ -307,6 +309,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     private dfdIcon: DfdIconService,
     private dfdStyling: DfdStylingService,
     private appStateService: AppStateService,
+    private notificationService: AppNotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -460,7 +463,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private initializeWithPermission(permission: 'reader' | 'writer' | 'owner'): void {
     // Update component state
     this.threatModelPermission = permission === 'owner' ? 'writer' : permission;
-    this.isReadOnlyMode = permission === 'reader';
+    this.isReadOnlyMode = permission === 'reader' || this._loadFailed;
 
     this.logger.debugComponent(
       'AppDfdOrchestratorService',
@@ -496,7 +499,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       'Attempting to initialize DFD Orchestrator',
       initParams,
     );
-    this.appDfdOrchestrator.initialize(initParams).subscribe({
+    const initialized$ = this.appDfdOrchestrator
+      .initialize(initParams)
+      .pipe(takeUntil(this._destroy$));
+    initialized$.subscribe({
       next: success => {
         this.logger.debugComponent('DfdComponent', 'DFD Orchestrator initialization result', {
           success,
@@ -554,7 +560,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           // method already loads the diagram via _continueInitialization() -> load()
           // so we don't need to call loadDiagramData() here to avoid double-loading
         } else {
-          this.logger.error('Failed to initialize DFD Orchestrator');
+          this._handleLoadFailure();
         }
       },
       error: error => {
@@ -949,9 +955,21 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /** The canvas does not show the stored diagram, so it must not be edited or saved. */
+  private _handleLoadFailure(): void {
+    this.logger.error('The diagram did not load; editing is disabled');
+    this._loadFailed = true;
+    this.isReadOnlyMode = true;
+    this.appDfdOrchestrator.setReadOnlyMode(true);
+    this.appDfdOrchestrator.disableAutoSave();
+    this.notificationService.showDiagramLoadFailed().subscribe();
+    this.cdr.detectChanges();
+  }
+
   private loadDiagramData(dfdId: string): void {
     // Use AppDfdOrchestrator to load diagram
-    this.appDfdOrchestrator.loadDiagram(dfdId).subscribe({
+    const loaded$ = this.appDfdOrchestrator.loadDiagram(dfdId).pipe(takeUntil(this._destroy$));
+    loaded$.subscribe({
       next: result => {
         if (result.success) {
           this.logger.debugComponent(
@@ -975,11 +993,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             this.logger.debugComponent('DfdComponent', 'Cleared clipboard after diagram load');
           }
         } else {
-          this.logger.error('Failed to load diagram', { error: result.error });
+          this._handleLoadFailure();
         }
       },
       error: error => {
         this.logger.error('Error loading diagram', { error });
+        this._handleLoadFailure();
       },
     });
   }
@@ -1252,11 +1271,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         this.logger.error('Error capturing SVG thumbnail, saving without image', error);
         // Fall back to save without thumbnail
         this.appDfdOrchestrator.saveManually().subscribe({
-          next: result => {
-            if (result.success) {
+          next: saved => {
+            if (saved) {
               this.logger.info('Manual save completed successfully (without thumbnail)');
             } else {
-              this.logger.error('Manual save failed', { error: result.error });
+              this.logger.error('Manual save failed');
             }
           },
           error: saveError => {

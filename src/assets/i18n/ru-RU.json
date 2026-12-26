@@ -1568,6 +1568,7 @@
     "actions": {
       "login": "Войти"
     },
+    "diagramLoadFailed": "Не удалось загрузить диаграмму, поэтому редактирование отключено. Закройте диаграмму и откройте её снова.",
     "operationError": "Не удалось выполнить {{operation}}: {{errorMessage}}.",
     "operationFailed": "Операция не выполнена",
     "operations": {

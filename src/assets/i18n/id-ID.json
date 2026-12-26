@@ -1562,6 +1562,7 @@
     "actions": {
       "login": "Masuk"
     },
+    "diagramLoadFailed": "Diagram tidak dapat dimuat, sehingga pengeditan dinonaktifkan. Tutup diagram, lalu buka lagi.",
     "operationError": "Gagal {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operasi gagal",
     "operations": {

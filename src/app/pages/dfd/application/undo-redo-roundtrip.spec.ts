@@ -37,6 +37,7 @@ import { HistoryEntry } from '../types/history.types';
 import { captureCellForHistory } from '../utils/cell-extraction.util';
 import { normalizeCells } from '../utils/cell-normalization.util';
 import { AppDfdFacade } from './facades/app-dfd.facade';
+import { AppPendingSavesService } from './services/app-pending-saves.service';
 import { AppDfdOrchestrator } from './services/app-dfd-orchestrator.service';
 import { AppDiagramLoadingService } from './services/app-diagram-loading.service';
 import { AppDiagramService } from './services/app-diagram.service';
@@ -208,6 +209,8 @@ describe('undo/redo round trip', () => {
       new InfraNodeConfigurationService(),
       history,
     );
+    // The graph is built above, not loaded
+    vi.spyOn(loading, 'isDiagramLoaded', 'get').mockReturnValue(true);
     save = vi.fn(() => of({ success: true }));
     orchestrator = new AppDfdOrchestrator(
       logger,
@@ -236,6 +239,7 @@ describe('undo/redo round trip', () => {
       partialMock<DfdStateStore>({ updateState: vi.fn() }),
       partialMock<AppDiagramResyncService>({ initialize: vi.fn() }),
       partialMock<AppOperationRejectionHandler>({ initialize: vi.fn() }),
+      new AppPendingSavesService(),
     );
     // joinCollaboration skips the initial load, so the graph built above stays.
     await firstValueFrom(

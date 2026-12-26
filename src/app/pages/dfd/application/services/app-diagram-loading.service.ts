@@ -37,6 +37,8 @@ export interface CellLoadingOptions {
 
 @Injectable()
 export class AppDiagramLoadingService {
+  private _isDiagramLoaded = false;
+
   constructor(
     private logger: LoggerService,
     private infraNodeConfigurationService: InfraNodeConfigurationService,
@@ -48,6 +50,11 @@ export class AppDiagramLoadingService {
     private dfdIcon: DfdIconService,
   ) {
     // this.logger.info('AppDiagramLoadingService initialized');
+  }
+
+  /** Whether the graph holds a diagram that loaded. If not, saving it would erase the stored one. */
+  get isDiagramLoaded(): boolean {
+    return this._isDiagramLoaded;
   }
 
   /**
@@ -70,6 +77,8 @@ export class AppDiagramLoadingService {
       options: { clearExisting, updateEmbedding },
       cells: cells.map(cell => ({ id: cell.id, shape: cell.shape })),
     });
+
+    this._isDiagramLoaded = false;
 
     try {
       // Set isApplyingRemoteChange flag to prevent collaboration broadcasts
@@ -100,6 +109,7 @@ export class AppDiagramLoadingService {
           diagramId,
           this.infraNodeConfigurationService,
         );
+        this._isDiagramLoaded = true;
 
         this.logger.debugComponent(
           'DfdDiagram',

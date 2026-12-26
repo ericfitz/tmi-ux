@@ -1564,6 +1564,7 @@
     "actions": {
       "login": "লগইন"
     },
+    "diagramLoadFailed": "ডায়াগ্রামটি লোড করা যায়নি, তাই সম্পাদনা বন্ধ রাখা হয়েছে। ডায়াগ্রামটি বন্ধ করে আবার খুলুন।",
     "operationError": "{{operation}} করতে ব্যর্থ হয়েছে: {{errorMessage}}।",
     "operationFailed": "অপারেশন ব্যর্থ হয়েছে",
     "operations": {

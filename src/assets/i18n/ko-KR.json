@@ -1560,6 +1560,7 @@
     "actions": {
       "login": "로그인"
     },
+    "diagramLoadFailed": "다이어그램을 불러오지 못해 편집이 비활성화되었습니다. 다이어그램을 닫았다가 다시 여세요.",
     "operationError": "{{operation}} 실패: {{errorMessage}}.",
     "operationFailed": "작업 실패",
     "operations": {

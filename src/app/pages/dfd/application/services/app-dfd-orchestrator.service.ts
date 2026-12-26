@@ -33,6 +33,7 @@ import {
   SaveResult,
 } from './app-persistence-coordinator.service';
 import { AppDiagramLoadingService } from './app-diagram-loading.service';
+import { AppPendingSavesService } from './app-pending-saves.service';
 import { AppExportService } from './app-export.service';
 import { AppStateService } from './app-state.service';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
@@ -180,6 +181,7 @@ export class AppDfdOrchestrator implements OnDestroy {
     private readonly dfdStateStore: DfdStateStore,
     private readonly appDiagramResyncService: AppDiagramResyncService,
     private readonly appOperationRejectionHandler: AppOperationRejectionHandler,
+    private readonly appPendingSaves: AppPendingSavesService,
   ) {
     // this.logger.debugComponent('AppDfdOrchestrator', 'AppDfdOrchestrator initialized (simplified autosave)');
     this._setupEventIntegration();
@@ -896,14 +898,14 @@ export class AppDfdOrchestrator implements OnDestroy {
   /**
    * Save/Load aliases
    */
-  saveManually(): Observable<any> {
+  saveManually(): Observable<boolean> {
     return this.save();
   }
 
   /**
    * Save diagram manually with image data (for thumbnails)
    */
-  saveManuallyWithImage(imageData: { svg?: string }): Observable<any> {
+  saveManuallyWithImage(imageData: { svg?: string }): Observable<boolean> {
     this.logger.debugComponent('AppDfdOrchestrator', 'Manual save with image triggered', {
       hasSvg: !!imageData.svg,
     });
@@ -958,7 +960,8 @@ export class AppDfdOrchestrator implements OnDestroy {
       return throwError(() => new Error('Graph not initialized'));
     }
 
-    return this.appPersistenceCoordinator.load(loadOperation).pipe(
+    return this.appPendingSaves.whenSaved(targetDiagramId).pipe(
+      switchMap(() => this.appPersistenceCoordinator.load(loadOperation)),
       tap(result => {
         if (result.success && result.data && result.data.cells) {
           this.logger.info('Diagram data loaded from persistence, loading cells into graph', {
@@ -1002,6 +1005,8 @@ export class AppDfdOrchestrator implements OnDestroy {
             timmyEnabled: result.data.timmy_enabled,
             threatModelName: result.data.threatModelName,
           });
+        } else {
+          this._updateState({ loading: false, error: result.error || 'Load failed' });
         }
       }),
       catchError(error => {
@@ -1231,14 +1236,6 @@ export class AppDfdOrchestrator implements OnDestroy {
 
     // Load existing diagram data if available (normal flow without collaboration intent)
     return this.load(params.diagramId).pipe(
-      catchError(() => {
-        // If load fails, just continue with empty diagram
-        this.logger.debugComponent(
-          'AppDfdOrchestrator',
-          'No existing diagram data found, starting with empty diagram',
-        );
-        return of(true);
-      }),
       tap(() => {
         // History is always enabled now - just clear the diagram loading state
         // to allow normal history recording after initialization
@@ -1466,6 +1463,9 @@ export class AppDfdOrchestrator implements OnDestroy {
     if (!this._initParams || !data) {
       return throwError(() => new Error('DFD system not initialized'));
     }
+    if (!this.appDiagramLoadingService.isDiagramLoaded) {
+      return throwError(() => new Error('The diagram did not load, so it is not saved'));
+    }
 
     clearTimeout(this._autoSaveRetryTimer);
 
@@ -1491,6 +1491,7 @@ export class AppDfdOrchestrator implements OnDestroy {
       retryOnFailure: options.retryOnFailure ?? false,
       result$,
     };
+    this.appPendingSaves.track(this._initParams.diagramId, result$);
     this._sendPendingSave();
     return result$.asObservable();
   }

@@ -1564,6 +1564,7 @@
     "actions": {
       "login": "لاگ ان"
     },
+    "diagramLoadFailed": "ڈایاگرام لوڈ نہیں ہو سکا، اس لیے ترمیم بند ہے۔ ڈایاگرام بند کریں اور اسے دوبارہ کھولیں۔",
     "operationError": "{{operation}} میں ناکامی: {{errorMessage}}۔",
     "operationFailed": "آپریشن ناکام ہو گیا",
     "operations": {

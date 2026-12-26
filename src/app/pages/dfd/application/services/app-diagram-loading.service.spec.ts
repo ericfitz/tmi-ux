@@ -78,6 +78,27 @@ describe('AppDiagramLoadingService', () => {
     });
   });
 
+  describe('isDiagramLoaded', () => {
+    const load = (): void =>
+      service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-1', mockX6GraphAdapter);
+
+    it('is true once the cells are in the graph', () => {
+      expect(service.isDiagramLoaded).toBe(false);
+      load();
+      expect(service.isDiagramLoaded).toBe(true);
+    });
+
+    it('is false after a reload that threw, which leaves the graph incomplete', () => {
+      load();
+      mockDiagramService.loadDiagramCellsBatch.mockImplementation(() => {
+        throw new Error('bad cells');
+      });
+
+      expect(load).toThrow('bad cells');
+      expect(service.isDiagramLoaded).toBe(false);
+    });
+  });
+
   describe('loadCellsIntoGraph()', () => {
     it.each(['collaboration-sync', 'resync', 'initial-load'])(
       'applies icons, auto-layout and lock badges inside the suppression window (%s)',

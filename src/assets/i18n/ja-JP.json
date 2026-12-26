@@ -1564,6 +1564,7 @@
     "actions": {
       "login": "ログイン"
     },
+    "diagramLoadFailed": "ダイアグラムを読み込めなかったため、編集は無効になっています。ダイアグラムを閉じて、もう一度開いてください。",
     "operationError": "{{operation}}に失敗しました: {{errorMessage}}。",
     "operationFailed": "操作に失敗しました",
     "operations": {

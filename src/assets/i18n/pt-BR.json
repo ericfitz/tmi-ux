@@ -1568,6 +1568,7 @@
     "actions": {
       "login": "Entrar"
     },
+    "diagramLoadFailed": "Não foi possível carregar o diagrama, por isso a edição está desativada. Feche o diagrama e abra-o novamente.",
     "operationError": "Falha ao {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operação falhou",
     "operations": {

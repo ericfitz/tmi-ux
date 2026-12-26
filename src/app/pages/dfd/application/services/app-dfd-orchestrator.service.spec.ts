@@ -57,6 +57,7 @@ import { AppDfdOrchestrator, DfdInitializationParams } from './app-dfd-orchestra
 import { OperationResult, CreateNodeOperation } from '../../types/graph-operation.types';
 // The coordinator's LoadResult is loadDiagram()'s declared return type (#866).
 import { LoadResult, SaveResult } from './app-persistence-coordinator.service';
+import { AppPendingSavesService } from './app-pending-saves.service';
 
 describe('AppDfdOrchestrator', () => {
   let service: AppDfdOrchestrator;
@@ -79,6 +80,7 @@ describe('AppDfdOrchestrator', () => {
   let mockAppRemoteOperationHandler: any;
   let mockAppHistoryService: any;
   let mockAppOperationRejectionHandler: any;
+  let pendingSaves: AppPendingSavesService;
 
   beforeEach(() => {
     // Create all required mocks
@@ -131,7 +133,9 @@ describe('AppDfdOrchestrator', () => {
     mockDiagramLoadingService = {
       loadDiagram: vi.fn().mockReturnValue(of({ success: true, data: { cells: [] } })),
       loadCellsIntoGraph: vi.fn(),
+      isDiagramLoaded: true,
     };
+    pendingSaves = new AppPendingSavesService();
 
     mockExportService = {
       exportDiagram: vi.fn(),
@@ -311,6 +315,7 @@ describe('AppDfdOrchestrator', () => {
       mockDfdStateStore,
       mockAppDiagramResyncService,
       mockAppOperationRejectionHandler,
+      pendingSaves,
     );
   });
 
@@ -436,21 +441,14 @@ describe('AppDfdOrchestrator', () => {
       });
     });
 
-    it('should handle initialization failures', () => {
-      // Mock load failure
-      mockPersistenceCoordinator.load.mockReturnValue(throwError(() => new Error('Load failed')));
+    it.each([
+      ['throws', () => throwError(() => new Error('Load failed'))],
+      ['reports a failure', () => of({ success: false, error: 'Load failed' })],
+    ])('should report a load that %s', async (_case, load) => {
+      mockPersistenceCoordinator.load.mockImplementation(load);
 
-      return new Promise<void>((resolve, reject) => {
-        service.initialize(initParams).subscribe({
-          next: () => {
-            // Should still succeed even if initial load fails
-            const state = service.getState();
-            expect(state.initialized).toBe(true);
-            resolve();
-          },
-          error: reject,
-        });
-      });
+      expect(await firstValueFrom(service.initialize(initParams))).toBe(false);
+      expect(service.getState()).toMatchObject({ loading: false, error: 'Load failed' });
     });
 
     it('should set loading state during initialization', () => {
@@ -563,6 +561,7 @@ describe('AppDfdOrchestrator', () => {
         mockDfdStateStore,
         mockAppDiagramResyncService,
         mockAppOperationRejectionHandler,
+        pendingSaves,
       );
 
       return new Promise<void>((resolve, reject) => {
@@ -1065,6 +1064,31 @@ describe('AppDfdOrchestrator', () => {
 
       afterEach(() => {
         vi.useRealTimers();
+      });
+
+      // The closing save of an editor that is gone can still be waiting (#1130)
+      it('should load the diagram only after every save of it has finished', () => {
+        edit();
+        service.saveManually().subscribe();
+        mockPersistenceCoordinator.load.mockClear();
+
+        service.loadDiagram(true).subscribe();
+        respond(0, { success: true });
+        expect(mockPersistenceCoordinator.load).not.toHaveBeenCalled();
+
+        respond(1, { success: false });
+        expect(mockPersistenceCoordinator.load).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not send a diagram that did not load', () => {
+        const onError = vi.fn();
+        mockDiagramLoadingService.isDiagramLoaded = false;
+
+        edit();
+        service.saveManuallyWithImage({ svg: 'image' }).subscribe({ error: onError });
+
+        expect(responses).toHaveLength(0);
+        expect(onError).toHaveBeenCalledTimes(1);
       });
 
       it('should hold later saves and send only the latest', () => {
