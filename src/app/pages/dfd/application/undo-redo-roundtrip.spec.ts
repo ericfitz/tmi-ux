@@ -242,9 +242,13 @@ describe('undo/redo round trip', () => {
       partialMock<UiPresenterCoordinatorService>({ initialize: vi.fn() }),
       partialMock({}),
       partialMock<DfdStateStore>({ updateState: vi.fn() }),
-      partialMock<AppDiagramResyncService>({ initialize: vi.fn() }),
+      partialMock<AppDiagramResyncService>({
+        initialize: vi.fn(),
+        resyncCompleted$: new Subject(),
+      }),
       partialMock<AppOperationRejectionHandler>({ initialize: vi.fn() }),
       new AppPendingSavesService(),
+      partialMock({}),
     );
     // joinCollaboration skips the initial load, so the graph built above stays.
     await firstValueFrom(

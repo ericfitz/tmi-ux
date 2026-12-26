@@ -80,6 +80,7 @@ describe('AppDfdOrchestrator', () => {
   let mockAppRemoteOperationHandler: any;
   let mockAppHistoryService: any;
   let mockAppOperationRejectionHandler: any;
+  let mockThreatModelService: any;
   let pendingSaves: AppPendingSavesService;
 
   beforeEach(() => {
@@ -258,6 +259,11 @@ describe('AppDfdOrchestrator', () => {
       triggerResync: vi.fn(),
       resync: vi.fn(),
       initialize: vi.fn(),
+      resyncCompleted$: new Subject(),
+    };
+
+    mockThreatModelService = {
+      patchDiagramProperties: vi.fn(),
     };
 
     mockAppRemoteOperationHandler = {
@@ -316,6 +322,7 @@ describe('AppDfdOrchestrator', () => {
       mockAppDiagramResyncService,
       mockAppOperationRejectionHandler,
       pendingSaves,
+      mockThreatModelService,
     );
   });
 
@@ -582,6 +589,7 @@ describe('AppDfdOrchestrator', () => {
         mockAppDiagramResyncService,
         mockAppOperationRejectionHandler,
         pendingSaves,
+        mockThreatModelService,
       );
 
       return new Promise<void>((resolve, reject) => {
@@ -1280,6 +1288,247 @@ describe('AppDfdOrchestrator', () => {
         vi.advanceTimersByTime(60000);
 
         expect(responses).toHaveLength(1);
+      });
+    });
+
+    describe('version check on saves (#1152)', () => {
+      let saves: Subject<Partial<SaveResult>>[];
+      let patches: Subject<{ version?: number }>[];
+
+      const edit = (): void =>
+        mockAppHistoryService.historyStateChange$.next({ changeType: 'entry-added' });
+      const respond = (index: number, result: Partial<SaveResult>): void => {
+        saves[index].next(result);
+        saves[index].complete();
+      };
+      const respondPatch = (index: number, version: number): void => {
+        patches[index].next({ version });
+        patches[index].complete();
+      };
+      const sent = (index: number): any => mockPersistenceCoordinator.save.mock.calls[index][0];
+      const load = async (version: number): Promise<void> => {
+        mockPersistenceCoordinator.load.mockReturnValue(
+          of({ success: true, data: { cells: [], version } }),
+        );
+        await firstValueFrom(service.loadDiagram(true));
+      };
+      const conflict = { success: false, errorStatus: 409, errorCode: 'version_mismatch' };
+
+      beforeEach(async () => {
+        saves = [];
+        patches = [];
+        mockPersistenceCoordinator.save.mockImplementation(() => {
+          const response = new Subject<Partial<SaveResult>>();
+          saves.push(response);
+          return response;
+        });
+        mockThreatModelService.patchDiagramProperties.mockImplementation(() => {
+          const response = new Subject<{ version?: number }>();
+          patches.push(response);
+          return response;
+        });
+        await load(5);
+      });
+
+      it('sends the version of the load, then that of each response', () => {
+        edit();
+        expect(sent(0).ifMatch).toBe(5);
+        respond(0, { success: true, version: 6 });
+        edit();
+
+        expect(sent(1).ifMatch).toBe(6);
+      });
+
+      it('takes the version, name and flags of a resync', () => {
+        mockAppDiagramResyncService.resyncCompleted$.next({
+          success: true,
+          diagram: {
+            version: 9,
+            name: 'Renamed',
+            description: 'New',
+            include_in_report: false,
+            timmy_enabled: true,
+          },
+        });
+        edit();
+
+        expect(sent(0).ifMatch).toBe(9);
+        expect(service.getState()).toMatchObject({
+          diagramName: 'Renamed',
+          diagramDescription: 'New',
+          includeInReport: false,
+          timmyEnabled: true,
+        });
+      });
+
+      it('sends no version over the WebSocket and keeps the held one', () => {
+        mockCollaborationService.isCollaborating.mockReturnValue(true);
+        edit();
+        expect(sent(0).ifMatch).toBeUndefined();
+        respond(0, { success: true });
+        mockCollaborationService.isCollaborating.mockReturnValue(false);
+        edit();
+
+        expect(sent(1).ifMatch).toBe(5);
+      });
+
+      it('sends a cell save after a property edit in flight, with its version', () => {
+        service.saveProperties({ name: 'a' }).subscribe();
+        edit();
+        expect(saves).toHaveLength(0);
+        respondPatch(0, 6);
+
+        expect(mockThreatModelService.patchDiagramProperties).toHaveBeenCalledWith(
+          'test-tm',
+          'test-diagram',
+          { name: 'a' },
+          '*',
+        );
+        expect(sent(0).ifMatch).toBe(6);
+      });
+
+      it('keeps the held version when someone else also wrote', () => {
+        service.saveProperties({ name: 'a' }).subscribe();
+        respondPatch(0, 8);
+        edit();
+
+        expect(sent(0).ifMatch).toBe(5);
+      });
+
+      it('sends a property edit after the cell save in flight', () => {
+        edit();
+        service.saveProperties({ name: 'a' }).subscribe();
+        expect(patches).toHaveLength(0);
+        respond(0, { success: true, version: 6 });
+
+        expect(patches).toHaveLength(1);
+      });
+
+      it('finishes a property edit nobody waits for, even one that throws', () => {
+        mockThreatModelService.patchDiagramProperties.mockImplementationOnce(() => {
+          throw new Error('no request');
+        });
+        const onError = vi.fn();
+        const loadable = vi.fn();
+        service.saveProperties({ name: 'a' }).subscribe({ error: onError });
+        service.saveProperties({ name: 'b' }).subscribe().unsubscribe();
+        pendingSaves.whenSaved('test-diagram').subscribe(loadable);
+
+        expect(onError).toHaveBeenCalled();
+        expect(patches).toHaveLength(1);
+        expect(patches[0].observed).toBe(true);
+        expect(loadable).not.toHaveBeenCalled();
+        respondPatch(0, 6);
+        expect(loadable).toHaveBeenCalled();
+      });
+
+      it('stops saving and reports a conflict', () => {
+        const onConflict = vi.fn();
+        const onRefused = vi.fn();
+        const results: boolean[] = [];
+        const completed = vi.fn();
+        const loadable = vi.fn();
+        const collect = { next: (r: boolean) => results.push(r), complete: completed };
+        service.saveConflict$.subscribe(onConflict);
+        service.saveRefused$.subscribe(onRefused);
+        service.saveManually().subscribe(collect);
+        edit();
+        service.saveManually().subscribe(collect);
+        pendingSaves.whenSaved('test-diagram').subscribe(loadable);
+
+        respond(0, conflict);
+
+        expect(results).toEqual([false, false]);
+        expect(completed).toHaveBeenCalledTimes(2);
+        expect(loadable).toHaveBeenCalled();
+        expect(onConflict).toHaveBeenCalledTimes(1);
+        expect(onRefused).not.toHaveBeenCalled();
+        expect(service.getState().readOnly).toBe(true);
+        expect(saves).toHaveLength(1);
+        const onError = vi.fn();
+        service.saveManually().subscribe({ error: onError });
+        expect(onError).toHaveBeenCalled();
+        expect(saves).toHaveLength(1);
+      });
+
+      it('reports another 409 as an active session', () => {
+        const onConflict = vi.fn();
+        const onRefused = vi.fn();
+        service.saveConflict$.subscribe(onConflict);
+        service.saveRefused$.subscribe(onRefused);
+        edit();
+
+        respond(0, { success: false, errorStatus: 409, errorCode: 'conflict' });
+
+        expect(onRefused).toHaveBeenCalledTimes(1);
+        expect(onConflict).not.toHaveBeenCalled();
+      });
+
+      it('reports nothing when a refused save had no changes to lose', () => {
+        const onConflict = vi.fn();
+        const onRefused = vi.fn();
+        const results: boolean[] = [];
+        service.saveConflict$.subscribe(onConflict);
+        service.saveRefused$.subscribe(onRefused);
+        service.saveManually().subscribe(result => results.push(result));
+
+        respond(0, conflict);
+
+        expect(results).toEqual([false]);
+        expect(onConflict).not.toHaveBeenCalled();
+        expect(onRefused).not.toHaveBeenCalled();
+        expect(service.getState().readOnly).toBe(false);
+      });
+
+      it('overwrites with the canvas as it is now, then holds the new version', () => {
+        edit();
+        respond(0, conflict);
+        // The component unlocks the editor before it overwrites
+        service.setReadOnlyMode(false);
+        mockDfdFacade.getGraph().getCells.mockClear();
+
+        service.overwriteStoredDiagram().subscribe();
+
+        expect(mockDfdFacade.getGraph().getCells).toHaveBeenCalled();
+        expect(sent(1).ifMatch).toBe('*');
+        respond(1, { success: true, version: 12 });
+        edit();
+        expect(sent(2).ifMatch).toBe(12);
+      });
+
+      it('retries a failed overwrite with any version', () => {
+        vi.useFakeTimers();
+        try {
+          edit();
+          respond(0, conflict);
+          service.setReadOnlyMode(false);
+          service.overwriteStoredDiagram().subscribe();
+          respond(1, { success: false, errorStatus: 0 });
+          vi.advanceTimersByTime(5000);
+
+          expect(saves).toHaveLength(3);
+          expect(sent(2).ifMatch).toBe('*');
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('overwrites after the editor is left, and again after a failure', () => {
+        edit();
+        service.saveManuallyWithImage({ svg: 'thumbnail' }).subscribe();
+        service.ngOnDestroy();
+        respond(0, conflict);
+
+        service.overwriteStoredDiagram().subscribe();
+        respond(1, { success: false, errorStatus: 0 });
+        service.overwriteStoredDiagram().subscribe();
+
+        expect(saves).toHaveLength(3);
+        for (const index of [1, 2]) {
+          expect(sent(index).ifMatch).toBe('*');
+          expect(sent(index).imageData).toEqual({ svg: 'thumbnail' });
+        }
+        expect(mockDfdFacade.setReadOnlyMode).not.toHaveBeenCalled();
       });
     });
   });
