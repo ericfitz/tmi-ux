@@ -1110,6 +1110,19 @@ describe('AppDfdOrchestrator', () => {
         expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
         expect(whenSaved()).toHaveBeenCalled();
       });
+
+      it('saves without a thumbnail when the capture never ends', async () => {
+        vi.useFakeTimers();
+        try {
+          service.saveOnLeaving(() => new Promise<string>(() => {})).subscribe();
+          await vi.advanceTimersByTimeAsync(5000);
+
+          expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
+          expect(whenSaved()).toHaveBeenCalled();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
     });
 
     describe('while another save is in flight (#1130)', () => {

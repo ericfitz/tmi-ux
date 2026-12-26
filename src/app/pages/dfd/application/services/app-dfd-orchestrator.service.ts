@@ -20,7 +20,7 @@ import {
   of,
   throwError,
 } from 'rxjs';
-import { map, catchError, tap, switchMap, filter, finalize } from 'rxjs/operators';
+import { map, catchError, tap, switchMap, filter, finalize, timeout } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AuthService } from '../../../../auth/services/auth.service';
@@ -926,6 +926,8 @@ export class AppDfdOrchestrator implements OnDestroy {
     if (this._initParams) this.appPendingSaves.track(this._initParams.diagramId, result$);
     defer(captureThumbnail)
       .pipe(
+        // X6 never answers if an image fails in some ways, and loading waits for this save
+        timeout(5000),
         catchError((error: unknown) => {
           this.logger.error('Error capturing SVG thumbnail, saving without it', error);
           return of(null);
