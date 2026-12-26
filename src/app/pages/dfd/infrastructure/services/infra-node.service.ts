@@ -327,9 +327,11 @@ export class InfraNodeService {
       zIndex: nodeInfo.zIndex || this.infraNodeConfigurationService.getNodeZIndex(nodeInfo.type),
     };
 
-    // Use InfraNodeConfigurationService to get the correct port configuration for this node type
-    const portConfig = this.infraNodeConfigurationService.getNodePorts(nodeInfo.type);
-    nodeConfig.ports = portConfig;
+    // Stored ports are used only for their labels; without one the defaults apply
+    const storedItems = nodeInfo.ports?.items;
+    nodeConfig.ports = storedItems?.some(item => item.label?.text)
+      ? this.infraNodeConfigurationService.getNodePortsWithItems(nodeInfo.type, storedItems)
+      : this.infraNodeConfigurationService.getNodePorts(nodeInfo.type);
 
     // Add hybrid data (metadata + custom data) if present
     nodeConfig.data = nodeInfo.data;

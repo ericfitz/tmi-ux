@@ -458,7 +458,8 @@ export class AppDiagramService {
    * Convert mock node data to proper X6 format
    */
   private convertMockNodeToX6Format(storedCell: any, infraNodeConfigurationService: any): any {
-    const mockCell = { ...storedCell, attrs: sanitizeCellForApi(storedCell, this.logger).attrs };
+    const { attrs, ports } = sanitizeCellForApi(storedCell, this.logger);
+    const mockCell = { ...storedCell, attrs, ports };
     const nodeType = mockCell.shape;
     const x6Shape = getX6ShapeForNodeType(nodeType);
     // An empty string is a label the user chose, so only a missing one falls back
@@ -738,6 +739,7 @@ export class AppDiagramService {
       width: nodeConfig.width,
       height: nodeConfig.height,
       attrs,
+      ports: nodeConfig.ports,
       data: hybridData,
       parent: nodeConfig.parent,
       markup: nodeConfig.markup,

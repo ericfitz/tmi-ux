@@ -17,6 +17,7 @@ import { AppOperationStateManager } from './app-operation-state-manager.service'
 import { InfraPortStateService } from '../../infrastructure/services/infra-port-state.service';
 import { InfraNodeService } from '../../infrastructure/services/infra-node.service';
 import { InfraEdgeService } from '../../infrastructure/services/infra-edge.service';
+import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 
 describe('AppDiagramService', () => {
   let service: AppDiagramService;
@@ -408,6 +409,59 @@ describe('AppDiagramService', () => {
 
         const nodeInfo = mockInfraNodeService.createNodeFromInfo.mock.calls[0][1];
         expect(nodeInfo.attrs).toEqual({ text: { text: 'P' }, body: { stroke: '#111' } });
+      });
+    });
+
+    it('keeps stored port labels on the default port groups, and nothing else', () => {
+      const addNode = vi.fn((_graph: unknown, _config: unknown) => ({ setZIndex: vi.fn() }));
+      const nodeConfiguration = new InfraNodeConfigurationService();
+      const nodeService = new InfraNodeService(
+        mockLogger as unknown as LoggerService,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        nodeConfiguration,
+        {} as any,
+        {} as any,
+        {} as any,
+        mockHistoryCoordinator as unknown as AppOperationStateManager,
+        { addNode } as any,
+      );
+      mockInfraNodeService.createNodeFromInfo.mockImplementation((graph, info, options) =>
+        nodeService.createNodeFromInfo(graph, info, options),
+      );
+
+      service.loadDiagramCellsBatch(
+        [
+          {
+            id: 'node-1',
+            shape: 'process',
+            x: 0,
+            y: 0,
+            ports: {
+              groups: { top: { markup: [{ tagName: 'script' }] } },
+              items: [
+                {
+                  id: 'top',
+                  group: 'top',
+                  markup: 'x',
+                  label: { text: 'HTTPS', position: { name: 'inside' }, markup: 'x' },
+                },
+              ],
+            },
+          },
+        ],
+        mockGraph,
+        'diagram-1',
+        nodeConfiguration,
+      );
+
+      expect((addNode.mock.calls[0][1] as any).ports).toEqual({
+        groups: nodeConfiguration.getNodePorts('process').groups,
+        items: [
+          { id: 'top', group: 'top', label: { text: 'HTTPS', position: { name: 'inside' } } },
+        ],
       });
     });
 
