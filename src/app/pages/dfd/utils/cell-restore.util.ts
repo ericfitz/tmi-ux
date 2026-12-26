@@ -169,6 +169,8 @@ function restoreEdgeProperties(edge: Edge, cell: Cell): void {
   if (cell.target && !sameTerminal(cell.target, edge.getTarget())) {
     edge.setTarget(cell.target as TerminalCellData);
   }
+  // As X6 does after a reconnect by hand: the ends decide which container holds the edge
+  edge.updateParent();
   if (cell['vertices'] !== undefined) {
     edge.setVertices((cell['vertices'] ?? []) as PointLike[]);
   }
