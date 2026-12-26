@@ -15,7 +15,10 @@ import { createTypedMockLoggerService } from '../../../../../testing/mocks';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { AppGraphOperationManager } from '../../application/services/app-graph-operation-manager.service';
 import { AppHistoryService } from '../../application/services/app-history.service';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { AppStateService } from '../../application/services/app-state.service';
+import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
+import { InfraX6ZOrderAdapter } from '../../infrastructure/adapters/infra-x6-z-order.adapter';
 import { registerCustomShapes } from '../../infrastructure/adapters/infra-x6-shape-definitions';
 import { ArchitectureIconService } from '../../infrastructure/services/architecture-icon.service';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
@@ -315,13 +318,18 @@ describe('DfdComponent history', () => {
       createTypedMockLoggerService(),
       partialMock({}),
       partialMock({}),
-      partialMock({ applyEmbeddingZIndexes: vi.fn(), updateConnectedEdgesZOrder: vi.fn() }),
-      partialMock({ updateAllEmbeddingAppearances: vi.fn() }),
+      partialMock<InfraX6ZOrderAdapter>({
+        applyEmbeddingZIndexes: vi.fn(),
+        updateConnectedEdgesZOrder: vi.fn(),
+      }),
+      partialMock<InfraX6EmbeddingAdapter>({ updateAllEmbeddingAppearances: vi.fn() }),
       partialMock({}),
       partialMock({}),
       partialMock({}),
       partialMock({}),
-      partialMock({ executeRemoteOperation: <T>(_graph: Graph, run: () => T): T => run() }),
+      partialMock<AppOperationStateManager>({
+        executeRemoteOperation: <T>(_graph: Graph, run: () => T): T => run(),
+      }),
       new InfraX6CoreOperationsService(createTypedMockLoggerService()),
     );
 

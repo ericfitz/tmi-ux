@@ -553,9 +553,9 @@ describe('DfdIconService', () => {
         layout,
       ).applyIconsOnLoad(loaded.graph);
 
-      expect(loaded.box.__attrs['icon']['refY'] === fitted.box.__attrs['icon']['refY']).toBe(
-        placed,
-      );
+      const iconTop = (cell: FakeCell): unknown =>
+        (cell.__attrs['icon'] as Record<string, unknown>)['refY'];
+      expect(iconTop(loaded.box) === iconTop(fitted.box)).toBe(placed);
       if (placed) expect(loaded.box.__attrs).toMatchObject(fitted.box.__attrs);
       expect(loaded.box.__size.width).toBe(fitted.box.__size.width + grown);
       expect(loaded.child.__pos).toEqual(fitted.child.__pos);
