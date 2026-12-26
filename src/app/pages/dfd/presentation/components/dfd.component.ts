@@ -2150,16 +2150,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
 
-    // The sender lays out its own change; doing it here too would record and
-    // broadcast the collaborator's change as this user's. Undo and redo restore
-    // the recorded layout.
-    const isReplaying = (): boolean => {
-      const { isApplyingRemoteChange, isApplyingUndoRedo } = this.appStateService.getCurrentState();
-      return isApplyingRemoteChange || isApplyingUndoRedo;
-    };
-
     const onParent = ({ node }: { node: any }): void => {
-      if (this._inLayoutCycle || isReplaying()) return;
+      if (this._inLayoutCycle) return;
+      // The sender lays out its own change; doing it here too would record and
+      // broadcast the collaborator's change as this user's. Undo and redo restore
+      // the recorded layout.
+      const { isApplyingRemoteChange, isApplyingUndoRedo } = this.appStateService.getCurrentState();
+      if (isApplyingRemoteChange || isApplyingUndoRedo) return;
       const newParent = node.getParent?.();
       if (newParent) {
         this._runLayoutCycle(newParent, 'ports');
@@ -2168,7 +2165,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // The user dragged a node out of a container: arrange what is left, or give an
     // empty container its size back. Not `change:parent`, which X6 sends before it
-    // updates the children. A deletion has no `ui` and leaves the other cells in place.
+    // updates the children. Only a drag has `ui`: a deletion, undo or remote change
+    // leaves the other cells in place.
     const onChildren = ({
       node,
       current,
@@ -2180,11 +2178,18 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       previous?: string[];
       options?: { ui?: boolean };
     }): void => {
-      if (!options?.ui || this._inLayoutCycle || isReplaying()) return;
-      if ((current?.length ?? 0) >= (previous?.length ?? 0)) return;
+      if (!options?.ui) return;
+      // X6 also takes an edge out when one of its ends leaves
+      const removedNode = previous?.some(
+        id => !current?.includes(id) && graph.getCellById(id)?.isNode(),
+      );
+      if (!removedNode) return;
       if (getLayoutChildren(node).length > 0) {
         this._runLayoutCycle(node, 'ports');
-      } else {
+      } else if (
+        this.userPreferencesService.getPreferences().autoLayoutEnabled &&
+        !isCellLayoutLocked(node)
+      ) {
         this.dfdIcon.revertAutoFit(node);
       }
     };

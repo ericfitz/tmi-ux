@@ -197,9 +197,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
         }
         this.embeddingAdapter.updateAllEmbeddingAppearances(graph);
         // Snapshots carry no port visibility; it follows from the edges
-        if (cellOperations.some(op => op.data?.['ports'] || isEdgeShape(op.data?.shape))) {
-          this.portState.onConnectionChange(graph);
-        }
+        this.portState.onConnectionChange(graph);
       });
     } catch (error) {
       this.logger.error('Failed to refresh embedding after remote operations', { error });

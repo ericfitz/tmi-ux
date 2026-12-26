@@ -72,6 +72,7 @@ function updateNode(
     updates,
   } as GraphOperation;
 }
+import { setCellParent } from '../utils/cell-restore.util';
 
 describe('undo/redo round trip', () => {
   let graph: Graph;
@@ -416,6 +417,18 @@ describe('undo/redo round trip', () => {
       await firstValueFrom(history.undo());
 
       expect(graph.getCellById('e').getParent()?.id).toBe('box');
+    });
+
+    it('puts an edge from a nested node into the container that holds both ends', () => {
+      const b = graph.getCellById('b');
+      box.unembed(b);
+      box.unembed(edge);
+      graph.getCellById('outer').unembed(box);
+
+      setCellParent(graph, 'b', 'outer');
+      setCellParent(graph, 'box', 'outer');
+
+      expect(edge.getParent()?.id).toBe('outer');
     });
 
     it('undoes past an edge whose end is gone for good', async () => {

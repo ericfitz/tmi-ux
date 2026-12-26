@@ -107,7 +107,7 @@ export function setCellParent(graph: Graph, nodeId: string, parentId: string | n
   node.setParent(null);
   parent?.embed(node);
   // As X6 does after a drag, so that the edges move with the container
-  graph.getConnectedEdges(node).forEach(edge => edge.updateParent());
+  graph.getConnectedEdges(node, { deep: true }).forEach(edge => edge.updateParent());
   return true;
 }
 

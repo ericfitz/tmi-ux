@@ -272,6 +272,23 @@ describe('DfdComponent history', () => {
     expect(box.getSize()).toEqual({ width: 200, height: 150 });
   });
 
+  it.each(['locked', 'emptied of an edge only'])('keeps the size of a container %s', async how => {
+    const inner = how === 'locked' ? a : graph.addEdge({ id: 'e', shape: 'flow' });
+    await given(() => {
+      box.addChild(a);
+      comp.dfdLayout.applyAutoLayout(box, graph);
+      box.unembed(a);
+      box.addChild(inner);
+      if (how === 'locked') box.setData({ _layoutLocked: true });
+      comp.subscribeToAutoLayoutTriggers();
+    });
+    const fitted = box.getSize();
+
+    box.unembed(inner, { ui: true });
+
+    expect(box.getSize()).toEqual(fitted);
+  });
+
   it('arranges a container that holds an edge between its nodes', async () => {
     await given(() => {
       box.addChild(a);
