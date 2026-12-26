@@ -601,7 +601,7 @@
         "classes": [],
         "context": "const message = this.transloco.translate('addons.invokeDialog.invocationQueued');",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 3084
+        "line": 3091
       }
     ]
   },
@@ -16706,7 +16706,7 @@
         "classes": [],
         "context": "disconnected: 'collaboration.soloTransition.disconnected',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 722
+        "line": 727
       }
     ]
   },
@@ -16730,7 +16730,7 @@
         "classes": [],
         "context": "ended_after_rejections: 'collaboration.soloTransition.endedAfterRejections',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 721
+        "line": 726
       }
     ]
   },
@@ -16754,7 +16754,7 @@
         "classes": [],
         "context": "ended_by_you: 'collaboration.soloTransition.endedByYou',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 720
+        "line": 725
       }
     ]
   },
@@ -16778,7 +16778,7 @@
         "classes": [],
         "context": "error: 'collaboration.soloTransition.error',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 723
+        "line": 728
       }
     ]
   },
@@ -16802,7 +16802,7 @@
         "classes": [],
         "context": "left: 'collaboration.soloTransition.left',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 718
+        "line": 723
       }
     ]
   },
@@ -16826,7 +16826,7 @@
         "classes": [],
         "context": "left_after_rejections: 'collaboration.soloTransition.leftAfterRejections',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 719
+        "line": 724
       }
     ]
   },
@@ -18870,6 +18870,18 @@
       },
       {
         "classes": [],
+        "context": "expect(showMessage).toHaveBeenCalledWith(message, 'common.close', { duration: 5000 });",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.spec.ts",
+        "line": 191
+      },
+      {
+        "classes": [],
+        "context": "this.translocoService.translate('common.close'),",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.ts",
+        "line": 253
+      },
+      {
+        "classes": [],
         "context": "'common.close',",
         "file": "src/app/pages/tm/tm-edit-threat-metadata.spec.ts",
         "line": 74
@@ -18884,7 +18896,13 @@
         "classes": [],
         "context": "this.transloco.translate('common.close'),",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 2073
+        "line": 1010
+      },
+      {
+        "classes": [],
+        "context": "this.transloco.translate('common.close'),",
+        "file": "src/app/pages/tm/tm-edit.component.ts",
+        "line": 2080
       },
       {
         "classes": [],
@@ -21369,7 +21387,7 @@
         "classes": [],
         "context": "this.transloco.translate('common.metadataLoadFailed'),",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 2072
+        "line": 2079
       }
     ]
   },
@@ -22037,13 +22055,13 @@
         "classes": [],
         "context": "expect(component.getSeverityLabel(null)).toBe('common.notSet');",
         "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.spec.ts",
-        "line": 98
+        "line": 101
       },
       {
         "classes": [],
         "context": "return this.translocoService.translate('common.notSet');",
         "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.ts",
-        "line": 79
+        "line": 81
       },
       {
         "classes": [],
@@ -22103,7 +22121,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.asset')}: ${asset.name} (${asset.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 2895
+        "line": 2902
       },
       {
         "classes": [],
@@ -22365,7 +22383,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.diagram')}: ${diagram.name} (${diagram.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 1994
+        "line": 2001
       },
       {
         "classes": [],
@@ -22437,7 +22455,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.document')}: ${document.name} (${document.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 1786
+        "line": 1793
       },
       {
         "classes": [],
@@ -22553,7 +22571,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.note')}: ${note.name} (${note.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 1747
+        "line": 1754
       },
       {
         "classes": [],
@@ -22861,7 +22879,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.repository')}: ${repository.name} (${repository.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 1425
+        "line": 1432
       },
       {
         "classes": [],
@@ -23279,7 +23297,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.threat')}: ${threat.name} (${threat.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 2042
+        "line": 2049
       },
       {
         "classes": [],
@@ -23354,7 +23372,7 @@
         "classes": [],
         "context": "objectName: `${this.transloco.translate('common.objectTypes.threatModel')}: ${this.threatModel.name} (${this.threatModel.id})`,",
         "file": "src/app/pages/tm/tm-edit.component.ts",
-        "line": 1949
+        "line": 1956
       },
       {
         "classes": [
@@ -38201,7 +38219,7 @@
         "classes": [],
         "context": "return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 584
+        "line": 589
       }
     ]
   },
@@ -49547,6 +49565,72 @@
       }
     ]
   },
+  "threatEditor.openFailed": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "['getThreatMetadata', 'threatEditor.openFailed'],",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.spec.ts",
+        "line": 182
+      },
+      {
+        "classes": [],
+        "context": "this.showError('threatEditor.openFailed');",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.ts",
+        "line": 126
+      },
+      {
+        "classes": [],
+        "context": "this.showError('threatEditor.openFailed');",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.ts",
+        "line": 164
+      },
+      {
+        "classes": [],
+        "context": "this.showError('threatEditor.openFailed');",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.ts",
+        "line": 185
+      }
+    ]
+  },
+  "threatEditor.saveFailed": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "['updateThreat', 'threatEditor.saveFailed'],",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.spec.ts",
+        "line": 183
+      },
+      {
+        "classes": [],
+        "context": "this.showError('threatEditor.saveFailed');",
+        "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.ts",
+        "line": 243
+      },
+      {
+        "classes": [],
+        "context": "this.transloco.translate('threatEditor.saveFailed'),",
+        "file": "src/app/pages/tm/tm-edit.component.ts",
+        "line": 1009
+      }
+    ]
+  },
   "threatEditor.sections.classification": {
     "ambiguous_word": false,
     "confidence": "high",
@@ -50595,13 +50679,13 @@
         "classes": [],
         "context": "// 'threatEditor.threatSeverity.high'; the identity-mock transloco",
         "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.spec.ts",
-        "line": 105
+        "line": 108
       },
       {
         "classes": [],
         "context": "expect(component.getSeverityLabel('high')).toBe('threatEditor.threatSeverity.high');",
         "file": "src/app/pages/tm/components/threats-dialog/threats-dialog.component.spec.ts",
-        "line": 107
+        "line": 110
       },
       {
         "classes": [],

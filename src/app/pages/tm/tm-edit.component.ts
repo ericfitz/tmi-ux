@@ -1003,7 +1003,14 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           }
           this.updateFrameworkControlState();
         },
-        error: error => this.logger.error('Failed to create threat', error),
+        error: error => {
+          this.logger.error('Failed to create threat', error);
+          this.snackBar.open(
+            this.transloco.translate('threatEditor.saveFailed'),
+            this.transloco.translate('common.close'),
+            { duration: 5000 },
+          );
+        },
       }),
     );
   }

@@ -2014,6 +2014,8 @@
     "notAssociatedWithAsset": "ไม่เกี่ยวข้องกับทรัพย์สิน",
     "notAssociatedWithCell": "ไม่เกี่ยวข้องกับเซลล์",
     "notAssociatedWithDiagram": "ไม่เกี่ยวข้องกับแผนภาพ",
+    "openFailed": "ไม่สามารถเปิดตัวแก้ไขภัยคุกคามได้ ลองอีกครั้ง",
+    "saveFailed": "ไม่สามารถบันทึกภัยคุกคามได้ การเปลี่ยนแปลงของคุณจึงสูญหาย ลองอีกครั้ง",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

@@ -2017,6 +2017,8 @@
     "notAssociatedWithAsset": "کسی اثاثے سے منسلک نہیں۔",
     "notAssociatedWithCell": "کسی سیل سے منسلک نہیں",
     "notAssociatedWithDiagram": "کسی خاکے سے منسلک نہیں",
+    "openFailed": "خطرہ ایڈیٹر نہیں کھل سکا۔ دوبارہ کوشش کریں۔",
+    "saveFailed": "خطرہ محفوظ نہیں ہو سکا، اس لیے آپ کی تبدیلیاں ضائع ہو گئیں۔ دوبارہ کوشش کریں۔",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

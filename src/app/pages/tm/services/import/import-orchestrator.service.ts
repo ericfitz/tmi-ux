@@ -208,9 +208,9 @@ export class ImportOrchestratorService {
           m => deps.updateThreatModelMetadata(threatModel.id, m),
           summary,
         ).pipe(
-          map(saved => ({
+          map(() => ({
             success: true,
-            data: saved ? { ...threatModel, metadata } : threatModel,
+            data: threatModel,
           })),
         );
       }),
@@ -226,23 +226,22 @@ export class ImportOrchestratorService {
 
   /**
    * Saves the metadata of an imported object. A failure does not stop the import,
-   * but is reported in the summary. Emits whether metadata was saved.
+   * but is reported in the summary.
    */
   private _saveMetadata(
     label: string,
     metadata: Metadata[] | undefined,
     save: (metadata: Metadata[]) => Observable<Metadata[]>,
     summary: ImportSummary,
-  ): Observable<boolean> {
+  ): Observable<unknown> {
     if (!metadata?.length) {
-      return of(false);
+      return of(undefined);
     }
     return save(metadata).pipe(
-      map(() => true),
       catchError(error => {
         this._logger.warn(`Failed to import ${label} metadata`, error);
         summary.errors.push(`${label} metadata import failed: ${getErrorMessage(error)}`);
-        return of(false);
+        return of(undefined);
       }),
     );
   }
@@ -716,24 +715,19 @@ export class ImportOrchestratorService {
                 switchMap(() => throwError(() => updateError)),
               );
             }),
-            switchMap(updatedDiagram => {
-              return this._saveMetadata(
-                'Diagram',
-                metadata,
-                m => deps.updateDiagramMetadata(threatModelId, created.id, m),
-                summary,
-              ).pipe(map(() => ({ success: true, data: updatedDiagram, originalId })));
-            }),
           );
         }
 
-        return this._saveMetadata(
+        return of(created);
+      }),
+      switchMap(saved =>
+        this._saveMetadata(
           'Diagram',
           metadata,
-          m => deps.updateDiagramMetadata(threatModelId, created.id, m),
+          m => deps.updateDiagramMetadata(threatModelId, saved.id, m),
           summary,
-        ).pipe(map(() => ({ success: true, data: created, originalId })));
-      }),
+        ).pipe(map(() => ({ success: true, data: saved, originalId }))),
+      ),
       // Only imported diagrams are mapped, so threats never point at a removed one
       tap(result => {
         if (originalId) {

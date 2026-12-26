@@ -579,6 +579,11 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
     return this.showPreset('embeddingValidationError', message);
   }
 
+  /** Tell the user that the threat editor did not open, or that a threat was not saved */
+  showThreatError(key: 'openFailed' | 'saveFailed'): Observable<void> {
+    return this.showPreset('error', this._transloco.translate(`threatEditor.${key}`));
+  }
+
   /** Tell the user that the diagram did not load, so it cannot be edited */
   showDiagramLoadFailed(): Observable<void> {
     return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {

@@ -1,5 +1,6 @@
 import { Component, Inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTable, MatTableDataSource } from '@angular/material/table';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { forkJoin, take } from 'rxjs';
@@ -60,6 +61,7 @@ export class ThreatsDialogComponent implements OnInit {
     private threatModelService: ThreatModelService,
     private frameworkService: FrameworkService,
     private translocoService: TranslocoService,
+    private snackBar: MatSnackBar,
   ) {}
 
   ngOnInit(): void {
@@ -121,6 +123,7 @@ export class ThreatsDialogComponent implements OnInit {
         next: threatModel => {
           if (!threatModel) {
             this.logger.error('Threat model not found for edit', { id: this.data.threatModelId });
+            this.showError('threatEditor.openFailed');
             return;
           }
 
@@ -158,6 +161,7 @@ export class ThreatsDialogComponent implements OnInit {
         },
         error: error => {
           this.logger.error('Failed to load threat model for edit', error);
+          this.showError('threatEditor.openFailed');
         },
       });
   }
@@ -176,7 +180,10 @@ export class ThreatsDialogComponent implements OnInit {
       .subscribe({
         next: ({ metadata, assets }) =>
           this.openThreatEditorDialogWith({ ...threat, metadata }, assets, framework),
-        error: error => this.logger.error('Failed to load threat metadata for edit', error),
+        error: error => {
+          this.logger.error('Failed to load threat metadata or assets for edit', error);
+          this.showError('threatEditor.openFailed');
+        },
       });
   }
 
@@ -233,10 +240,19 @@ export class ThreatsDialogComponent implements OnInit {
             },
             error: error => {
               this.logger.error('Failed to update threat', error);
+              this.showError('threatEditor.saveFailed');
             },
           });
       }
     });
+  }
+
+  private showError(key: string): void {
+    this.snackBar.open(
+      this.translocoService.translate(key),
+      this.translocoService.translate('common.close'),
+      { duration: 5000 },
+    );
   }
 
   /**

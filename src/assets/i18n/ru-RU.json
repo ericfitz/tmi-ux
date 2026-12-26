@@ -2023,6 +2023,8 @@
     "notAssociatedWithAsset": "Не связано с активом.",
     "notAssociatedWithCell": "Не связано с ячейкой",
     "notAssociatedWithDiagram": "Не связано с диаграммой",
+    "openFailed": "Не удалось открыть редактор угроз. Повторите попытку.",
+    "saveFailed": "Не удалось сохранить угрозу, поэтому ваши изменения потеряны. Повторите попытку.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

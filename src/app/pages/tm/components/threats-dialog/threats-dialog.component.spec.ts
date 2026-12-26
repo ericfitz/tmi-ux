@@ -17,6 +17,7 @@ describe('ThreatsDialogComponent', () => {
   let mockThreatModelService: Record<string, ReturnType<typeof vi.fn>>;
   let mockFrameworkService: Record<string, ReturnType<typeof vi.fn>>;
   let mockTransloco: TranslocoService;
+  let showMessage: ReturnType<typeof vi.fn>;
 
   function makeThreat(id: string, overrides: Partial<Threat> = {}): Threat {
     return {
@@ -40,6 +41,7 @@ describe('ThreatsDialogComponent', () => {
       mockThreatModelService as never,
       mockFrameworkService as never,
       mockTransloco,
+      { open: showMessage } as never,
     );
     component.ngOnInit();
     return component;
@@ -55,6 +57,7 @@ describe('ThreatsDialogComponent', () => {
       error: vi.fn(),
     };
     mockDialog = { open: vi.fn() };
+    showMessage = vi.fn();
     mockThreatModelService = { getThreatModelById: vi.fn(), updateThreat: vi.fn() };
     mockFrameworkService = { loadAllFrameworks: vi.fn() };
     mockTransloco = {
@@ -173,6 +176,19 @@ describe('ThreatsDialogComponent', () => {
           }),
         }),
       );
+    });
+
+    it.each([
+      ['getThreatMetadata', 'threatEditor.openFailed'],
+      ['updateThreat', 'threatEditor.saveFailed'],
+    ])('tells the user when %s fails', (request, message) => {
+      mockThreatModelService[request].mockReturnValue(throwError(() => new Error('boom')));
+      mockDialog.open.mockReturnValue({ afterClosed: () => of({ name: 'Renamed' }) });
+      const threat = makeThreat('t1');
+
+      build({ threats: [threat], threatModelId: 'tm-1' }).editThreat(threat);
+
+      expect(showMessage).toHaveBeenCalledWith(message, 'common.close', { duration: 5000 });
     });
 
     it('sends the stored metadata, not the empty list copy, when saving an edit', () => {

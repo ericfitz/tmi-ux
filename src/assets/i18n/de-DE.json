@@ -2017,6 +2017,8 @@
     "notAssociatedWithAsset": "Nicht mit einem Asset verknüpft.",
     "notAssociatedWithCell": "Nicht mit einer Zelle verknüpft",
     "notAssociatedWithDiagram": "Nicht mit einem Diagramm verknüpft",
+    "openFailed": "Der Bedrohungseditor konnte nicht geöffnet werden. Versuchen Sie es erneut.",
+    "saveFailed": "Die Bedrohung konnte nicht gespeichert werden, daher sind Ihre Änderungen verloren gegangen. Versuchen Sie es erneut.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

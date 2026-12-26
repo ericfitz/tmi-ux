@@ -2017,6 +2017,8 @@
     "notAssociatedWithAsset": "কোনো সম্পদের সাথে সংযুক্ত নয়।",
     "notAssociatedWithCell": "কোনো সেলের সাথে সংযুক্ত নয়",
     "notAssociatedWithDiagram": "কোনো ডায়াগ্রামের সাথে সংযুক্ত নয়",
+    "openFailed": "হুমকি সম্পাদক খোলা যায়নি। আবার চেষ্টা করুন।",
+    "saveFailed": "হুমকিটি সংরক্ষণ করা যায়নি, তাই আপনার পরিবর্তনগুলি হারিয়ে গেছে। আবার চেষ্টা করুন।",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

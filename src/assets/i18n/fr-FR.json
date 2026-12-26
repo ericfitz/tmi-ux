@@ -2020,6 +2020,8 @@
     "notAssociatedWithAsset": "Non associé à un actif.",
     "notAssociatedWithCell": "Non associé à une cellule",
     "notAssociatedWithDiagram": "Non associé à un diagramme",
+    "openFailed": "Impossible d'ouvrir l'éditeur de menaces. Réessayez.",
+    "saveFailed": "Impossible d'enregistrer la menace ; vos modifications ont donc été perdues. Réessayez.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

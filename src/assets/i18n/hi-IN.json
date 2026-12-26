@@ -2019,6 +2019,8 @@
     "notAssociatedWithAsset": "किसी संपत्ति से संबद्ध नहीं।",
     "notAssociatedWithCell": "किसी सेल से संबद्ध नहीं",
     "notAssociatedWithDiagram": "किसी आरेख से संबद्ध नहीं",
+    "openFailed": "खतरा संपादक नहीं खुल सका। फिर से कोशिश करें।",
+    "saveFailed": "खतरा सहेजा नहीं जा सका, इसलिए आपके बदलाव खो गए। फिर से कोशिश करें।",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

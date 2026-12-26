@@ -2049,6 +2049,8 @@
     "notAssociatedWithAsset": "Não associado a um ativo.",
     "notAssociatedWithCell": "Não associado a uma célula",
     "notAssociatedWithDiagram": "Não associado a um diagrama",
+    "openFailed": "Não foi possível abrir o editor de ameaças. Tente novamente.",
+    "saveFailed": "Não foi possível salvar a ameaça, por isso suas alterações foram perdidas. Tente novamente.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

@@ -2020,6 +2020,8 @@
     "notAssociatedWithAsset": "No asociado con un activo.",
     "notAssociatedWithCell": "No asociado con una celda",
     "notAssociatedWithDiagram": "No asociado con un diagrama",
+    "openFailed": "No se pudo abrir el editor de amenazas. Inténtelo de nuevo.",
+    "saveFailed": "No se pudo guardar la amenaza, por lo que se perdieron sus cambios. Inténtelo de nuevo.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

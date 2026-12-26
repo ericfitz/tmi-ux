@@ -2016,6 +2016,8 @@
     "notAssociatedWithAsset": "アセットに関連付けられていません。",
     "notAssociatedWithCell": "セルに関連付けられていません",
     "notAssociatedWithDiagram": "ダイアグラムに関連付けられていません",
+    "openFailed": "脅威エディターを開けませんでした。もう一度お試しください。",
+    "saveFailed": "脅威を保存できなかったため、変更内容は失われました。もう一度お試しください。",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",
