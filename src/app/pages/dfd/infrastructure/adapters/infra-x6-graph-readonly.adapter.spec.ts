@@ -10,8 +10,10 @@ import '@angular/compiler';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Graph } from '@antv/x6';
 import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
+import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { InfraPortStateService } from '../services/infra-port-state.service';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
 
@@ -105,8 +107,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     // Create mock services
     mockLogger = createTypedMockLoggerService();
     mockSelectionAdapter = {
-      disableSelection: vi.fn(),
-      enableSelection: vi.fn(),
+      setResizingEnabled: vi.fn(),
       initializePlugins: vi.fn(),
       setNodeService: vi.fn(),
       setPortStateManager: vi.fn(),
@@ -186,17 +187,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       expect(interacting['magnetConnectable']).toBe(true);
     });
 
-    it('should disable selection when entering read-only mode', () => {
-      adapter.setReadOnlyMode(true);
-      expect(mockSelectionAdapter.disableSelection).toHaveBeenCalledWith(graph);
-    });
-
-    it('should re-enable selection when exiting read-only mode', () => {
-      adapter.setReadOnlyMode(true);
-      adapter.setReadOnlyMode(false);
-      expect(mockSelectionAdapter.enableSelection).toHaveBeenCalledWith(graph);
-    });
-
     it('should disable keyboard handling when entering read-only mode', () => {
       adapter.setReadOnlyMode(true);
       expect(mockKeyboardHandler.cleanup).toHaveBeenCalled();
@@ -224,10 +214,10 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         width: 80,
         height: 40,
       });
-      const removeToolSpy = vi.spyOn(node, 'removeTool');
+      node.addTools(['boundary']);
 
       adapter.setReadOnlyMode(true);
-      expect(removeToolSpy).toHaveBeenCalledWith('*');
+      expect(node.hasTools()).toBe(false);
     });
 
     it('should set internal _readOnly flag', () => {
@@ -238,11 +228,45 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       expect(adapter['_readOnly']).toBe(false);
     });
 
-    it('should throw if graph is not initialized', () => {
+    it('does nothing but warn if the graph is not initialized', () => {
       adapter['_graph'] = null;
-      expect(() => adapter.setReadOnlyMode(true)).toThrow(
-        'Graph not initialized. Call initialize() first.',
+      adapter.setReadOnlyMode(true);
+      expect(mockLogger.warn).toHaveBeenCalled();
+    });
+
+    it('lets a reader select a node, without resize handles or editing tools', () => {
+      const selection = new InfraX6SelectionAdapter(
+        mockLogger,
+        partialMock({}),
+        partialMock<AppOperationStateManager>({ executeVisualEffect: vi.fn() }),
+        partialMock({}),
+        partialMock({}),
       );
+      for (const name of ['initializePlugins', 'setResizingEnabled'] as const) {
+        mockSelectionAdapter[name] = selection[name].bind(selection);
+      }
+      mockSelectionAdapter.setupSelectionEvents = vi.fn();
+      adapter['_setupPlugins']();
+      const node = graph.addNode({ x: 100, y: 100, width: 80, height: 40 });
+      const click = (): { handles: number; tools: boolean; selected: boolean } => {
+        graph.cleanSelection();
+        graph.select(node);
+        graph.trigger('node:click', { node });
+        const view = graph.findViewByCell(node)!;
+        view.addTools({ items: ['boundary'] });
+        return {
+          handles: container.querySelectorAll('.x6-widget-transform').length,
+          tools: view.hasTools(),
+          selected: graph.isSelected(node),
+        };
+      };
+      expect(click()).toEqual({ handles: 1, tools: true, selected: true });
+
+      adapter.setReadOnlyMode(true);
+      expect(click()).toEqual({ handles: 0, tools: false, selected: true });
+
+      adapter.setReadOnlyMode(false);
+      expect(click()).toEqual({ handles: 1, tools: true, selected: true });
     });
   });
 

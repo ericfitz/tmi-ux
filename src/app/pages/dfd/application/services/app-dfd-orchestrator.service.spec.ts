@@ -406,6 +406,26 @@ describe('AppDfdOrchestrator', () => {
       });
     });
 
+    it('makes the canvas read-only for a reader before the diagram loads', () => {
+      service.initialize({ ...initParams, readOnly: true }).subscribe();
+      expect(mockDfdFacade.setReadOnlyMode).toHaveBeenCalledWith(true);
+    });
+
+    it('leaves the canvas editable for a writer', () => {
+      service.initialize(initParams).subscribe();
+      expect(mockDfdFacade.setReadOnlyMode).not.toHaveBeenCalled();
+    });
+
+    it('reports a start that throws as an error', () => {
+      mockDfdFacade.initializeGraph.mockImplementation(() => {
+        throw new Error('no canvas');
+      });
+      const error = vi.fn();
+      service.initialize(initParams).subscribe({ error });
+      expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'no canvas' }));
+      expect(service.getState().loading).toBe(false);
+    });
+
     it('should handle collaboration mode', () => {
       const collabParams = { ...initParams, joinCollaboration: true };
 

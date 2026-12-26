@@ -16710,6 +16710,24 @@
       }
     ]
   },
+  "collaboration.soloTransition.endFailed": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "end_failed: 'collaboration.soloTransition.endFailed',",
+        "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
+        "line": 722
+      }
+    ]
+  },
   "collaboration.soloTransition.endedAfterRejections": {
     "ambiguous_word": false,
     "confidence": "high",

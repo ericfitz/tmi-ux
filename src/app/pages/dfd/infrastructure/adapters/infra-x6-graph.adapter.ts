@@ -16,7 +16,7 @@
  * - Coordinates with domain services for business logic integration
  * - Provides cell manipulation methods with proper error handling
  * - Implements clipboard operations and keyboard shortcut handling
- * - Manages graph plugins (snapline, transform, history, export)
+ * - Manages graph plugins (snapline, history, export)
  */
 
 import { Injectable, Injector } from '@angular/core';
@@ -28,7 +28,6 @@ import {
   Cell,
   Export,
   Snapline,
-  Transform,
   Clipboard,
   EdgeViewEventArgs,
   TerminalCellData,
@@ -1286,7 +1285,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Check if the graph has the use method (not available in test mocks)
     if (typeof this._graph.use === 'function') {
-      // Selection plugin is initialized by InfraX6SelectionAdapter to avoid duplication
+      // InfraX6SelectionAdapter adds the Selection and Transform plugins
 
       // Enable snapline plugin with red color
       this._graph.use(
@@ -1294,23 +1293,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           enabled: true,
           sharp: true,
           className: 'dfd-snapline-red',
-        }),
-      );
-
-      // Enable transform plugin for resizing
-      this._graph.use(
-        new Transform({
-          resizing: {
-            enabled: true,
-            minWidth: 40,
-            minHeight: 30,
-            maxWidth: Number.MAX_SAFE_INTEGER,
-            maxHeight: Number.MAX_SAFE_INTEGER,
-            orthogonal: false,
-            restrict: false,
-            preserveAspectRatio: false,
-          },
-          rotating: false,
         }),
       );
 
@@ -1658,7 +1640,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    * programmatic updates from remote collaborators
    */
   setReadOnlyMode(readOnly: boolean): void {
-    const graph = this.getGraph();
+    const graph = this._graph;
     if (!graph) {
       this.logger.warn('Cannot set read-only mode: graph not initialized');
       return;
@@ -1667,8 +1649,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     this._readOnly = readOnly;
 
     if (readOnly) {
-      // Disable selection via the selection adapter
-      this._selectionAdapter.disableSelection(graph);
+      // Selection stays on: readers need it to see the metadata and threats of a cell
+      this._selectionAdapter.setResizingEnabled(false);
 
       // Disable keyboard handling
       this._keyboardHandler.cleanup();
@@ -1684,6 +1666,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         vertexAddable: false,
         vertexDeletable: false,
         magnetConnectable: false,
+        toolsAddable: false,
       };
 
       // Remove resize/transform handles from any selected nodes
@@ -1691,13 +1674,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
       // Remove all editing tools from cells
       graph.getCells().forEach(cell => {
-        cell.removeTool('*');
+        cell.removeTools();
       });
 
       this.logger.info('Graph set to read-only mode');
     } else {
-      // Re-enable selection via the selection adapter
-      this._selectionAdapter.enableSelection(graph);
+      this._selectionAdapter.setResizingEnabled(true);
 
       // Re-enable keyboard handling
       this._keyboardHandler.setupKeyboardHandling(graph);

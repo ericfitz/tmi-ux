@@ -809,6 +809,7 @@
     },
     "soloTransition": {
       "disconnected": "Die Zusammenarbeitssitzung wurde beendet oder die Verbindung unterbrochen—Sie arbeiten jetzt allein. Sie können über die Zusammenarbeitsschaltfläche wieder beitreten.",
+      "endFailed": "Die Zusammenarbeitssitzung konnte nicht beendet werden und ist für die anderen möglicherweise noch aktiv—Sie arbeiten jetzt allein.",
       "endedAfterRejections": "Die Zusammenarbeitssitzung wurde für alle beendet, weil der Server mehrere Ihrer Änderungen abgelehnt hat—Sie arbeiten jetzt allein. Das Diagramm wurde neu geladen.",
       "endedByYou": "Sie haben die Zusammenarbeitssitzung beendet—Sie arbeiten jetzt allein.",
       "error": "Die Zusammenarbeitssitzung wurde aufgrund eines Fehlers beendet—Sie arbeiten jetzt allein.",

@@ -782,7 +782,9 @@ describe('DfdCollaborationService', () => {
       service.endCollaboration().subscribe({ error: () => (errored = true) });
       expect(errored).toBe(true);
       expect(mockRouter.navigate).not.toHaveBeenCalled();
-      expect(mockNotificationService.showSoloTransition).toHaveBeenCalledWith('ended_by_you');
+      expect(mockNotificationService.showSoloTransition).toHaveBeenCalledExactlyOnceWith(
+        'end_failed',
+      );
     });
 
     it('unexpected disconnect stays on the page and shows the disconnected message', () => {

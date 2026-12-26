@@ -741,8 +741,7 @@ export class DfdCollaborationService implements OnDestroy {
             isPresenterModeActive: false,
           });
 
-          // Show solo transition notification even on error
-          this._notificationService?.showSoloTransition(reason).subscribe();
+          this._notificationService?.showSoloTransition('end_failed').subscribe();
 
           return throwError(() => error);
         }),

@@ -724,6 +724,7 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
       left_after_rejections: 'collaboration.soloTransition.leftAfterRejections',
       ended_by_you: 'collaboration.soloTransition.endedByYou',
       ended_after_rejections: 'collaboration.soloTransition.endedAfterRejections',
+      end_failed: 'collaboration.soloTransition.endFailed',
       disconnected: 'collaboration.soloTransition.disconnected',
       error: 'collaboration.soloTransition.error',
     };
@@ -732,7 +733,8 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
     if (
       reason === 'disconnected' ||
       reason === 'left_after_rejections' ||
-      reason === 'ended_after_rejections'
+      reason === 'ended_after_rejections' ||
+      reason === 'end_failed'
     ) {
       // Warning level with extended duration: the user did not choose this, and the message
       // is long and needs time to read.

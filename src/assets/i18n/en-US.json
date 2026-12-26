@@ -948,6 +948,7 @@
     },
     "soloTransition": {
       "disconnected": "The collaboration session ended or the connection was lost — you're now working solo. You can rejoin from the collaboration button.",
+      "endFailed": "Couldn't end the collaboration session, so it may still be active for the others — you're now working solo.",
       "endedAfterRejections": "The collaboration session ended for everyone because the server rejected several of your edits — you're now working solo. The diagram was reloaded.",
       "endedByYou": "You ended the collaboration session — you're now working solo.",
       "error": "The collaboration session ended due to an error — you're now working solo.",

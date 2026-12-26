@@ -807,6 +807,7 @@
     },
     "soloTransition": {
       "disconnected": "Sesi kolaborasi berakhir atau koneksi terputus — Anda sekarang bekerja sendiri. Anda dapat bergabung kembali melalui tombol kolaborasi.",
+      "endFailed": "Sesi kolaborasi tidak dapat diakhiri, sehingga mungkin masih aktif bagi yang lain — Anda sekarang bekerja sendiri.",
       "endedAfterRejections": "Sesi kolaborasi berakhir untuk semua orang karena server menolak beberapa perubahan Anda — Anda sekarang bekerja sendiri. Diagram telah dimuat ulang.",
       "endedByYou": "Anda mengakhiri sesi kolaborasi — Anda sekarang bekerja sendiri.",
       "error": "Sesi kolaborasi berakhir karena kesalahan — Anda sekarang bekerja sendiri.",

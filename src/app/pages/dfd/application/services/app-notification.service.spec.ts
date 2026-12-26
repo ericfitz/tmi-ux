@@ -190,6 +190,7 @@ describe('AppNotificationService', () => {
     it.each([
       ['left_after_rejections', 'collaboration.soloTransition.leftAfterRejections'],
       ['ended_after_rejections', 'collaboration.soloTransition.endedAfterRejections'],
+      ['end_failed', 'collaboration.soloTransition.endFailed'],
     ] as const)('should show a warning-level snackbar for the "%s" reason', (reason, key) => {
       service.showSoloTransition(reason).subscribe();
 
