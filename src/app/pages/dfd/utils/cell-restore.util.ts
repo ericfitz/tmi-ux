@@ -47,6 +47,16 @@ export function changedCellProperties(snapshot: Cell, other: Cell): Cell {
   return changed;
 }
 
+/** Whether the snapshot is of an edge that ends at a node that is not in the graph. */
+export function isEndMissing(graph: Graph, cell: Cell): boolean {
+  return (
+    isEdgeShape(cell.shape) &&
+    [cell.source, cell.target].some(
+      end => end && !graph.getCellById(terminalNodeId(end) ?? '')?.isNode(),
+    )
+  );
+}
+
 /**
  * Add the cell, or overwrite the properties of the existing cell that the
  * snapshot carries. Null clears a property; a missing one is left alone. The
@@ -60,13 +70,8 @@ export function changedCellProperties(snapshot: Cell, other: Cell): Cell {
 export function restoreCell(graph: Graph, snapshot: Cell): void {
   // Clone: the X6 store keeps the objects it is given and edits them in place.
   const cell = normalizeCellFormat(ObjectExt.cloneDeep(snapshot));
-  if (isEdgeShape(cell.shape)) {
-    for (const end of ['source', 'target'] as const) {
-      const nodeId = terminalNodeId(cell[end]);
-      if (cell[end] && !(nodeId && graph.getCellById(nodeId)?.isNode())) {
-        throw new Error(`Edge ${cell.id}: ${end} node not found: ${nodeId}`);
-      }
-    }
+  if (isEndMissing(graph, cell)) {
+    throw new Error(`Edge ${cell.id}: its source or target node is not in the graph`);
   }
 
   const existing = graph.getCellById(cell.id);
@@ -101,6 +106,8 @@ export function setCellParent(graph: Graph, nodeId: string, parentId: string | n
   // unembed() does nothing for a parent that does not list the node as a child
   node.setParent(null);
   parent?.embed(node);
+  // As X6 does after a drag, so that the edges move with the container
+  graph.getConnectedEdges(node, { deep: true }).forEach(edge => edge.updateParent());
   return true;
 }
 

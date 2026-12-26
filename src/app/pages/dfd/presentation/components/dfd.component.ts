@@ -129,7 +129,7 @@ import { ThreatsDialogData } from '../../../tm/components/threats-dialog/threats
 import { environment } from '../../../../../environments/environment';
 import { DfdDialogService } from '../services/dfd-dialog.service';
 import { DfdCommandService } from '../services/dfd-command.service';
-import { DfdLayoutService } from '../services/dfd-layout.service';
+import { DfdLayoutService, getLayoutChildren } from '../services/dfd-layout.service';
 import { DfdIconService } from '../services/dfd-icon.service';
 import { DfdStylingService } from '../services/dfd-styling.service';
 import { GraphOperation } from '../../types/graph-operation.types';
@@ -2150,7 +2150,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
 
-    const onParent = ({ node, previous }: { node: any; previous: any }): void => {
+    const onParent = ({ node }: { node: any }): void => {
       if (this._inLayoutCycle) return;
       // The sender lays out its own change; doing it here too would record and
       // broadcast the collaborator's change as this user's. Undo and redo restore
@@ -2161,20 +2161,36 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       if (newParent) {
         this._runLayoutCycle(newParent, 'ports');
       }
-      // Also re-evaluate the previous parent in case it became empty (revert
-      // from container fit) or now has fewer children (re-pack). x6 hands us
-      // the previous parent as a Node reference, not an ID.
-      const oldParent = previous ?? null;
-      if (oldParent && oldParent !== newParent) {
-        const oldData = oldParent.getData?.() ?? {};
-        const remainingLayoutChildren = ((oldParent.getChildren?.() ?? []) as any[]).filter(
-          c => c.shape !== 'text-box',
-        );
-        if (remainingLayoutChildren.length > 0) {
-          this._runLayoutCycle(oldParent, 'ports');
-        } else if (oldData._archAutoFit) {
-          this.dfdIcon.revertAutoFit(oldParent);
-        }
+    };
+
+    // The user dragged a node out of a container: arrange what is left, or give an
+    // empty container its size back. Not `change:parent`, which X6 sends before it
+    // updates the children. Only a drag has `ui`: a deletion, undo or remote change
+    // leaves the other cells in place.
+    const onChildren = ({
+      node,
+      current,
+      previous,
+      options,
+    }: {
+      node: any;
+      current?: string[];
+      previous?: string[];
+      options?: { ui?: boolean };
+    }): void => {
+      if (!options?.ui) return;
+      // X6 also takes an edge out when one of its ends leaves
+      const removedNode = previous?.some(
+        id => !current?.includes(id) && graph.getCellById(id)?.isNode(),
+      );
+      if (!removedNode) return;
+      if (getLayoutChildren(node).length > 0) {
+        this._runLayoutCycle(node, 'ports');
+      } else if (
+        this.userPreferencesService.getPreferences().autoLayoutEnabled &&
+        !isCellLayoutLocked(node)
+      ) {
+        this.dfdIcon.revertAutoFit(node);
       }
     };
 
@@ -2202,11 +2218,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     };
 
     graph.on('node:change:parent', onParent);
+    graph.on('node:change:children', onChildren);
     graph.on('node:moved', onMoved);
     graph.on('node:resized', onResized);
 
     this._destroy$.subscribe(() => {
       graph.off('node:change:parent', onParent);
+      graph.off('node:change:children', onChildren);
       graph.off('node:moved', onMoved);
       graph.off('node:resized', onResized);
     });

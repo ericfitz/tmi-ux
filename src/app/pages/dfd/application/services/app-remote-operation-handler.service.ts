@@ -22,6 +22,7 @@ import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { DfdIconService } from '../../presentation/services/dfd-icon.service';
 import { PortLabelPosition } from '../../presentation/components/port-label-popover/port-label-popover.component';
 import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
+import { InfraPortStateService } from '../../infrastructure/services/infra-port-state.service';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
@@ -77,6 +78,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
     private readonly embeddingAdapter: InfraX6EmbeddingAdapter,
     private readonly nodeConfiguration: InfraNodeConfigurationService,
     private readonly historyService: AppHistoryService,
+    private readonly portState: InfraPortStateService,
   ) {
     // this.logger.debugComponent('AppRemoteOperationHandler', 'constructed');
   }
@@ -194,6 +196,8 @@ export class AppRemoteOperationHandler implements OnDestroy {
           this._applyRemoteParent(graph, cellOperation);
         }
         this.embeddingAdapter.updateAllEmbeddingAppearances(graph);
+        // Snapshots carry no port visibility; it follows from the edges
+        this.portState.onConnectionChange(graph);
       });
     } catch (error) {
       this.logger.error('Failed to refresh embedding after remote operations', { error });
@@ -408,8 +412,10 @@ export class AppRemoteOperationHandler implements OnDestroy {
     for (const key of ['parent', 'children', 'router', 'connector', 'defaultLabel']) {
       delete snapshot[key];
     }
-    if (snapshot['ports']) {
-      snapshot['ports'] = this._toPorts(data.shape, snapshot['ports']);
+    const portItems = (snapshot['ports'] as { items?: RemotePort[] } | undefined)?.items;
+    delete snapshot['ports'];
+    if (Array.isArray(portItems)) {
+      snapshot['ports'] = this._toPorts(data.shape, portItems);
     }
     // Senders omit empty vertices and labels from a whole edge
     if (isEdgeShape(data.shape) && data.attrs) {
@@ -420,7 +426,7 @@ export class AppRemoteOperationHandler implements OnDestroy {
   }
 
   /** Remote port items reduced to id, group and label; the groups are this client's own. */
-  private _toPorts(shape: string, { items = [] }: { items?: RemotePort[] }): unknown {
+  private _toPorts(shape: string, items: RemotePort[]): unknown {
     return {
       groups: this.nodeConfiguration.getNodePorts(shape).groups,
       items: items.map(({ id, group, label }) => ({
