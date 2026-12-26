@@ -472,29 +472,10 @@ export class InfraX6SelectionAdapter {
     });
   }
 
-  /**
-   * Enable selection mode
-   */
-  enableSelection(graph: Graph): void {
-    if (this.selectionPlugin) {
-      this.selectionPlugin.enable();
-      this.transformPlugin?.enable();
-      graph.enableSelection();
-      this.logger.debugComponent('InfraX6SelectionAdapter', 'Selection mode enabled');
-    }
-  }
-
-  /**
-   * Disable selection mode, and with it the handles that resize a clicked node
-   */
-  disableSelection(graph: Graph): void {
-    if (this.selectionPlugin) {
-      this.selectionPlugin.disable();
-      this.transformPlugin?.disable();
-      graph.disableSelection();
-      this.clearSelection(graph);
-      this.logger.debugComponent('InfraX6SelectionAdapter', 'Selection mode disabled');
-    }
+  /** Whether clicking a node shows the handles that resize it */
+  setResizingEnabled(enabled: boolean): void {
+    if (enabled) this.transformPlugin?.enable();
+    else this.transformPlugin?.disable();
   }
 
   /**

@@ -211,7 +211,7 @@ export class AppDfdOrchestrator implements OnDestroy {
     this._containerElement = params.containerElement;
     this._autoSaveEnabled = params.autoSaveMode === 'auto';
 
-    return this._performInitialization(params).pipe(
+    return defer(() => this._performInitialization(params)).pipe(
       tap(() => {
         this._updateState({
           initialized: true,
@@ -1145,6 +1145,7 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _performInitialization(params: DfdInitializationParams): Observable<boolean> {
     // Initialize the graph through the infrastructure facade instead of creating our own
     this.dfdInfrastructure.initializeGraph(params.containerElement);
+    if (params.readOnly) this.dfdInfrastructure.setReadOnlyMode(true);
 
     // Initialize WebSocket message handlers for collaboration
     // this.logger.info('Initializing WebSocket message handlers');

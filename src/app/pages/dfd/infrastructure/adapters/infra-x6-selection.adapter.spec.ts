@@ -9,7 +9,7 @@
 import '@angular/compiler';
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { Graph, Node, Edge, Selection } from '@antv/x6';
+import { Graph, Node, Edge } from '@antv/x6';
 import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { SelectionService } from '../services/infra-selection.service';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
@@ -1025,46 +1025,6 @@ describe('InfraX6SelectionAdapter', () => {
           groupId: groupNode.id,
           childCount: 2,
         },
-      );
-    });
-  });
-
-  describe('Selection Mode Control', () => {
-    it('should enable selection mode', () => {
-      // Mock plugin and graph methods
-      const mockSelectionPlugin = { enable: vi.fn() };
-      adapter['selectionPlugin'] = partialMock<Selection>(mockSelectionPlugin); // partial plugin stub
-      graph.enableSelection = vi.fn();
-
-      // Enable selection
-      adapter.enableSelection(graph);
-
-      // Verify enabled
-      expect(mockSelectionPlugin.enable).toHaveBeenCalled();
-      expect(graph.enableSelection).toHaveBeenCalled();
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'Selection mode enabled',
-      );
-    });
-
-    it('should disable selection mode', () => {
-      // Mock plugin and graph methods
-      const mockSelectionPlugin = { disable: vi.fn() };
-      adapter['selectionPlugin'] = partialMock<Selection>(mockSelectionPlugin); // partial plugin stub
-      graph.disableSelection = vi.fn();
-      adapter.clearSelection = vi.fn();
-
-      // Disable selection
-      adapter.disableSelection(graph);
-
-      // Verify disabled and selection cleared
-      expect(mockSelectionPlugin.disable).toHaveBeenCalled();
-      expect(graph.disableSelection).toHaveBeenCalled();
-      expect(adapter.clearSelection).toHaveBeenCalledWith(graph);
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'Selection mode disabled',
       );
     });
   });

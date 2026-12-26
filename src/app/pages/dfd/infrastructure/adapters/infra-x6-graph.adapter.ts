@@ -16,7 +16,7 @@
  * - Coordinates with domain services for business logic integration
  * - Provides cell manipulation methods with proper error handling
  * - Implements clipboard operations and keyboard shortcut handling
- * - Manages graph plugins (snapline, transform, history, export)
+ * - Manages graph plugins (snapline, history, export)
  */
 
 import { Injectable, Injector } from '@angular/core';
@@ -1649,8 +1649,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     this._readOnly = readOnly;
 
     if (readOnly) {
-      // Disable selection via the selection adapter
-      this._selectionAdapter.disableSelection(graph);
+      // Selection stays on: readers need it to see the metadata and threats of a cell
+      this._selectionAdapter.setResizingEnabled(false);
 
       // Disable keyboard handling
       this._keyboardHandler.cleanup();
@@ -1666,6 +1666,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         vertexAddable: false,
         vertexDeletable: false,
         magnetConnectable: false,
+        toolsAddable: false,
       };
 
       // Remove resize/transform handles from any selected nodes
@@ -1673,13 +1674,12 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
       // Remove all editing tools from cells
       graph.getCells().forEach(cell => {
-        cell.removeTool('*');
+        cell.removeTools();
       });
 
       this.logger.info('Graph set to read-only mode');
     } else {
-      // Re-enable selection via the selection adapter
-      this._selectionAdapter.enableSelection(graph);
+      this._selectionAdapter.setResizingEnabled(true);
 
       // Re-enable keyboard handling
       this._keyboardHandler.setupKeyboardHandling(graph);

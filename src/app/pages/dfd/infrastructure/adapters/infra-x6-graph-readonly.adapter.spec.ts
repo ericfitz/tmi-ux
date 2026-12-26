@@ -107,8 +107,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     // Create mock services
     mockLogger = createTypedMockLoggerService();
     mockSelectionAdapter = {
-      disableSelection: vi.fn(),
-      enableSelection: vi.fn(),
+      setResizingEnabled: vi.fn(),
       initializePlugins: vi.fn(),
       setNodeService: vi.fn(),
       setPortStateManager: vi.fn(),
@@ -188,17 +187,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       expect(interacting['magnetConnectable']).toBe(true);
     });
 
-    it('should disable selection when entering read-only mode', () => {
-      adapter.setReadOnlyMode(true);
-      expect(mockSelectionAdapter.disableSelection).toHaveBeenCalledWith(graph);
-    });
-
-    it('should re-enable selection when exiting read-only mode', () => {
-      adapter.setReadOnlyMode(true);
-      adapter.setReadOnlyMode(false);
-      expect(mockSelectionAdapter.enableSelection).toHaveBeenCalledWith(graph);
-    });
-
     it('should disable keyboard handling when entering read-only mode', () => {
       adapter.setReadOnlyMode(true);
       expect(mockKeyboardHandler.cleanup).toHaveBeenCalled();
@@ -226,10 +214,10 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         width: 80,
         height: 40,
       });
-      const removeToolSpy = vi.spyOn(node, 'removeTool');
+      node.addTools(['boundary']);
 
       adapter.setReadOnlyMode(true);
-      expect(removeToolSpy).toHaveBeenCalledWith('*');
+      expect(node.hasTools()).toBe(false);
     });
 
     it('should set internal _readOnly flag', () => {
@@ -246,7 +234,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       expect(mockLogger.warn).toHaveBeenCalled();
     });
 
-    it('offers no resize handles to a reader', () => {
+    it('lets a reader select a node, without resize handles or editing tools', () => {
       const selection = new InfraX6SelectionAdapter(
         mockLogger,
         partialMock({}),
@@ -254,23 +242,31 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         partialMock({}),
         partialMock({}),
       );
-      for (const name of ['initializePlugins', 'disableSelection', 'enableSelection'] as const) {
+      for (const name of ['initializePlugins', 'setResizingEnabled'] as const) {
         mockSelectionAdapter[name] = selection[name].bind(selection);
       }
       mockSelectionAdapter.setupSelectionEvents = vi.fn();
       adapter['_setupPlugins']();
       const node = graph.addNode({ x: 100, y: 100, width: 80, height: 40 });
-      const handlesAfterClick = (): number => {
+      const click = (): { handles: number; tools: boolean; selected: boolean } => {
+        graph.cleanSelection();
+        graph.select(node);
         graph.trigger('node:click', { node });
-        return container.querySelectorAll('.x6-widget-transform').length;
+        const view = graph.findViewByCell(node)!;
+        view.addTools({ items: ['boundary'] });
+        return {
+          handles: container.querySelectorAll('.x6-widget-transform').length,
+          tools: view.hasTools(),
+          selected: graph.isSelected(node),
+        };
       };
-      expect(handlesAfterClick()).toBe(1);
+      expect(click()).toEqual({ handles: 1, tools: true, selected: true });
 
       adapter.setReadOnlyMode(true);
-      expect(handlesAfterClick()).toBe(0);
+      expect(click()).toEqual({ handles: 0, tools: false, selected: true });
 
       adapter.setReadOnlyMode(false);
-      expect(handlesAfterClick()).toBe(1);
+      expect(click()).toEqual({ handles: 1, tools: true, selected: true });
     });
   });
 
