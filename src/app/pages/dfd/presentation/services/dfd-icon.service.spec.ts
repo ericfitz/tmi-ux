@@ -520,6 +520,47 @@ describe('DfdIconService', () => {
       expect(box.__size).toEqual(size);
     });
 
+    it.each([
+      ['at', 0, true],
+      ['no longer at', 1, false],
+    ])('places the icon of a container %s its fitted size', (_name, grown, placed) => {
+      setPrefs({ autoLayoutEnabled: true });
+      const preferences = partialMock<UserPreferencesService>(userPrefs);
+      const layout = new RealDfdLayoutService(preferences);
+      const arch = { placement: { horizontal: 'left', vertical: 'top' } };
+      const build = (): { box: FakeCell; child: FakeCell; graph: ReturnType<typeof fakeGraph> } => {
+        const child = fakeCell({ id: 'child', size: { width: 80, height: 40 } });
+        const box = fakeCell({
+          id: 'box',
+          shape: 'security-boundary',
+          data: { _arch: arch },
+          size: { width: 200, height: 150 },
+          children: [child],
+        });
+        return { box, child, graph: fakeGraph([box, child]) };
+      };
+      const fitted = build();
+      layout.applyAutoLayout(fitted.box, fitted.graph);
+
+      const loaded = build();
+      loaded.box.setData(JSON.parse(JSON.stringify(fitted.box.__data)));
+      loaded.box.resize(fitted.box.__size.width + grown, fitted.box.__size.height);
+      loaded.child.setPosition(fitted.child.__pos.x, fitted.child.__pos.y);
+
+      new DfdIconService(
+        preferences,
+        partialMock<ArchitectureIconService>(architectureIcon),
+        layout,
+      ).applyIconsOnLoad(loaded.graph);
+
+      expect(loaded.box.__attrs['icon']['refY'] === fitted.box.__attrs['icon']['refY']).toBe(
+        placed,
+      );
+      if (placed) expect(loaded.box.__attrs).toMatchObject(fitted.box.__attrs);
+      expect(loaded.box.__size.width).toBe(fitted.box.__size.width + grown);
+      expect(loaded.child.__pos).toEqual(fitted.child.__pos);
+    });
+
     it('applies icons, runs auto-layout, and syncs lock badges across every node', () => {
       const iconned = fakeCell({
         id: 'a',
