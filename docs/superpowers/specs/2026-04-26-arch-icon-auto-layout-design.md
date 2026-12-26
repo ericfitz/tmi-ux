@@ -34,19 +34,19 @@ This spec extends the architecture-icon work in #96 with a global auto-layout sy
 
 ## Decisions
 
-| Decision | Choice | Rationale |
-|---|---|---|
-| State storage | `cell.data._archAutoFit = { kind, width, height }` | Persists across save/reload; lets us tell our own resizes from a manual user resize |
-| Eligible shapes | actor, process, store, security-boundary | text-box never resized |
-| Icon-only fit | actor/process/store only (security-boundary has no icon) | Per #96 |
-| Container fit | actor, process, store, security-boundary | Whenever the cell has children |
-| Layout direction | Per-graph; explicit user preference overrides heuristic | Explicit > heuristic > horizontal default |
-| Sort order (initial) | By connection-port usage (top → top of grid, etc.) | Reflects existing edge intent |
-| Sort order (after drag) | By drag-end position (left-to-right, top-to-bottom in cell-major order for orientation) | Drag is a re-sort cue, not an exit-from-layout signal |
-| User-resize detection | Compare current size to recorded `_archAutoFit.width/height` | If size changed, treat as user-customized — don't revert |
-| Cascade | Walk `getParent()` chain on every layout change | Keeps ancestors consistent |
-| History batching | One `Composite` operation per cycle | Single undo step per trigger |
-| Preference defaults | `autoLayoutEnabled: true` (new users), `false` (migrated existing users); orientation: `automatic` | Conservative for existing diagrams |
+| Decision                | Choice                                                                                             | Rationale                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| State storage           | `cell.data._archAutoFit = { kind, width, height }`                                                 | Persists across save/reload; lets us tell our own resizes from a manual user resize |
+| Eligible shapes         | actor, process, store, security-boundary                                                           | text-box never resized                                                              |
+| Icon-only fit           | actor/process/store only (security-boundary has no icon)                                           | Per #96                                                                             |
+| Container fit           | actor, process, store, security-boundary                                                           | Whenever the cell has children                                                      |
+| Layout direction        | Per-graph; explicit user preference overrides heuristic                                            | Explicit > heuristic > horizontal default                                           |
+| Sort order (initial)    | By connection-port usage (top → top of grid, etc.)                                                 | Reflects existing edge intent                                                       |
+| Sort order (after drag) | By drag-end position (left-to-right, top-to-bottom in cell-major order for orientation)            | Drag is a re-sort cue, not an exit-from-layout signal                               |
+| User-resize detection   | Compare current size to recorded `_archAutoFit.width/height`                                       | If size changed, treat as user-customized — don't revert                            |
+| Cascade                 | Walk `getParent()` chain on every layout change                                                    | Keeps ancestors consistent                                                          |
+| History batching        | One `Composite` operation per cycle                                                                | Single undo step per trigger                                                        |
+| Preference defaults     | `autoLayoutEnabled: true` (new users), `false` (migrated existing users); orientation: `automatic` | Conservative for existing diagrams                                                  |
 
 ## Data Model
 
@@ -56,8 +56,8 @@ This spec extends the architecture-icon work in #96 with a global auto-layout sy
 // On any cell that has been auto-fit/auto-laid-out:
 cell.data._archAutoFit = {
   kind: 'icon-only' | 'container',
-  width: number,   // the size we set
-  height: number,  // the size we set
+  width: number, // the size we set
+  height: number, // the size we set
 };
 ```
 
@@ -70,8 +70,8 @@ Two new fields on the existing `UserPreferencesData` object:
 ```ts
 interface UserPreferencesData {
   // ...existing fields...
-  autoLayoutEnabled: boolean;            // default: true (new) / false (migrated)
-  autoLayoutOrientation: 'automatic' | 'horizontal' | 'vertical';  // default: 'automatic'
+  autoLayoutEnabled: boolean; // default: true (new) / false (migrated)
+  autoLayoutOrientation: 'automatic' | 'horizontal' | 'vertical'; // default: 'automatic'
 }
 ```
 
@@ -166,10 +166,10 @@ For vertical orientation, the icon column becomes an icon **row** at the top, an
 ### Padding constants
 
 ```ts
-const OUTER_PAD = 12;       // outer cell border to content
-const ICON_GAP  = 12;       // gap between icon column/row and grid
-const GAP       = 12;       // inter-cell gap inside grid
-const LABEL_GAP = 4;        // gap between icon and label inside icon col/row
+const OUTER_PAD = 12; // outer cell border to content
+const ICON_GAP = 12; // gap between icon column/row and grid
+const GAP = 12; // inter-cell gap inside grid
+const LABEL_GAP = 4; // gap between icon and label inside icon col/row
 ```
 
 ## Sort Algorithm
@@ -201,8 +201,7 @@ After a child is dragged within its parent:
 
 1. Capture the drag-end position of the dragged child in graph coords.
 2. Sort all children by their current `(x, y)`:
-   - Horizontal orientation: row-major (`y` primary, `x` secondary).
-   - Vertical orientation: column-major (`x` primary, `y` secondary).
+   - Row-major in both orientations, the order in which nodes are placed.
 3. Apply container layout with that sorted order.
 4. Persist no extra state — the post-layout positions reflect the new order.
 
@@ -220,15 +219,20 @@ vertical:   prefer rows >= cols. When rows == cols and we need more, add a row. 
 Iteratively grow `(rows, cols)` from `(1, 0)` (horizontal) or `(0, 1)` (vertical) until `rows * cols >= n`. Pseudocode:
 
 ```ts
-function gridDims(n: number, orientation: 'horizontal' | 'vertical'): {rows: number; cols: number} {
+function gridDims(
+  n: number,
+  orientation: 'horizontal' | 'vertical',
+): { rows: number; cols: number } {
   if (n === 0) return { rows: 0, cols: 0 };
   let rows = orientation === 'horizontal' ? 1 : 0;
   let cols = orientation === 'horizontal' ? 0 : 1;
   while (rows * cols < n) {
     if (orientation === 'horizontal') {
-      if (cols <= rows) cols++; else rows++;
+      if (cols <= rows) cols++;
+      else rows++;
     } else {
-      if (rows <= cols) rows++; else cols++;
+      if (rows <= cols) rows++;
+      else cols++;
     }
   }
   return { rows, cols };
@@ -237,20 +241,20 @@ function gridDims(n: number, orientation: 'horizontal' | 'vertical'): {rows: num
 
 Worked example for horizontal (matches the issue discussion):
 
-| n | (rows, cols) | filled |
-|---|---|---|
-| 1 | (1, 1) | 1/1 |
-| 2 | (1, 2) | 2/2 |
-| 3 | (2, 2) | 3/4 |
-| 4 | (2, 2) | 4/4 |
-| 5 | (2, 3) | 5/6 |
-| 6 | (2, 3) | 6/6 |
-| 7 | (3, 3) | 7/9 |
-| 9 | (3, 3) | 9/9 |
-| 10 | (3, 4) | 10/12 |
-| 12 | (3, 4) | 12/12 |
-| 13 | (4, 4) | 13/16 |
-| 16 | (4, 4) | 16/16 |
+| n   | (rows, cols) | filled |
+| --- | ------------ | ------ |
+| 1   | (1, 1)       | 1/1    |
+| 2   | (1, 2)       | 2/2    |
+| 3   | (2, 2)       | 3/4    |
+| 4   | (2, 2)       | 4/4    |
+| 5   | (2, 3)       | 5/6    |
+| 6   | (2, 3)       | 6/6    |
+| 7   | (3, 3)       | 7/9    |
+| 9   | (3, 3)       | 9/9    |
+| 10  | (3, 4)       | 10/12  |
+| 12  | (3, 4)       | 12/12  |
+| 13  | (4, 4)       | 13/16  |
+| 16  | (4, 4)       | 16/16  |
 
 ## Layout Direction Inference
 
@@ -265,18 +269,18 @@ If the user preference is not `'automatic'`, return that preference instead.
 
 ## Event Model
 
-| Trigger | Action |
-|---|---|
-| Icon set on cell (`onIconSelected`) | After applyBorderPreference: `applyAutoLayout(cell)` (icon-only fit if no children, container fit if children) |
-| Icon removed (`onIconRemoved`) | After restoreBorder: `revertAutoFit(cell)` |
-| Icon placement changed (`onIconPlacementChanged`) | No layout change (size unaffected by placement) |
-| Child embedded (`graph.on('node:change:parent')`) | Re-layout new parent; revert old parent if it was an icon-only fit and is now empty |
-| Child resized (`graph.on('node:change:size')`) | Re-layout parent (if any) |
-| Child moved within parent (`graph.on('node:moved')`) | If parent is auto-layout: clear vertices on connected edges; re-layout parent with drag-end positional sort |
-| Border preference toggle (`showShapeBordersWithIcons`) | Re-apply or revert across all `_arch` cells |
-| AutoLayout preference toggle (`autoLayoutEnabled`) | If turning ON: scan all eligible cells and apply. If turning OFF: revert all `_archAutoFit` cells back to default; clear flags |
-| Orientation preference change (`autoLayoutOrientation`) | Re-layout all cells with `_archAutoFit.kind === 'container'` |
-| Diagram load (`applyIconsOnLoad`) | Per cell with `_arch`: applyAutoLayout; per cell with children but no `_arch` (security boundary): applyAutoLayout (container fit) |
+| Trigger                                                 | Action                                                                                                                             |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Icon set on cell (`onIconSelected`)                     | After applyBorderPreference: `applyAutoLayout(cell)` (icon-only fit if no children, container fit if children)                     |
+| Icon removed (`onIconRemoved`)                          | After restoreBorder: `revertAutoFit(cell)`                                                                                         |
+| Icon placement changed (`onIconPlacementChanged`)       | No layout change (size unaffected by placement)                                                                                    |
+| Child embedded (`graph.on('node:change:children')`)     | Re-layout new parent; revert old parent if it was an icon-only fit and is now empty                                                |
+| Child resized (`graph.on('node:change:size')`)          | Re-layout parent (if any)                                                                                                          |
+| Child moved within parent (`graph.on('node:moved')`)    | If parent is auto-layout: clear vertices on connected edges; re-layout parent with drag-end positional sort                        |
+| Border preference toggle (`showShapeBordersWithIcons`)  | Re-apply or revert across all `_arch` cells                                                                                        |
+| AutoLayout preference toggle (`autoLayoutEnabled`)      | If turning ON: scan all eligible cells and apply. If turning OFF: revert all `_archAutoFit` cells back to default; clear flags     |
+| Orientation preference change (`autoLayoutOrientation`) | Re-layout all cells with `_archAutoFit.kind === 'container'`                                                                       |
+| Diagram load (`applyIconsOnLoad`)                       | Per cell with `_arch`: applyAutoLayout; per cell with children but no `_arch` (security boundary): applyAutoLayout (container fit) |
 
 ### Cascade
 
@@ -387,10 +391,7 @@ export function inferOrientation(
 
 export function sortChildrenByPorts(children: ChildBox[], orientation: Orientation): ChildBox[];
 
-export function sortChildrenByPosition(
-  children: ChildBox[],
-  orientation: Orientation,
-): ChildBox[];
+export function sortChildrenByPosition(children: ChildBox[], orientation: Orientation): ChildBox[];
 
 export function layoutContainer(
   iconCol: IconColumn,
@@ -427,7 +428,7 @@ A small `text-measurement.util.ts` (canvas-based) is included for measuring `ico
 
 7. Add `applyAutoLayout(cell)` and `revertAutoFit(cell)` methods.
 8. Wire into `onIconSelected`, `onIconRemoved`, `onIconPlacementChanged`, `applyIconsOnLoad`.
-9. Add subscriptions for `node:change:parent`, `node:change:size`, `node:moved`.
+9. Add subscriptions for `node:change:children`, `node:change:size`, `node:moved`.
 10. Add reactive subscription for `showShapeBordersWithIcons`, `autoLayoutEnabled`, `autoLayoutOrientation` preferences.
 11. Implement cascade walk and batching helper.
 

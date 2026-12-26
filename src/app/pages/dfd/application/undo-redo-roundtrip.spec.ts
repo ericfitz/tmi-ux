@@ -772,6 +772,7 @@ describe('undo/redo round trip', () => {
         _nodeAdded$: new Subject<Node>(),
         _edgeAdded$: new Subject<Edge>(),
         _edgeReconnected$: new Subject(),
+        _edgeRemoved$: new Subject(),
         _nodeParentChanged$: new Subject(),
         _historyCoordinator: stateManager,
         _portStateManager: {

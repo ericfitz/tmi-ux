@@ -1849,7 +1849,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Run a layout cycle on the now-unlocked cell. Re-uses the existing
     // applyAutoLayout + cascadeContainerLayout path.
-    this._runInlineLayoutCycle(cell);
+    // By position: the user may have arranged the nodes while it was locked.
+    this._runInlineLayoutCycle(cell, 'position');
     this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Node');
 
     this.rightClickedCellIsLocked = false;
@@ -2197,23 +2198,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
 
-    const onParent = ({ node }: { node: any }): void => {
-      if (this._inLayoutCycle) return;
-      // The sender lays out its own change; doing it here too would record and
-      // broadcast the collaborator's change as this user's. Undo and redo restore
-      // the recorded layout.
-      const { isApplyingRemoteChange, isApplyingUndoRedo } = this.appStateService.getCurrentState();
-      if (isApplyingRemoteChange || isApplyingUndoRedo) return;
-      const newParent = node.getParent?.();
-      if (newParent) {
-        this._runLayoutCycle(newParent, 'ports');
-      }
-    };
-
-    // The user dragged a node out of a container: arrange what is left, or give an
-    // empty container its size back. Not `change:parent`, which X6 sends before it
-    // updates the children. Only a drag has `ui`: a deletion, undo or remote change
-    // leaves the other cells in place.
+    // A node joined or left a container: arrange the container. Not
+    // `change:parent`, which X6 sends before it updates the children. Only a drag
+    // has `ui`: a deletion (which moves a removed container's nodes up), undo or
+    // a remote change leaves the other cells in place.
     const onChildren = ({
       node,
       current,
@@ -2226,18 +2214,31 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       options?: { ui?: boolean };
     }): void => {
       if (!options?.ui) return;
-      // X6 also takes an edge out when one of its ends leaves
-      const removedNode = previous?.some(
-        id => !current?.includes(id) && graph.getCellById(id)?.isNode(),
-      );
-      if (!removedNode) return;
+      // X6 also embeds an edge in a container, and takes it out again
+      const hasNodeNotIn = (ids?: string[], others?: string[]): boolean =>
+        !!ids?.some(id => !others?.includes(id) && graph.getCellById(id)?.isNode());
+
+      if (hasNodeNotIn(current, previous)) {
+        // The sender lays out its own change; doing it here too would record and
+        // broadcast the collaborator's change as this user's.
+        const { isApplyingRemoteChange, isApplyingUndoRedo } =
+          this.appStateService.getCurrentState();
+        if (isApplyingRemoteChange || isApplyingUndoRedo) return;
+        // A fitted container has an order to keep; a first fit goes by the ports
+        const fitted = node.getData?.()?._archAutoFit?.kind === 'container';
+        this._runLayoutCycle(node, fitted ? 'position' : 'ports');
+        return;
+      }
+
+      if (!hasNodeNotIn(previous, current)) return;
       if (getLayoutChildren(node).length > 0) {
-        this._runLayoutCycle(node, 'ports');
+        this._runLayoutCycle(node, 'position');
       } else if (
         this.userPreferencesService.getPreferences().autoLayoutEnabled &&
-        !isCellLayoutLocked(node)
+        !isCellLayoutLocked(node) &&
+        this.dfdIcon.revertAutoFit(node)
       ) {
-        this.dfdIcon.revertAutoFit(node);
+        this.dfdLayout.cascadeContainerLayout(node, graph);
       }
     };
 
@@ -2261,16 +2262,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const autoFit = parentData._archAutoFit as
         { kind: 'icon-only' | 'container'; width: number; height: number } | undefined;
       if (!autoFit || autoFit.kind !== 'container') return;
-      this._runLayoutCycle(parent, 'ports');
+      this._runLayoutCycle(parent, 'position');
     };
 
-    graph.on('node:change:parent', onParent);
     graph.on('node:change:children', onChildren);
     graph.on('node:moved', onMoved);
     graph.on('node:resized', onResized);
 
     this._destroy$.subscribe(() => {
-      graph.off('node:change:parent', onParent);
       graph.off('node:change:children', onChildren);
       graph.off('node:moved', onMoved);
       graph.off('node:resized', onResized);
@@ -2797,12 +2796,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
    * re-enter `_runLayoutCycle`. The caller records the edit; this helper
    * performs only the cell mutations.
    */
-  private _runInlineLayoutCycle(cell: any): void {
+  private _runInlineLayoutCycle(cell: any, sortBy: 'ports' | 'position' = 'ports'): void {
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
     this._inLayoutCycle = true;
     try {
-      const changed = this.dfdLayout.applyAutoLayout(cell, graph);
+      const changed = this.dfdLayout.applyAutoLayout(cell, graph, sortBy);
       if (changed) {
         this.dfdLayout.cascadeContainerLayout(cell, graph);
       }

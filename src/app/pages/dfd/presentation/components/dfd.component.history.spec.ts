@@ -15,10 +15,15 @@ import { createTypedMockLoggerService } from '../../../../../testing/mocks';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { AppGraphOperationManager } from '../../application/services/app-graph-operation-manager.service';
 import { AppHistoryService } from '../../application/services/app-history.service';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { AppStateService } from '../../application/services/app-state.service';
+import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
+import { InfraX6ZOrderAdapter } from '../../infrastructure/adapters/infra-x6-z-order.adapter';
 import { registerCustomShapes } from '../../infrastructure/adapters/infra-x6-shape-definitions';
 import { ArchitectureIconService } from '../../infrastructure/services/architecture-icon.service';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
+import { InfraNodeService } from '../../infrastructure/services/infra-node.service';
+import { InfraX6CoreOperationsService } from '../../infrastructure/services/infra-x6-core-operations.service';
 import { captureCellForHistory } from '../../utils/cell-extraction.util';
 import { normalizeCells } from '../../utils/cell-normalization.util';
 import { DfdIconService } from '../services/dfd-icon.service';
@@ -239,13 +244,114 @@ describe('DfdComponent history', () => {
     );
   });
 
+  /** What X6 does when the user drops `node` on `parent`. */
+  const drop = (node: Node, parent: Node): void => {
+    history.beginGesture();
+    parent.insertChild(node, undefined, { ui: true });
+    history.endGesture();
+  };
+
+  it('fits a container to the first node dropped into it, as one entry', async () => {
+    await given(() => comp.subscribeToAutoLayoutTriggers());
+
+    await expectOneEntry(() => drop(a, box), ['a', 'box'], 'batch', 'Auto-layout');
+    expect(box.getSize()).not.toEqual({ width: 200, height: 150 });
+  });
+
+  it('moves the nodes of a container that is dropped into another one along with it', async () => {
+    const inner = graph.addNode({ id: 'inner', shape: 'security-boundary', x: 400, y: 400 });
+    await given(() => {
+      a.setPosition(420, 420);
+      inner.addChild(a);
+      comp.subscribeToAutoLayoutTriggers();
+    });
+
+    drop(inner, box);
+
+    const [from, to] = [inner.getPosition(), a.getPosition()];
+    expect(from).not.toEqual({ x: 400, y: 400 });
+    expect({ x: to.x - from.x, y: to.y - from.y }).toEqual({ x: 20, y: 20 });
+  });
+
   it('records a node dropped into an auto-fit container, with the rearranged children', async () => {
     await given(() => {
       box.addChild(b);
       comp.subscribeToAutoLayoutTriggers();
     });
 
-    await expectOneEntry(() => box.addChild(a), ['a', 'b', 'box'], 'batch', 'Auto-layout');
+    await expectOneEntry(() => drop(a, box), ['a', 'b', 'box'], 'batch', 'Auto-layout');
+  });
+
+  it('keeps the order the user set when a node leaves an auto-fit container', async () => {
+    // By ports, b would come before a
+    graph.addEdge({ id: 'e', shape: 'flow', source: 'box', target: { cell: 'b', port: 'left' } });
+    await given(() => {
+      const c = graph.addNode({ id: 'c', shape: 'process', y: 300, width: 140, height: 60 });
+      for (const node of [a, b, c]) box.addChild(node);
+      comp.dfdLayout.applyAutoLayout(box, graph);
+      // The user's order: a left of b
+      a.setPosition(box.getPosition().x, b.getPosition().y);
+      comp.subscribeToAutoLayoutTriggers();
+    });
+
+    box.unembed(graph.getCellById('c'), { ui: true });
+
+    expect(a.getPosition().x).toBeLessThan(b.getPosition().x);
+  });
+
+  const nest = async (inner: Node, ...children: Node[]): Promise<Node> => {
+    const outer = graph.addNode({
+      id: 'outer',
+      shape: 'security-boundary',
+      width: 200,
+      height: 150,
+    });
+    await given(() => {
+      for (const child of children) inner.addChild(child);
+      outer.addChild(inner);
+      comp.dfdLayout.applyAutoLayout(inner, graph);
+      comp.dfdLayout.applyAutoLayout(outer, graph);
+      comp.subscribeToAutoLayoutTriggers();
+    });
+    return outer;
+  };
+
+  it('refits the outer container when an emptied one gets its default size back', async () => {
+    const outer = await nest(box, a);
+    const fitted = outer.getSize();
+
+    box.unembed(a, { ui: true });
+
+    expect(box.getSize()).toEqual({ width: 200, height: 150 });
+    expect(outer.getSize()).not.toEqual(fitted);
+  });
+
+  it('does not refit the outer container when a nested one is deleted', async () => {
+    const outer = await nest(box, a, b);
+    const fitted = outer.getSize();
+    const nodes = new InfraNodeService(
+      createTypedMockLoggerService(),
+      partialMock({}),
+      partialMock({}),
+      partialMock<InfraX6ZOrderAdapter>({
+        applyEmbeddingZIndexes: vi.fn(),
+        updateConnectedEdgesZOrder: vi.fn(),
+      }),
+      partialMock<InfraX6EmbeddingAdapter>({ updateAllEmbeddingAppearances: vi.fn() }),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock({}),
+      partialMock<AppOperationStateManager>({
+        executeRemoteOperation: <T>(_graph: Graph, run: () => T): T => run(),
+      }),
+      new InfraX6CoreOperationsService(createTypedMockLoggerService()),
+    );
+
+    expect(nodes.removeNode(graph, 'box', { suppressHistory: true })).toBe(true);
+
+    expect(a.getParent()).toBe(outer);
+    expect(outer.getSize()).toEqual(fitted);
   });
 
   it('rearranges an auto-fit container when nodes are dragged out of it', async () => {
@@ -302,8 +408,8 @@ describe('DfdComponent history', () => {
   it('leaves the old container alone when the user did not drag the node out', async () => {
     await given(() => {
       comp.subscribeToAutoLayoutTriggers();
-      box.addChild(a);
-      box.addChild(b);
+      box.addChild(a, { ui: true });
+      box.addChild(b, { ui: true });
     });
     const fitted = box.getSize();
 
@@ -315,7 +421,7 @@ describe('DfdComponent history', () => {
     await given(() => {
       box.addChild(b);
       comp.subscribeToAutoLayoutTriggers();
-      box.addChild(a);
+      box.addChild(a, { ui: true });
     });
     comp.isReadOnlyMode = true;
     const before = snapshot();

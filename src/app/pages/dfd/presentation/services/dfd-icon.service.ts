@@ -131,6 +131,7 @@ export class DfdIconService {
       // Fit iconned cells. A container keeps the arrangement it was saved with:
       // fitting it again could reorder nodes that the user placed.
       if (getLayoutChildren(node).length === 0) this.dfdLayout.applyAutoLayout(node, graph);
+      else this.dfdLayout.placeContainerDecorations(node, graph);
       // Sync lock badge visibility from persisted _layoutLocked.
       this.applyLockBadge(node);
     }

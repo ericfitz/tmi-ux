@@ -13,6 +13,7 @@ import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import {
   AUTO_LAYOUT_DEFAULTS,
   ChildBox,
+  ContainerLayout,
   IconColumn,
   Orientation,
   iconOnlyFitGeometry,
@@ -161,38 +162,13 @@ export class DfdLayoutService {
       currentHeight === previousAutoFit.height;
     if (!atDefaultSize && !stillAtPreviousAutoFit) return false;
 
-    const fontSize = DFD_STYLING.DEFAULT_FONT_SIZE;
-    const fontFamily = DFD_STYLING.TEXT_FONT_FAMILY;
-    const lineHeight = labelLineHeightForFontSize(fontSize);
-
-    const arch = data['_arch'] as ArchIconData | undefined;
-    const iconCol: IconColumn = this.buildIconColumn(cell, arch, fontSize, fontFamily, lineHeight);
-
-    const childBoxes: ChildBox[] = layoutChildren.map(child => this.buildChildBox(graph, child));
-
-    const orientation = this.resolveLayoutOrientation(graph);
-    const sorted =
-      sortBy === 'position'
-        ? sortChildrenByPosition(childBoxes, orientation)
-        : sortChildrenByPorts(childBoxes, orientation);
-
-    const padding = {
-      outer: AUTO_LAYOUT_DEFAULTS.outerPad,
-      iconGap: AUTO_LAYOUT_DEFAULTS.iconGap,
-      gap: AUTO_LAYOUT_DEFAULTS.gap,
-    };
-    const layout = layoutContainer(iconCol, sorted, orientation, padding, lineHeight);
+    const layout = this.computeContainerLayout(cell, layoutChildren, graph, sortBy);
 
     if (currentWidth !== layout.containerWidth || currentHeight !== layout.containerHeight) {
       cell.resize(layout.containerWidth, layout.containerHeight);
     }
 
-    if (layout.iconAttrs) {
-      this.setAbsoluteIconAttrs(cell, layout.iconAttrs);
-    }
-    if (layout.labelAttrs) {
-      this.setAbsoluteLabelAttrs(cell, layout.labelAttrs);
-    }
+    this.setContainerDecorationAttrs(cell, layout);
 
     // layoutContainer returns child positions in container-local coords; x6
     // children use absolute graph coords, so translate by the container's
@@ -205,7 +181,8 @@ export class DfdLayoutService {
       const absY = cellPos.y + pos.y;
       const cur = child.getPosition();
       if (cur.x !== absX || cur.y !== absY) {
-        child.setPosition(absX, absY);
+        // deep: a nested container takes its own nodes along
+        child.setPosition(absX, absY, { deep: true });
       }
     }
 
@@ -222,6 +199,62 @@ export class DfdLayoutService {
     );
 
     return true;
+  }
+
+  /**
+   * Put the icon and label of a fitted container where its fit put them, which
+   * is not saved with the diagram. Moves no node and does not resize. Does
+   * nothing if this user's layout gives another size than the recorded fit: the
+   * container was resized since, or fitted in the other orientation.
+   */
+  placeContainerDecorations(cell: LayoutCell, graph: LayoutGraph): void {
+    const fit = cell.getData<{
+      _archAutoFit?: { kind?: string; width?: number; height?: number };
+    }>()?._archAutoFit;
+    const { width, height } = cell.getSize();
+    if (fit?.kind !== 'container' || width !== fit.width || height !== fit.height) return;
+    // By position: the order that reproduces the saved arrangement
+    const layout = this.computeContainerLayout(cell, getLayoutChildren(cell), graph, 'position');
+    if (layout.containerWidth !== width || layout.containerHeight !== height) return;
+    this.setContainerDecorationAttrs(cell, layout);
+  }
+
+  private computeContainerLayout(
+    cell: LayoutCell,
+    layoutChildren: LayoutCell[],
+    graph: LayoutGraph,
+    sortBy: 'ports' | 'position',
+  ): ContainerLayout {
+    const fontSize = DFD_STYLING.DEFAULT_FONT_SIZE;
+    const fontFamily = DFD_STYLING.TEXT_FONT_FAMILY;
+    const lineHeight = labelLineHeightForFontSize(fontSize);
+
+    const arch = cell.getData()?.['_arch'] as ArchIconData | undefined;
+    const iconCol: IconColumn = this.buildIconColumn(cell, arch, fontSize, fontFamily, lineHeight);
+
+    const childBoxes: ChildBox[] = layoutChildren.map(child => this.buildChildBox(graph, child));
+
+    const orientation = this.resolveLayoutOrientation(graph);
+    const sorted =
+      sortBy === 'position'
+        ? sortChildrenByPosition(childBoxes)
+        : sortChildrenByPorts(childBoxes, orientation);
+
+    const padding = {
+      outer: AUTO_LAYOUT_DEFAULTS.outerPad,
+      iconGap: AUTO_LAYOUT_DEFAULTS.iconGap,
+      gap: AUTO_LAYOUT_DEFAULTS.gap,
+    };
+    return layoutContainer(iconCol, sorted, orientation, padding, lineHeight);
+  }
+
+  private setContainerDecorationAttrs(cell: LayoutCell, layout: ContainerLayout): void {
+    if (layout.iconAttrs) {
+      this.setAbsoluteIconAttrs(cell, layout.iconAttrs);
+    }
+    if (layout.labelAttrs) {
+      this.setAbsoluteLabelAttrs(cell, layout.labelAttrs);
+    }
   }
 
   private buildIconColumn(
@@ -307,7 +340,8 @@ export class DfdLayoutService {
       if (!autoFit || autoFit.kind !== 'container') break;
       const layoutChildren = getLayoutChildren(parent);
       if (layoutChildren.length === 0) break;
-      this.applyContainerFit(parent, layoutChildren, graph, 'ports');
+      // By position, to keep an order the user set
+      this.applyContainerFit(parent, layoutChildren, graph, 'position');
       parent = parent.getParent();
     }
   }

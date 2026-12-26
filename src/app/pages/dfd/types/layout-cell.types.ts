@@ -31,7 +31,7 @@ export interface LayoutCell {
   getSize(): LayoutSize;
   resize(width: number, height: number): void;
   getPosition(): LayoutPoint;
-  setPosition(x: number, y: number, options?: { silent?: boolean }): void;
+  setPosition(x: number, y: number, options?: { silent?: boolean; deep?: boolean }): void;
   getChildren(): LayoutCell[] | null;
   getParent(): LayoutCell | null;
   getAttrs(): Record<string, unknown>;

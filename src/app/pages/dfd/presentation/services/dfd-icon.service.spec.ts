@@ -520,6 +520,49 @@ describe('DfdIconService', () => {
       expect(box.__size).toEqual(size);
     });
 
+    it.each([
+      ['at its fitted size', 0, 'horizontal', true],
+      ['no longer at its fitted size', 1, 'horizontal', false],
+      ['fitted in another orientation', 0, 'vertical', false],
+    ] as const)('places the icon of a container %s', (_name, grown, orientation, placed) => {
+      setPrefs({ autoLayoutEnabled: true, autoLayoutOrientation: 'horizontal' });
+      const preferences = partialMock<UserPreferencesService>(userPrefs);
+      const layout = new RealDfdLayoutService(preferences);
+      const arch = { placement: { horizontal: 'left', vertical: 'top' } };
+      const build = (): { box: FakeCell; child: FakeCell; graph: ReturnType<typeof fakeGraph> } => {
+        const child = fakeCell({ id: 'child', size: { width: 80, height: 40 } });
+        const box = fakeCell({
+          id: 'box',
+          shape: 'security-boundary',
+          data: { _arch: arch },
+          size: { width: 200, height: 150 },
+          children: [child],
+        });
+        return { box, child, graph: fakeGraph([box, child]) };
+      };
+      const fitted = build();
+      layout.applyAutoLayout(fitted.box, fitted.graph);
+
+      setPrefs({ autoLayoutEnabled: true, autoLayoutOrientation: orientation });
+      const loaded = build();
+      loaded.box.setData(JSON.parse(JSON.stringify(fitted.box.__data)));
+      loaded.box.resize(fitted.box.__size.width + grown, fitted.box.__size.height);
+      loaded.child.setPosition(fitted.child.__pos.x, fitted.child.__pos.y);
+
+      new DfdIconService(
+        preferences,
+        partialMock<ArchitectureIconService>(architectureIcon),
+        layout,
+      ).applyIconsOnLoad(loaded.graph);
+
+      const iconTop = (cell: FakeCell): unknown =>
+        (cell.__attrs['icon'] as Record<string, unknown>)['refY'];
+      expect(iconTop(loaded.box) === iconTop(fitted.box)).toBe(placed);
+      if (placed) expect(loaded.box.__attrs).toMatchObject(fitted.box.__attrs);
+      expect(loaded.box.__size.width).toBe(fitted.box.__size.width + grown);
+      expect(loaded.child.__pos).toEqual(fitted.child.__pos);
+    });
+
     it('applies icons, runs auto-layout, and syncs lock badges across every node', () => {
       const iconned = fakeCell({
         id: 'a',

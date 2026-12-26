@@ -197,33 +197,38 @@ export function sortChildrenByPorts(children: ChildBox[], orientation: Orientati
 }
 
 /**
- * Sort children by current position (used after a drag).
+ * Sort children by current position (used after a drag), in the row-major order
+ * that `layoutContainer` places them back in, for both orientations.
  *
- * Horizontal: row-major (y primary, x secondary).
- * Vertical:   column-major (x primary, y secondary).
+ * A new row starts at the first node whose top is below the center of a node in
+ * the current row. A row centers nodes of unequal height, so this keeps a placed
+ * row together, also when one of its nodes grew or drifted a little.
  *
  * Children missing x/y fall to the end (stable).
  */
-export function sortChildrenByPosition(children: ChildBox[], orientation: Orientation): ChildBox[] {
-  const indexed = children.map((c, i) => ({ c, i }));
-  indexed.sort((a, b) => {
-    const aHasPos = a.c.x !== undefined && a.c.y !== undefined;
-    const bHasPos = b.c.x !== undefined && b.c.y !== undefined;
-    if (!aHasPos && !bHasPos) return a.i - b.i;
-    if (!aHasPos) return 1;
-    if (!bHasPos) return -1;
-    const ax = a.c.x as number;
-    const ay = a.c.y as number;
-    const bx = b.c.x as number;
-    const by = b.c.y as number;
-    if (orientation === 'horizontal') {
-      if (ay !== by) return ay - by;
-      return ax - bx;
+export function sortChildrenByPosition(children: ChildBox[]): ChildBox[] {
+  const top = (c: ChildBox): number => c.y as number;
+  const centerX = (c: ChildBox): number => (c.x as number) + c.width / 2;
+  const positioned = children.filter(c => c.x !== undefined && c.y !== undefined);
+  positioned.sort((a, b) => top(a) - top(b));
+
+  const rows: ChildBox[][] = [];
+  let rowCenter = -Infinity;
+  for (const child of positioned) {
+    const center = top(child) + child.height / 2;
+    if (top(child) > rowCenter) {
+      rows.push([child]);
+      rowCenter = center;
+    } else {
+      rows[rows.length - 1].push(child);
+      rowCenter = Math.min(rowCenter, center);
     }
-    if (ax !== bx) return ax - bx;
-    return ay - by;
-  });
-  return indexed.map(({ c }) => c);
+  }
+
+  return [
+    ...rows.flatMap(row => row.sort((a, b) => centerX(a) - centerX(b))),
+    ...children.filter(c => c.x === undefined || c.y === undefined),
+  ];
 }
 
 // ---------- icon-only fit ----------
