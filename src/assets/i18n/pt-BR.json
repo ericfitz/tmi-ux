@@ -1575,6 +1575,7 @@
     "actions": {
       "login": "Entrar"
     },
+    "diagramCellsNotLoaded": "Não foi possível carregar algumas células. O diagrama foi aberto somente para leitura para protegê-las.",
     "diagramLoadFailed": "Não foi possível carregar o diagrama, por isso a edição está desativada. Feche o diagrama e abra-o novamente.",
     "operationError": "Falha ao {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operação falhou",

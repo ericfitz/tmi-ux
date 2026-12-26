@@ -159,14 +159,15 @@ export class AppDiagramService {
 
   /**
    * Load multiple diagram cells with proper history suppression and port visibility management
-   * @returns Object indicating whether relationship fixes were applied
+   * @returns Whether relationship fixes were applied, and the ids of the cells that are
+   * not in the graph. A dropped duplicate counts, as the next save would delete it.
    */
   loadDiagramCellsBatch(
     cells: any[],
     graph: Graph,
     diagramId: string,
     infraNodeConfigurationService: any,
-  ): { relationshipFixesApplied: boolean } {
+  ): { relationshipFixesApplied: boolean; failedCellIds: string[] } {
     this.logger.debugComponent(
       'AppDiagramService',
       'Loading diagram cells in batch with history suppression',
@@ -180,12 +181,14 @@ export class AppDiagramService {
     try {
       // Deduplicate cells by ID before validation, which looks cells up by ID
       const seenIds = new Set<string>();
+      const duplicateIds = new Set<string>();
       const deduplicatedCells = cells.filter(cell => {
         if (seenIds.has(cell.id)) {
           this.logger.warn('Duplicate cell ID detected in server data, skipping duplicate', {
             cellId: cell.id,
             shape: cell.shape,
           });
+          duplicateIds.add(cell.id);
           return false;
         }
         seenIds.add(cell.id);
@@ -219,6 +222,7 @@ export class AppDiagramService {
       const convertedCells: any[] = [];
       const nodes: any[] = [];
       const edges: any[] = [];
+      const failedCellIds = new Set<string>();
 
       sanitizedCells.forEach(cell => {
         try {
@@ -238,6 +242,7 @@ export class AppDiagramService {
             nodes.push(convertedCell);
           }
         } catch (error) {
+          failedCellIds.add(cell.id);
           this.logger.error('Error converting cell to X6 format', {
             cellId: cell.id,
             cellShape: cell.shape,
@@ -297,6 +302,7 @@ export class AppDiagramService {
 
             this.logger.debugComponent('DfdDiagram', `Successfully added node ${nodeInfo.id}`);
           } catch (error) {
+            failedCellIds.add(nodeConfig.id);
             this.logger.error('Error adding node during batch load', {
               nodeId: nodeConfig.id,
               nodeIndex: index,
@@ -349,6 +355,14 @@ export class AppDiagramService {
               target: edgeConfig.target?.cell,
             });
 
+            // X6 would add the edge anyway, attached to nothing
+            const lostEnd = [edgeConfig.source?.cell, edgeConfig.target?.cell].find(id =>
+              failedCellIds.has(id),
+            );
+            if (lostEnd !== undefined) {
+              throw new Error(`Edge end node did not load: ${lostEnd}`);
+            }
+
             // Convert X6 config to EdgeInfo domain object
             const edgeInfo = this.convertX6ConfigToEdgeInfo(edgeConfig);
 
@@ -365,6 +379,7 @@ export class AppDiagramService {
 
             this.logger.debugComponent('DfdDiagram', `Successfully added edge ${edgeInfo.id}`);
           } catch (error) {
+            failedCellIds.add(edgeConfig.id);
             this.logger.error('Error adding edge during batch load', {
               edgeId: edgeConfig.id,
               edgeIndex: index,
@@ -410,7 +425,10 @@ export class AppDiagramService {
       );
 
       // Return validation result
-      return { relationshipFixesApplied: validationResult.hadIssues };
+      return {
+        relationshipFixesApplied: validationResult.hadIssues,
+        failedCellIds: [...new Set([...failedCellIds, ...duplicateIds])],
+      };
     } catch (error) {
       this.logger.error('Error in batch loading diagram cells', error);
       throw error;
@@ -443,16 +461,18 @@ export class AppDiagramService {
     const mockCell = { ...storedCell, attrs: sanitizeCellForApi(storedCell, this.logger).attrs };
     const nodeType = mockCell.shape;
     const x6Shape = getX6ShapeForNodeType(nodeType);
+    // An empty string is a label the user chose, so only a missing one falls back
     const label =
-      mockCell.attrs?.text?.text ||
-      mockCell.value ||
-      mockCell.label ||
+      mockCell.attrs?.text?.text ??
+      mockCell.value ??
+      mockCell.label ??
       this.getDefaultLabelForType(nodeType);
 
     // If attrs are empty or missing key properties, reconstruct defaults for the node type.
     // This handles server-side data corruption where node attrs are returned as {}.
     const hasValidAttrs =
-      mockCell.attrs && (mockCell.attrs.text?.text || mockCell.attrs.body?.fill);
+      mockCell.attrs &&
+      (typeof mockCell.attrs.text?.text === 'string' || mockCell.attrs.body?.fill);
     const nodeAttrs = hasValidAttrs ? mockCell.attrs : createDefaultNodeAttrs(nodeType, label);
 
     const portConfig = mockCell.ports || infraNodeConfigurationService.getNodePorts(nodeType);

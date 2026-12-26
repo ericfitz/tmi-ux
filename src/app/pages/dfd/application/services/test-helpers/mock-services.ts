@@ -94,7 +94,7 @@ export function createMockOperationStateManager() {
  */
 export function createMockDiagramService() {
   const stub = {
-    loadDiagramCellsBatch: vi.fn(),
+    loadDiagramCellsBatch: vi.fn(() => ({ failedCellIds: [] as string[] })),
     createCell: vi.fn(),
     updateCell: vi.fn(),
     deleteCell: vi.fn(),

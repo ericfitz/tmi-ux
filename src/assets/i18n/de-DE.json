@@ -1571,6 +1571,7 @@
     "actions": {
       "login": "Anmelden"
     },
+    "diagramCellsNotLoaded": "Einige Zellen konnten nicht geladen werden. Um sie zu schützen, wurde das Diagramm schreibgeschützt geöffnet.",
     "diagramLoadFailed": "Das Diagramm konnte nicht geladen werden, daher ist die Bearbeitung deaktiviert. Schließen Sie das Diagramm und öffnen Sie es erneut.",
     "operationError": "{{operation}} fehlgeschlagen: {{errorMessage}}.",
     "operationFailed": "Vorgang fehlgeschlagen",

@@ -1571,6 +1571,7 @@
     "actions": {
       "login": "لاگ ان"
     },
+    "diagramCellsNotLoaded": "کچھ سیلز لوڈ نہیں ہو سکے۔ ان کی حفاظت کے لیے ڈایاگرام صرف پڑھنے کے لیے کھولا گیا ہے۔",
     "diagramLoadFailed": "ڈایاگرام لوڈ نہیں ہو سکا، اس لیے ترمیم بند ہے۔ ڈایاگرام بند کریں اور اسے دوبارہ کھولیں۔",
     "operationError": "{{operation}} میں ناکامی: {{errorMessage}}۔",
     "operationFailed": "آپریشن ناکام ہو گیا",

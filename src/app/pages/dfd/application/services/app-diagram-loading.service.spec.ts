@@ -83,8 +83,8 @@ describe('AppDiagramLoadingService', () => {
       service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-1', mockX6GraphAdapter);
 
     it('reports whether each load put the cells in the graph (#1130)', () => {
-      const reports: boolean[] = [];
-      service.cellsLoaded$.subscribe(loaded => reports.push(loaded));
+      const reports: string[] = [];
+      service.cellsLoaded$.subscribe(outcome => reports.push(outcome));
       mockDiagramService.loadDiagramCellsBatch.mockImplementationOnce(() => {
         throw new Error('bad cell');
       });
@@ -92,7 +92,19 @@ describe('AppDiagramLoadingService', () => {
       expect(load).toThrow('bad cell');
       load();
 
-      expect(reports).toEqual([false, true]);
+      expect(reports).toEqual(['failed', 'loaded']);
+    });
+
+    it('is false while some cells did not load, so they are not saved away (#1142)', () => {
+      const reports: string[] = [];
+      service.cellsLoaded$.subscribe(outcome => reports.push(outcome));
+      mockDiagramService.loadDiagramCellsBatch.mockReturnValueOnce({ failedCellIds: ['bad'] });
+
+      load();
+      expect(service.isDiagramLoaded).toBe(false);
+      load();
+      expect(service.isDiagramLoaded).toBe(true);
+      expect(reports).toEqual(['incomplete', 'loaded']);
     });
 
     it('is true once the cells are in the graph', () => {
@@ -480,6 +492,7 @@ describe('AppDiagramLoadingService', () => {
       });
       mockDiagramService.loadDiagramCellsBatch.mockImplementation(() => {
         callOrder.push('load');
+        return { failedCellIds: [], relationshipFixesApplied: false };
       });
 
       service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-123', mockX6GraphAdapter);

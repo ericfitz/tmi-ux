@@ -1569,6 +1569,7 @@
     "actions": {
       "login": "登录"
     },
+    "diagramCellsNotLoaded": "部分单元无法加载。为保护这些单元，图表已以只读方式打开。",
     "diagramLoadFailed": "无法加载图表，因此已禁用编辑。请关闭图表后重新打开。",
     "operationError": "{{operation}} 失败：{{errorMessage}}。",
     "operationFailed": "操作失败",

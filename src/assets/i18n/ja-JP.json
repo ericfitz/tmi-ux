@@ -1571,6 +1571,7 @@
     "actions": {
       "login": "ログイン"
     },
+    "diagramCellsNotLoaded": "一部のセルを読み込めませんでした。それらを保護するため、図は読み取り専用で開かれました。",
     "diagramLoadFailed": "ダイアグラムを読み込めなかったため、編集は無効になっています。ダイアグラムを閉じて、もう一度開いてください。",
     "operationError": "{{operation}}に失敗しました: {{errorMessage}}。",
     "operationFailed": "操作に失敗しました",

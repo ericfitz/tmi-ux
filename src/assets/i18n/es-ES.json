@@ -1573,6 +1573,7 @@
     "actions": {
       "login": "Iniciar sesión"
     },
+    "diagramCellsNotLoaded": "No se pudieron cargar algunas celdas. El diagrama se abrió en modo de solo lectura para protegerlas.",
     "diagramLoadFailed": "No se pudo cargar el diagrama, por lo que la edición está desactivada. Cierre el diagrama y vuelva a abrirlo.",
     "operationError": "Error en {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operación fallida",
