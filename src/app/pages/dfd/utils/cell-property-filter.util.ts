@@ -265,6 +265,9 @@ const EDGE_LINE_ATTRS_SCHEMA: AttrTypes = {
 /** Allowed properties of EdgeAttrs.line.sourceMarker and targetMarker per OpenAPI schema. */
 const EDGE_MARKER_SCHEMA: AttrTypes = { name: ['string'], size: ['number'] };
 
+/** Marker names of the OpenAPI schema. X6 does not draw an edge whose marker name it does not know. */
+const EDGE_MARKER_NAMES: readonly unknown[] = ['classic', 'block', 'diamond', 'circle'];
+
 /**
  * Logger interface for warning about unknown properties.
  */
@@ -360,6 +363,7 @@ function filterEdgeAttrs(
   for (const [key, value] of Object.entries({ sourceMarker, targetMarker })) {
     if (!isPlainObject(value)) continue;
     const marker = filterTypedAttrs(value, EDGE_MARKER_SCHEMA, `line.${key}`, logger, cellId);
+    if (!EDGE_MARKER_NAMES.includes(marker['name'])) delete marker['name'];
     if (Object.keys(marker).length > 0) {
       line[key] = marker;
     }

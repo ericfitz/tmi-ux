@@ -543,7 +543,7 @@ describe('Cell Property Filter Utility', () => {
           id: 'e',
           shape: 'flow',
           attrs: {
-            line: { stroke: {}, strokeDasharray: null, targetMarker: { name: {}, size: 8 } },
+            line: { stroke: {}, strokeDasharray: null, targetMarker: { name: 'other', size: 8 } },
           },
           labels: [{ attrs: { text: { text: 'Flow', fill: {} } } }],
         });
