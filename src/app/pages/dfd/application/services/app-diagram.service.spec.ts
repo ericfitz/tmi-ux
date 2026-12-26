@@ -357,6 +357,60 @@ describe('AppDiagramService', () => {
       expect(child.getParent()).toBeNull();
     });
 
+    describe('stored attributes', () => {
+      const nodeConfigService = { getNodePorts: vi.fn(() => ({ items: [] })) };
+      const load = (cell: Record<string, unknown>): void => {
+        service.loadDiagramCellsBatch([cell], mockGraph, 'diagram-1', nodeConfigService);
+      };
+      const edge = {
+        id: 'edge-1',
+        shape: 'flow',
+        source: { cell: 'a', port: 'right' },
+        target: { cell: 'b', port: 'left' },
+      };
+      const createdEdge = (): any => mockInfraEdgeService.createEdge.mock.calls[0][1];
+
+      beforeEach(() => {
+        mockInfraNodeService.createNodeFromInfo.mockReturnValue({ setZIndex: vi.fn() });
+        mockInfraEdgeService.createEdge.mockReturnValue({ setZIndex: vi.fn() });
+      });
+
+      it('keeps the style of a stored edge', () => {
+        load({ ...edge, attrs: { line: { stroke: '#ff0000', strokeDasharray: '5,5' } } });
+
+        expect(createdEdge().attrs).toMatchObject({
+          lines: { connection: true },
+          line: { stroke: '#ff0000', strokeDasharray: '5,5', targetMarker: { name: 'classic' } },
+        });
+      });
+
+      it('loads only the edge attributes of the API schema', () => {
+        load({
+          ...edge,
+          attrs: { line: { stroke: { type: 'linearGradient' }, html: 'x' }, wrap: { html: 'x' } },
+          labels: [{ attrs: { text: { text: 'Flow', html: 'x', fill: {} } }, markup: 'x' }],
+        });
+
+        expect(createdEdge().attrs.wrap).toBeUndefined();
+        expect(createdEdge().attrs.line.html).toBeUndefined();
+        expect(createdEdge().attrs.line.stroke).toEqual(expect.any(String));
+        expect(createdEdge().labels).toEqual([{ attrs: { text: { text: 'Flow' } } }]);
+      });
+
+      it('loads only the node attributes of the API schema', () => {
+        load({
+          id: 'node-1',
+          shape: 'process',
+          x: 0,
+          y: 0,
+          attrs: { text: { text: 'P', html: 'x' }, body: { fill: {}, stroke: '#111' }, icon: {} },
+        });
+
+        const nodeInfo = mockInfraNodeService.createNodeFromInfo.mock.calls[0][1];
+        expect(nodeInfo.attrs).toEqual({ text: { text: 'P' }, body: { stroke: '#111' } });
+      });
+    });
+
     it('should handle errors during cell conversion', () => {
       const mockCells = [
         { id: 'bad-cell', shape: 'invalid' }, // Will cause error
