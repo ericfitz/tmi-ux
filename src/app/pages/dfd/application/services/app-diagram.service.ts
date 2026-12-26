@@ -18,6 +18,7 @@ import {
   isEdgeShape,
   sanitizeCellForApi,
   CANONICAL_EDGE_SHAPE,
+  toX6EdgeStyle,
 } from '../../utils/cell-property-filter.util';
 
 /**
@@ -648,8 +649,8 @@ export class AppDiagramService {
       source,
       target,
       zIndex: mockCell.zIndex || 1,
-      connector: mockCell.connector || DFD_STYLING.EDGES.CONNECTOR,
-      router: mockCell.router || DFD_STYLING.EDGES.ROUTER,
+      connector: toX6EdgeStyle('connector', mockCell.connector) ?? DFD_STYLING.EDGES.CONNECTOR,
+      router: toX6EdgeStyle('router', mockCell.router) ?? DFD_STYLING.EDGES.ROUTER,
       attrs: {
         lines: {
           connection: true,

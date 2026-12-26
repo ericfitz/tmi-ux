@@ -465,6 +465,59 @@ const NAME_ARGS_KEYS = { name: true, args: true } as const satisfies Record<
   keyof (ApiEdgeRouter & ApiEdgeConnector),
   true
 >;
+type ApiRouterName = Extract<components['schemas']['EdgeRouter'], string>;
+type ApiConnectorName = Extract<components['schemas']['EdgeConnector'], string>;
+
+/** API router and connector names, mapped to the names X6 registers them under. */
+const X6_ROUTER_NAMES = {
+  normal: 'normal',
+  orth: 'orth',
+  one_side: 'oneSide',
+  manhattan: 'manhattan',
+  metro: 'metro',
+  er: 'er',
+} as const satisfies Record<ApiRouterName, string>;
+const X6_CONNECTOR_NAMES = {
+  normal: 'normal',
+  rounded: 'rounded',
+  smooth: 'smooth',
+  jumpover: 'jumpover',
+} as const satisfies Record<ApiConnectorName, string>;
+const X6_JUMP_STYLES: readonly unknown[] = ['arc', 'gap', 'cubic'];
+
+/**
+ * A router or connector arg X6 can take: a number, a list of strings, or the
+ * API's jump style. `directions` is left out: X6 reads it as a list of objects
+ * and throws on strings.
+ */
+function isX6EdgeStyleArg([key, value]: [string, unknown]): boolean {
+  if (key === 'directions') return false;
+  if (key === 'jump') return X6_JUMP_STYLES.includes(value);
+  return (
+    typeof value === 'number' ||
+    (Array.isArray(value) && value.every(item => typeof item === 'string'))
+  );
+}
+
+/**
+ * Turn a stored edge router or connector into one X6 can draw. X6 does not draw
+ * an edge whose router or connector it does not know.
+ *
+ * @returns undefined when the stored value cannot be used, so the default applies
+ */
+export function toX6EdgeStyle(
+  kind: 'router' | 'connector',
+  value: unknown,
+): string | { name: string; args?: Record<string, unknown> } | undefined {
+  const names: Record<string, string> = kind === 'router' ? X6_ROUTER_NAMES : X6_CONNECTOR_NAMES;
+  const { name, args } = isPlainObject(value) ? value : { name: value, args: undefined };
+  if (typeof name !== 'string' || !Object.hasOwn(names, name)) return undefined;
+  if (args !== undefined && !(isPlainObject(args) && Object.entries(args).every(isX6EdgeStyleArg))) {
+    return undefined;
+  }
+  return args === undefined ? names[name] : { name: names[name], args };
+}
+
 /**
  * Keys within an EdgeLabel (additionalProperties: false at every level). The editor also
  * writes textAnchor, dominantBaseline and textVerticalAnchor in attrs.text for X6

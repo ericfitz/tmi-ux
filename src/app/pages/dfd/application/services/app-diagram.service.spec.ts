@@ -398,6 +398,22 @@ describe('AppDiagramService', () => {
         expect(createdEdge().labels).toEqual([{ attrs: { text: { text: 'Flow' } } }]);
       });
 
+      it('draws an edge only with a router and connector X6 knows', () => {
+        load({ ...edge, router: 'one_side', connector: { name: 'rounded', args: { radius: 5 } } });
+        expect(createdEdge()).toMatchObject({
+          router: 'oneSide',
+          connector: { name: 'rounded', args: { radius: 5 } },
+        });
+
+        mockInfraEdgeService.createEdge.mockClear();
+        load({
+          ...edge,
+          router: { name: 'manhattan', args: { directions: ['top'] } },
+          connector: 'wobbly',
+        });
+        expect(createdEdge()).toMatchObject({ router: 'normal', connector: 'smooth' });
+      });
+
       it('loads only the node attributes of the API schema', () => {
         load({
           id: 'node-1',
