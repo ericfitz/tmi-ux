@@ -128,9 +128,9 @@ export class DfdIconService {
   applyIconsOnLoad(graph: LayoutGraph): void {
     for (const node of graph.getNodes()) {
       this.applyPersistedIcon(node);
-      // Auto-layout pass for both iconned cells and security boundaries with
-      // embedded children. applyAutoLayout no-ops anything that isn't eligible.
-      this.dfdLayout.applyAutoLayout(node, graph);
+      // Fit iconned cells. A container keeps the arrangement it was saved with:
+      // fitting it again could reorder nodes that the user placed.
+      if (getLayoutChildren(node).length === 0) this.dfdLayout.applyAutoLayout(node, graph);
       // Sync lock badge visibility from persisted _layoutLocked.
       this.applyLockBadge(node);
     }

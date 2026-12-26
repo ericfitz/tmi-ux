@@ -18,6 +18,7 @@ import { AppHistoryService } from '../../application/services/app-history.servic
 import { HistoryOperationEvent } from '../../types/history.types';
 import { captureCellForHistory, extractCellsFromGraph } from '../../utils/cell-extraction.util';
 import { normalizeCell, normalizeCells } from '../../utils/cell-normalization.util';
+import { validateAndFixParentChildRelationships } from '../../utils/cell-relationship-validation.util';
 import { sanitizeCellForApi } from '../../utils/cell-property-filter.util';
 import { WebSocketPersistenceStrategy } from './infra-websocket-persistence.strategy';
 import { createMockLoggerService } from '@testing/mocks';
@@ -187,6 +188,22 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
     expect(sentChild?.['parent']).toBe('p');
     expect(sentChild).toEqual(restById.get('c'));
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  // A collaborator's drag sends the node only. A list of children saved before it would
+  // be out of date, and would put the node back into the container on the next load.
+  it('keeps a node out of the container it was dragged out of in a session', () => {
+    const box = model.addNode({ id: 'box', shape: 'rect' });
+    const node = model.addNode({ id: 'a', shape: 'rect' });
+    box.embed(node);
+    const stored = new Map(normalizeCells(extractCellsFromGraph(graph)).map(c => [c.id, c]));
+    expect(stored.get('a')?.['parent']).toBe('box');
+
+    box.unembed(node);
+    stored.set('a', normalizeCell(captureCellForHistory(node)));
+
+    const { cells } = validateAndFixParentChildRelationships([...stored.values()], logger);
+    expect(cells.find(c => c.id === 'a')?.['parent']).toBeFalsy();
   });
 
   it('sends a partial drag cell exactly as given, adding no data, attrs or ports', async () => {

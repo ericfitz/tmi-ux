@@ -7,6 +7,7 @@
  */
 
 import '@angular/compiler';
+import { Model, Node } from '@antv/x6';
 import { vi, expect, beforeEach, describe, it } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { AppDiagramService } from './app-diagram.service';
@@ -330,41 +331,30 @@ describe('AppDiagramService', () => {
       expect(mockInfraEdgeService.createEdge).toHaveBeenCalled();
     });
 
-    it('should establish parent-child relationships', () => {
-      const mockCells = [
-        { id: 'parent-1', shape: 'security-boundary', x: 100, y: 200 },
-        { id: 'child-1', shape: 'process', x: 150, y: 250, parent: 'parent-1' },
-      ];
+    it('links a container and its nodes both ways, so they move together and can be separated', () => {
+      const model = new Model();
+      mockInfraNodeService.createNodeFromInfo.mockImplementation((_graph, info) =>
+        model.addNode({ id: info.id, shape: 'rect', x: 10, y: 10 }),
+      );
+      mockGraph.getCellById.mockImplementation((id: string) => model.getCell(id));
 
-      const mockNodeConfigService = {
-        getNodePorts: vi.fn(() => ({ items: [] })),
-      };
+      service.loadDiagramCellsBatch(
+        [
+          { id: 'child', shape: 'process', x: 10, y: 10, parent: 'box' },
+          { id: 'box', shape: 'security-boundary', x: 10, y: 10 },
+        ],
+        mockGraph,
+        'diagram-1',
+        { getNodePorts: vi.fn(() => ({ items: [] })) },
+      );
 
-      const mockParentCell = {
-        id: 'parent-1',
-        setZIndex: vi.fn(),
-        isNode: () => true,
-      };
-      const mockChildCell = {
-        id: 'child-1',
-        setZIndex: vi.fn(),
-        setParent: vi.fn(),
-        isNode: () => true,
-      };
-
-      mockInfraNodeService.createNodeFromInfo
-        .mockReturnValueOnce(mockParentCell)
-        .mockReturnValueOnce(mockChildCell);
-
-      mockGraph.getCellById.mockImplementation((id: string) => {
-        if (id === 'parent-1') return mockParentCell;
-        if (id === 'child-1') return mockChildCell;
-        return null;
-      });
-
-      service.loadDiagramCellsBatch(mockCells, mockGraph, 'diagram-1', mockNodeConfigService);
-
-      expect(mockChildCell.setParent).toHaveBeenCalledWith(mockParentCell);
+      const box = model.getCell<Node>('box');
+      const child = model.getCell<Node>('child');
+      expect(child.getParent()).toBe(box);
+      box.translate(50, 0);
+      expect(child.position()).toEqual({ x: 60, y: 10 });
+      box.unembed(child);
+      expect(child.getParent()).toBeNull();
     });
 
     it('should handle errors during cell conversion', () => {

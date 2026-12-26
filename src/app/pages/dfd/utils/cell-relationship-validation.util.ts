@@ -1,10 +1,9 @@
 /**
  * Cell Relationship Validation Utility
  *
- * Validates and fixes parent-child relationships in diagram cells to ensure mutual consistency.
+ * Validates and fixes the parent of each diagram cell.
  * When cells are received from external sources (REST API, WebSocket, file import), this utility:
- * - Validates that parent/child relationships are mutual
- * - Detects and fixes missing parent or child references
+ * - Removes references to missing parents, and adds a parent from a children list
  * - Validates embedding rules (e.g., text-boxes cannot be parents, security boundaries can only embed security boundaries)
  * - Detects circular parent-child relationships
  * - Logs warnings for any issues found and applied fixes
@@ -67,9 +66,8 @@ interface ValidationContext {
 /**
  * Validate and fix parent-child relationships in diagram cells
  *
- * This function ensures mutual consistency of parent-child relationships:
- * - For each child with a parent reference, ensures the parent exists and lists the child
- * - For each parent with children, ensures those children reference the parent
+ * - Gives a node without a parent the container that lists it as a child
+ * - Removes references to parents that do not exist
  * - Validates embedding rules based on shape types
  * - Detects circular relationships
  *
@@ -92,11 +90,9 @@ export function validateAndFixParentChildRelationships(
     logger,
   };
 
-  // Validate parent references (child -> parent direction)
+  // First, so that the parents it adds are validated too
+  addParentsFromChildren(cells, context);
   validateParentReferences(cells, context);
-
-  // Validate child references (parent -> children direction)
-  validateChildReferences(cells, context);
 
   // Log summary
   logValidationSummary(cells, context);
@@ -199,57 +195,28 @@ function validateEmbeddingRules(cell: Cell, parentCell: Cell, context: Validatio
 }
 
 /**
- * Validate child references from parent cells
- * Ensures children exist and reference the parent back
+ * Give a node without a parent the container that lists it as a child. The parent of a
+ * node wins over a list, which can be out of date: moving a node in a session updates
+ * only the node.
  */
-function validateChildReferences(cells: Cell[], context: ValidationContext): void {
+function addParentsFromChildren(cells: Cell[], context: ValidationContext): void {
   cells.forEach(cell => {
-    const children = cell['children'] as string[] | undefined;
-    if (!children || !Array.isArray(children)) {
-      return;
-    }
+    const children = cell['children'];
+    if (!Array.isArray(children)) return;
 
-    const validChildren: string[] = [];
-
-    children.forEach(childId => {
+    children.forEach((childId: string) => {
       const childCell = context.cellMap.get(childId);
+      if (!childCell || childCell['parent']) return;
 
-      // Check if child exists
-      if (!childCell) {
-        addIssueAndFix(context, {
-          type: 'missing-child',
-          childId: childId,
-          parentId: cell.id,
-          message: `Cell ${cell.id} has non-existent child ${childId} in children array`,
-          action: 'Removed child from children array',
-        });
-        return;
-      }
-
-      // Check if child references this parent
-      const childParent = childCell['parent'] as string | null | undefined;
-      if (childParent !== cell.id) {
-        addIssueAndFix(
-          context,
-          {
-            type: 'missing-child',
-            childId: childId,
-            parentId: cell.id,
-            message: `Cell ${cell.id} lists ${childId} as child, but ${childId} doesn't reference ${cell.id} as parent (has parent: ${childParent || 'null'})`,
-            action: 'Added parent reference to child',
-          },
-          { childCurrentParent: childParent || null },
-        );
-        childCell['parent'] = cell.id;
-      }
-
-      validChildren.push(childId);
+      addIssueAndFix(context, {
+        type: 'missing-child',
+        childId,
+        parentId: cell.id,
+        message: `Cell ${cell.id} lists ${childId} as child, but ${childId} has no parent`,
+        action: 'Added parent reference to child',
+      });
+      childCell['parent'] = cell.id;
     });
-
-    // Update children array if we removed any invalid entries
-    if (validChildren.length !== children.length) {
-      cell['children'] = validChildren;
-    }
   });
 }
 
