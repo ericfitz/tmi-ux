@@ -530,6 +530,29 @@ describe('Cell Property Filter Utility', () => {
         expect(warnings.some(w => w.message.includes('filter'))).toBe(false);
       });
 
+      it('removes attribute values whose type the schema does not allow', () => {
+        const node = sanitizeCellForApi({
+          id: 'n',
+          shape: 'process',
+          attrs: {
+            body: { fill: { type: 'linearGradient' }, strokeWidth: '2', refWidth: '100%', rx: 4 },
+            text: { text: ['x'], refX: 0.5 },
+          },
+        });
+        const edge = sanitizeCellForApi({
+          id: 'e',
+          shape: 'flow',
+          attrs: {
+            line: { stroke: {}, strokeDasharray: null, targetMarker: { name: 'other', size: 8 } },
+          },
+          labels: [{ attrs: { text: { text: 'Flow', fill: {} } } }],
+        });
+
+        expect(node.attrs).toEqual({ body: { refWidth: '100%', rx: 4 }, text: { refX: 0.5 } });
+        expect(edge.attrs).toEqual({ line: { strokeDasharray: null, targetMarker: { size: 8 } } });
+        expect(edge['labels']).toEqual([{ attrs: { text: { text: 'Flow' } } }]);
+      });
+
       it('should preserve text positioning properties in node attrs', () => {
         const node: Cell = {
           id: 'node-1',

@@ -206,6 +206,12 @@ export function isEdgeShape(shape: string | undefined): boolean {
 }
 
 /**
+ * Allowed attribute names, with the JSON types the schema allows for each. X6 gives
+ * an object in place of a plain value a meaning of its own, so types are checked too.
+ */
+type AttrTypes = Record<string, readonly ('string' | 'number' | 'null')[]>;
+
+/**
  * Allowed properties within NodeAttrs per OpenAPI schema.
  * NodeAttrs has additionalProperties: false. Mirrors the server-side
  * NodeAttrs schema in tmi-openapi.json.
@@ -220,52 +226,81 @@ export function isEdgeShape(shape: string | undefined): boolean {
  * backward compatibility with diagrams saved before the schema was
  * corrected.
  */
-const NODE_ATTRS_SCHEMA: Record<string, readonly string[]> = {
-  body: [
-    'fill',
-    'stroke',
-    'strokeWidth',
-    'strokeDasharray',
-    'rx',
-    'ry',
-    'lateral',
-    'refWidth',
-    'refHeight',
-    'fillOpacity',
-  ],
-  text: [
-    'text',
-    'fontSize',
-    'fill',
-    'fontFamily',
-    'refX',
-    'refY',
-    'refDx',
-    'refDy',
-    'refX2',
-    'refY2',
-    'textAnchor',
-    'textVerticalAnchor',
-  ],
-};
-
-/**
- * Allowed properties within EdgeAttrs per OpenAPI schema.
- * EdgeAttrs has additionalProperties: false
- */
-const EDGE_ATTRS_SCHEMA: Record<string, readonly string[] | Record<string, readonly string[]>> = {
-  line: {
-    _direct: ['stroke', 'strokeWidth', 'strokeDasharray'],
-    targetMarker: ['name', 'size'],
-    sourceMarker: ['name', 'size'],
+const NODE_ATTRS_SCHEMA: Record<string, AttrTypes> = {
+  body: {
+    fill: ['string'],
+    stroke: ['string'],
+    strokeWidth: ['number'],
+    strokeDasharray: ['string', 'null'],
+    rx: ['number'],
+    ry: ['number'],
+    lateral: ['number'],
+    refWidth: ['number', 'string'],
+    refHeight: ['number', 'string'],
+    fillOpacity: ['number'],
+  },
+  text: {
+    text: ['string'],
+    fontSize: ['number'],
+    fill: ['string'],
+    fontFamily: ['string'],
+    refX: ['number', 'string'],
+    refY: ['number', 'string'],
+    refDx: ['number'],
+    refDy: ['number'],
+    refX2: ['number', 'string'],
+    refY2: ['number', 'string'],
+    textAnchor: ['string'],
+    textVerticalAnchor: ['string'],
   },
 };
+
+/** Allowed properties of EdgeAttrs.line per OpenAPI schema, except the markers. */
+const EDGE_LINE_ATTRS_SCHEMA: AttrTypes = {
+  stroke: ['string'],
+  strokeWidth: ['number'],
+  strokeDasharray: ['string', 'null'],
+};
+
+/** Allowed properties of EdgeAttrs.line.sourceMarker and targetMarker per OpenAPI schema. */
+const EDGE_MARKER_SCHEMA: AttrTypes = { name: ['string'], size: ['number'] };
+
+/** Marker names of the OpenAPI schema. X6 does not draw an edge whose marker name it does not know. */
+const EDGE_MARKER_NAMES: readonly unknown[] = ['classic', 'block', 'diamond', 'circle'];
 
 /**
  * Logger interface for warning about unknown properties.
  */
 interface ApiSanitizationLogger {
   warn(message: string, context?: Record<string, unknown>): void;
+}
+
+/**
+ * Keep the attributes whose name and value type the schema allows.
+ *
+ * @param path Path of the attribute group within attrs, for the log
+ */
+function filterTypedAttrs(
+  attrs: Record<string, unknown>,
+  allowed: AttrTypes,
+  path: string,
+  logger?: ApiSanitizationLogger,
+  cellId?: string,
+): Record<string, unknown> {
+  const filtered: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(attrs)) {
+    const type = value === null ? 'null' : typeof value;
+    if (Object.hasOwn(allowed, key) && (allowed[key] as readonly string[]).includes(type)) {
+      filtered[key] = value;
+    } else if (key !== 'filter') {
+      // 'filter' is a known transient, removed silently
+      logger?.warn(`Invalid attribute '${path}.${key}' removed from cell`, {
+        cellId,
+        property: `${path}.${key}`,
+      });
+    }
+  }
+  return filtered;
 }
 
 /**
@@ -280,41 +315,24 @@ function filterNodeAttrs(
   const filtered: Record<string, unknown> = {};
 
   for (const [selectorKey, selectorValue] of Object.entries(attrs)) {
-    if (!(selectorKey in NODE_ATTRS_SCHEMA)) {
-      // Unknown selector - log warning
-      if (logger) {
-        logger.warn(`Unknown attrs selector '${selectorKey}' removed from node`, {
-          cellId,
-          selector: selectorKey,
-        });
-      }
+    if (!Object.hasOwn(NODE_ATTRS_SCHEMA, selectorKey)) {
+      logger?.warn(`Unknown attrs selector '${selectorKey}' removed from node`, {
+        cellId,
+        selector: selectorKey,
+      });
       continue;
     }
+    if (!isPlainObject(selectorValue)) continue;
 
-    if (typeof selectorValue !== 'object' || selectorValue === null) {
-      continue;
-    }
-
-    const allowedProps = NODE_ATTRS_SCHEMA[selectorKey];
-    const filteredSelector: Record<string, unknown> = {};
-
-    for (const [propKey, propValue] of Object.entries(selectorValue as Record<string, unknown>)) {
-      if (allowedProps.includes(propKey)) {
-        filteredSelector[propKey] = propValue;
-      } else if (propKey !== 'filter') {
-        // 'filter' is silently removed (known transient), others get warnings
-        if (logger) {
-          logger.warn(`Unknown attrs property '${selectorKey}.${propKey}' removed from node`, {
-            cellId,
-            selector: selectorKey,
-            property: propKey,
-          });
-        }
-      }
-    }
-
-    if (Object.keys(filteredSelector).length > 0) {
-      filtered[selectorKey] = filteredSelector;
+    const group = filterTypedAttrs(
+      selectorValue,
+      NODE_ATTRS_SCHEMA[selectorKey],
+      selectorKey,
+      logger,
+      cellId,
+    );
+    if (Object.keys(group).length > 0) {
+      filtered[selectorKey] = group;
     }
   }
 
@@ -330,74 +348,28 @@ function filterEdgeAttrs(
   logger?: ApiSanitizationLogger,
   cellId?: string,
 ): Record<string, unknown> {
-  const filtered: Record<string, unknown> = {};
-
-  for (const [selectorKey, selectorValue] of Object.entries(attrs)) {
+  for (const selectorKey of Object.keys(attrs)) {
     if (selectorKey !== 'line') {
-      // Unknown selector - log warning
-      if (logger) {
-        logger.warn(`Unknown attrs selector '${selectorKey}' removed from edge`, {
-          cellId,
-          selector: selectorKey,
-        });
-      }
-      continue;
+      logger?.warn(`Unknown attrs selector '${selectorKey}' removed from edge`, {
+        cellId,
+        selector: selectorKey,
+      });
     }
+  }
+  if (!isPlainObject(attrs['line'])) return {};
 
-    if (typeof selectorValue !== 'object' || selectorValue === null) {
-      continue;
-    }
-
-    const lineSchema = EDGE_ATTRS_SCHEMA['line'] as Record<
-      string,
-      readonly string[] | Record<string, readonly string[]>
-    >;
-    const directProps = lineSchema['_direct'] as readonly string[];
-    const filteredLine: Record<string, unknown> = {};
-
-    for (const [propKey, propValue] of Object.entries(selectorValue as Record<string, unknown>)) {
-      if (directProps.includes(propKey)) {
-        filteredLine[propKey] = propValue;
-      } else if (propKey === 'targetMarker' || propKey === 'sourceMarker') {
-        // Handle marker objects
-        if (typeof propValue === 'object' && propValue !== null) {
-          const markerAllowed = lineSchema[propKey] as readonly string[];
-          const filteredMarker: Record<string, unknown> = {};
-
-          for (const [markerKey, markerValue] of Object.entries(
-            propValue as Record<string, unknown>,
-          )) {
-            if (markerAllowed.includes(markerKey)) {
-              filteredMarker[markerKey] = markerValue;
-            } else if (logger) {
-              logger.warn(
-                `Unknown marker property '${propKey}.${markerKey}' removed from edge attrs`,
-                { cellId, property: `${propKey}.${markerKey}` },
-              );
-            }
-          }
-
-          if (Object.keys(filteredMarker).length > 0) {
-            filteredLine[propKey] = filteredMarker;
-          }
-        }
-      } else if (propKey !== 'filter') {
-        // 'filter' is silently removed (known transient), others get warnings
-        if (logger) {
-          logger.warn(`Unknown attrs property 'line.${propKey}' removed from edge`, {
-            cellId,
-            property: propKey,
-          });
-        }
-      }
-    }
-
-    if (Object.keys(filteredLine).length > 0) {
-      filtered['line'] = filteredLine;
+  const { sourceMarker, targetMarker, ...direct } = attrs['line'];
+  const line = filterTypedAttrs(direct, EDGE_LINE_ATTRS_SCHEMA, 'line', logger, cellId);
+  for (const [key, value] of Object.entries({ sourceMarker, targetMarker })) {
+    if (!isPlainObject(value)) continue;
+    const marker = filterTypedAttrs(value, EDGE_MARKER_SCHEMA, `line.${key}`, logger, cellId);
+    if (!EDGE_MARKER_NAMES.includes(marker['name'])) delete marker['name'];
+    if (Object.keys(marker).length > 0) {
+      line[key] = marker;
     }
   }
 
-  return filtered;
+  return Object.keys(line).length > 0 ? { line } : {};
 }
 
 function pickKeys(
@@ -449,7 +421,7 @@ function filterEdgeLabel(label: Record<string, unknown>): Record<string, unknown
   if (isPlainObject(attrs)) {
     const filteredAttrs: Record<string, unknown> = {};
     if (isPlainObject(attrs['text'])) {
-      filteredAttrs['text'] = pickKeys(attrs['text'], Object.keys(EDGE_LABEL_TEXT_KEYS));
+      filteredAttrs['text'] = filterTypedAttrs(attrs['text'], EDGE_LABEL_TEXT_TYPES, 'text');
     }
     filtered['attrs'] = filteredAttrs;
   }
@@ -499,12 +471,12 @@ const NAME_ARGS_KEYS = { name: true, args: true } as const satisfies Record<
  * rendering; those are not part of the schema and are removed for the API (X6's default
  * edge label supplies centered anchors when a diagram is reloaded).
  */
-const EDGE_LABEL_TEXT_KEYS = {
-  text: true,
-  fontSize: true,
-  fill: true,
-  fontFamily: true,
-} as const satisfies Record<keyof NonNullable<ApiEdgeLabelAttrs['text']>, true>;
+const EDGE_LABEL_TEXT_TYPES = {
+  text: ['string'],
+  fontSize: ['number'],
+  fill: ['string'],
+  fontFamily: ['string'],
+} as const satisfies Record<keyof NonNullable<ApiEdgeLabelAttrs['text']>, AttrTypes[string]>;
 const EDGE_LABEL_POSITION_KEYS = {
   distance: true,
   offset: true,

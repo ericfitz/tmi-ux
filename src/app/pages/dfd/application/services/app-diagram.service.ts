@@ -14,7 +14,11 @@ import { createDefaultNodeAttrs } from '../../domain/value-objects/node-attrs';
 import { EdgeInfo } from '../../domain/value-objects/edge-info';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import { normalizeCellsFormatAndValidateRelationships } from '../../utils/cell-format-normalization.util';
-import { isEdgeShape, CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
+import {
+  isEdgeShape,
+  sanitizeCellForApi,
+  CANONICAL_EDGE_SHAPE,
+} from '../../utils/cell-property-filter.util';
 
 /**
  * Interface for diagram data
@@ -435,7 +439,8 @@ export class AppDiagramService {
   /**
    * Convert mock node data to proper X6 format
    */
-  private convertMockNodeToX6Format(mockCell: any, infraNodeConfigurationService: any): any {
+  private convertMockNodeToX6Format(storedCell: any, infraNodeConfigurationService: any): any {
+    const mockCell = { ...storedCell, attrs: sanitizeCellForApi(storedCell, this.logger).attrs };
     const nodeType = mockCell.shape;
     const x6Shape = getX6ShapeForNodeType(nodeType);
     const label =
@@ -582,7 +587,13 @@ export class AppDiagramService {
   /**
    * Convert mock edge data to proper X6 format
    */
-  private convertMockEdgeToX6Format(mockCell: any): any {
+  private convertMockEdgeToX6Format(storedCell: any): any {
+    const { attrs, labels, vertices, router, connector } = sanitizeCellForApi(
+      { ...storedCell, shape: CANONICAL_EDGE_SHAPE },
+      this.logger,
+    );
+    const mockCell = { ...storedCell, attrs, labels, vertices, router, connector };
+
     // Handle different source/target formats
     let source: any;
     let target: any;
@@ -629,14 +640,10 @@ export class AppDiagramService {
             name: DFD_STYLING.EDGES.TARGET_MARKER.NAME,
             size: DFD_STYLING.EDGES.TARGET_MARKER.SIZE,
           },
+          ...mockCell.attrs?.line,
         },
       },
     };
-
-    // Add custom attributes if present
-    if (mockCell.attrs) {
-      edgeConfig.attrs = { ...edgeConfig.attrs, ...mockCell.attrs };
-    }
 
     // Add vertices if present
     if (mockCell.vertices && Array.isArray(mockCell.vertices)) {
@@ -757,6 +764,7 @@ export class AppDiagramService {
       id: edgeConfig.id,
       source: edgeConfig.source,
       target: edgeConfig.target,
+      attrs: edgeConfig.attrs,
       labels, // Pass the full labels array instead of a simple string
       vertices: edgeConfig.vertices || [],
       data: hybridData,
