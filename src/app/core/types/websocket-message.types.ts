@@ -255,7 +255,7 @@ export interface Participant {
  */
 export interface ParticipantsUpdateMessage {
   message_type: 'participants_update';
-  initiating_user?: User | null; // absent or null for join/leave, User for kicks
+  initiating_user?: User | null; // the server does not send it today
   participants: Participant[];
   host: User; // User object for the session host (required)
   current_presenter: User | null; // User object for current presenter, or null if no presenter
