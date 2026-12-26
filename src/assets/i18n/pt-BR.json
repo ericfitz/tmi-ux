@@ -809,14 +809,21 @@
       "diagram": "Este diagrama foi excluído — retornando ao modelo de ameaças.",
       "threatModel": "Este modelo de ameaças foi excluído — retornando ao painel."
     },
+    "sessionElsewhere": {
+      "banner": "Este diagrama está sendo editado em uma sessão de colaboração, por isso aqui está somente para leitura. A edição volta quando a sessão terminar.",
+      "bannerUnsaved": "Este diagrama está sendo editado em uma sessão de colaboração, por isso aqui está somente para leitura. Suas últimas alterações não foram salvas. A edição volta quando a sessão terminar e a versão mais recente for carregada.",
+      "rejoin": "Entrar novamente",
+      "rejoinFailed": "Não foi possível entrar novamente na sessão de colaboração",
+      "saveRefused": "Suas últimas alterações não foram salvas: este diagrama está sendo editado em uma sessão de colaboração."
+    },
     "soloTransition": {
-      "disconnected": "A sessão de colaboração foi encerrada ou a conexão foi perdida — você está trabalhando solo agora. Você pode entrar novamente pelo botão de colaboração.",
-      "endFailed": "Não foi possível encerrar a sessão de colaboração, por isso ela pode continuar ativa para os outros — você está trabalhando solo agora.",
+      "disconnected": "A sessão de colaboração terminou ou a conexão foi perdida.",
+      "endFailed": "Não foi possível encerrar a sessão de colaboração, então ela ainda pode estar ativa para os outros.",
       "endedAfterRejections": "A sessão de colaboração foi encerrada para todos porque o servidor rejeitou várias das suas edições — você está trabalhando solo agora. O diagrama foi recarregado.",
       "endedByYou": "Você encerrou a sessão de colaboração — você está trabalhando solo agora.",
-      "error": "A sessão de colaboração foi encerrada devido a um erro — você está trabalhando solo agora.",
-      "left": "Você saiu da sessão de colaboração — você está trabalhando solo agora.",
-      "leftAfterRejections": "Você saiu da sessão de colaboração porque o servidor rejeitou várias das suas edições — você está trabalhando solo agora. O diagrama foi recarregado."
+      "error": "A sessão de colaboração terminou devido a um erro.",
+      "left": "Você saiu da sessão de colaboração",
+      "leftAfterRejections": "Você saiu da sessão de colaboração porque o servidor rejeitou várias das suas edições. O diagrama foi recarregado."
     },
     "startCollaboration": "Iniciar colaboração",
     "takeBackPresenter": "Retomar apresentador",

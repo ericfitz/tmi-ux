@@ -946,14 +946,21 @@
       "diagram": "This diagram was deleted — returning to the threat model.",
       "threatModel": "This threat model was deleted — returning to the dashboard."
     },
+    "sessionElsewhere": {
+      "banner": "This diagram is being edited in a collaboration session, so it is read-only here. Editing returns when the session ends.",
+      "bannerUnsaved": "This diagram is being edited in a collaboration session, so it is read-only here. Your latest changes were not saved. Editing returns when the session ends and the latest version has loaded.",
+      "rejoin": "Rejoin",
+      "rejoinFailed": "Couldn't rejoin the collaboration session",
+      "saveRefused": "Your latest changes were not saved: this diagram is being edited in a collaboration session."
+    },
     "soloTransition": {
-      "disconnected": "The collaboration session ended or the connection was lost — you're now working solo. You can rejoin from the collaboration button.",
-      "endFailed": "Couldn't end the collaboration session, so it may still be active for the others — you're now working solo.",
+      "disconnected": "The collaboration session ended or the connection was lost.",
+      "endFailed": "Couldn't end the collaboration session, so it may still be active for the others.",
       "endedAfterRejections": "The collaboration session ended for everyone because the server rejected several of your edits — you're now working solo. The diagram was reloaded.",
       "endedByYou": "You ended the collaboration session — you're now working solo.",
-      "error": "The collaboration session ended due to an error — you're now working solo.",
-      "left": "You left the collaboration session — you're now working solo.",
-      "leftAfterRejections": "You left the collaboration session because the server rejected several of your edits — you're now working solo. The diagram was reloaded."
+      "error": "The collaboration session ended due to an error.",
+      "left": "You left the collaboration session",
+      "leftAfterRejections": "You left the collaboration session because the server rejected several of your edits. The diagram was reloaded."
     },
     "startCollaboration": "Start collaboration",
     "takeBackPresenter": "Take back presenter",

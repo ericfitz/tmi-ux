@@ -2,7 +2,7 @@ import '@angular/compiler';
 import '../../../../../testing/x6-jsdom';
 
 import { Observable, of, Subject, Subscription, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTypedMockLoggerService } from '../../../../../testing/mocks';
 import { DfdComponent } from './dfd.component';
@@ -33,6 +33,7 @@ describe('DfdComponent when the diagram does not load', () => {
       dfdId: 'diagram',
       _destroy$: new Subject<void>(),
       setupOrchestratorSubscriptions: vi.fn(),
+      sessionElsewhere: null,
     }) as {
       isReadOnlyMode: boolean;
       initializeWithPermission(permission: string): void;
@@ -70,6 +71,7 @@ describe('DfdComponent when the diagram does not load', () => {
     const cellsLoaded$ = new Subject<string>();
     Object.assign(orchestrator, {
       cellsLoaded$,
+      saveRefused$: new Subject(),
       state$: new Subject(),
       selectionChanged$: new Subject(),
       historyChanged$: new Subject(),
@@ -77,7 +79,7 @@ describe('DfdComponent when the diagram does not load', () => {
     });
     orchestrator.initialize.mockReturnValue(of(true));
     Object.assign(component, {
-      collaborationService: { isCollaborating$: new Subject() },
+      collaborationService: { isCollaborating$: new Subject(), leftActiveSession$: new Subject() },
       appPersistenceCoordinator: { saveStatus$: new Subject() },
       _subscriptions: new Subscription(),
       setupContextMenuHandlers: vi.fn(),
@@ -97,5 +99,108 @@ describe('DfdComponent when the diagram does not load', () => {
     cellsLoaded$.next('loaded');
     expect(component.isReadOnlyMode).toBe(readOnlyAfter);
     expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(readOnlyAfter);
+  });
+});
+
+describe('DfdComponent outside a session that may still be running (#1138)', () => {
+  function setup(permission: 'writer' | 'reader' = 'writer') {
+    const orchestrator = {
+      getState: () => ({ initialized: false }),
+      initialize: vi.fn(() => of(true)),
+      setReadOnlyMode: vi.fn(),
+      disableAutoSave: vi.fn(),
+      enableAutoSave: vi.fn(),
+      reload: vi.fn(() => of(true)),
+      cellsLoaded$: new Subject(),
+      saveRefused$: new Subject<void>(),
+      state$: new Subject(),
+      selectionChanged$: new Subject(),
+      historyChanged$: new Subject(),
+    };
+    const collaborationService = {
+      isCollaborating$: new Subject<boolean>(),
+      leftActiveSession$: new Subject<void>(),
+      checkForExistingSession: vi.fn<() => Observable<object | null>>(() => of({})),
+      joinCollaboration: vi.fn(() => of(true)),
+    };
+    const notificationService = { showSaveRefused: vi.fn(() => of(undefined)) };
+    const component = Object.assign(Object.create(DfdComponent.prototype), {
+      logger: createTypedMockLoggerService(),
+      cdr: { detectChanges: vi.fn() },
+      graphContainer: { nativeElement: document.createElement('div') },
+      appDfdOrchestrator: orchestrator,
+      collaborationService,
+      notificationService,
+      appPersistenceCoordinator: { saveStatus$: new Subject() },
+      sessionElsewhere: null,
+      _sessionWatch: null,
+      _rejoin: null,
+      _loadProblem: null,
+      _destroy$: new Subject<void>(),
+      _subscriptions: new Subscription(),
+      setupContextMenuHandlers: vi.fn(),
+      setupPortClickHandlers: vi.fn(),
+    }) as {
+      isReadOnlyMode: boolean;
+      sessionElsewhere: { changesLost: boolean } | null;
+      initializeWithPermission(permission: string): void;
+      rejoinSession(): void;
+    };
+    component.initializeWithPermission(permission);
+    return { component, orchestrator, collaborationService, notificationService };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['writer', false],
+    ['reader', true],
+  ] as const)(
+    'stays read-only for a %s until the session has ended and the diagram reloaded',
+    (permission, readOnlyAfter) => {
+      vi.useFakeTimers();
+      const { component, orchestrator, collaborationService } = setup(permission);
+      const check = collaborationService.checkForExistingSession;
+
+      collaborationService.leftActiveSession$.next();
+      vi.advanceTimersByTime(0);
+      expect(component.isReadOnlyMode).toBe(true);
+      expect(component.sessionElsewhere).toEqual({ changesLost: false });
+
+      check.mockReturnValueOnce(throwError(() => new Error('offline')));
+      vi.advanceTimersByTime(15000);
+      expect(component.sessionElsewhere).not.toBeNull();
+
+      check.mockReturnValue(of(null));
+      orchestrator.reload.mockReturnValueOnce(of(false));
+      vi.advanceTimersByTime(15000);
+      expect(component.sessionElsewhere).not.toBeNull();
+
+      vi.advanceTimersByTime(15000);
+      expect(component.sessionElsewhere).toBeNull();
+      expect(component.isReadOnlyMode).toBe(readOnlyAfter);
+      expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(readOnlyAfter);
+
+      check.mockClear();
+      vi.advanceTimersByTime(60000);
+      expect(check).not.toHaveBeenCalled();
+    },
+  );
+
+  it('says so when a save is refused, and rejoins the session', () => {
+    const { component, collaborationService, notificationService, orchestrator } = setup();
+
+    orchestrator.saveRefused$.next();
+    expect(notificationService.showSaveRefused).toHaveBeenCalledTimes(1);
+    expect(component.sessionElsewhere).toEqual({ changesLost: true });
+    expect(component.isReadOnlyMode).toBe(true);
+
+    component.rejoinSession();
+    expect(collaborationService.joinCollaboration).toHaveBeenCalledTimes(1);
+    collaborationService.isCollaborating$.next(true);
+    expect(component.sessionElsewhere).toBeNull();
+    expect(component.isReadOnlyMode).toBe(false);
   });
 });

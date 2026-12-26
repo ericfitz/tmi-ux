@@ -30,6 +30,27 @@
   margin-bottom: 8px;
 }
 
+.session-elsewhere-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-warning);
+  border-radius: 4px;
+
+  mat-icon {
+    color: var(--color-warning);
+    flex-shrink: 0;
+  }
+
+  span {
+    flex: 1;
+    min-width: 200px;
+  }
+}
+
 .title-container {
   display: flex;
   flex-direction: column;

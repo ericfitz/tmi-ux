@@ -809,14 +809,21 @@
       "diagram": "Este diagrama ha sido eliminado—volviendo al modelo de amenazas.",
       "threatModel": "Este modelo de amenazas ha sido eliminado—volviendo al panel."
     },
+    "sessionElsewhere": {
+      "banner": "Este diagrama se está editando en una sesión de colaboración, por lo que aquí es de solo lectura. Podrá editarlo cuando termine la sesión.",
+      "bannerUnsaved": "Este diagrama se está editando en una sesión de colaboración, por lo que aquí es de solo lectura. Sus últimos cambios no se guardaron. Podrá editarlo cuando termine la sesión y se haya cargado la versión más reciente.",
+      "rejoin": "Volver a unirse",
+      "rejoinFailed": "No se pudo volver a unir a la sesión de colaboración",
+      "saveRefused": "Sus últimos cambios no se guardaron: este diagrama se está editando en una sesión de colaboración."
+    },
     "soloTransition": {
-      "disconnected": "La sesión de colaboración ha finalizado o se ha perdido la conexión—ahora está trabajando de forma individual. Puede volver a unirse desde el botón de colaboración.",
-      "endFailed": "No se pudo finalizar la sesión de colaboración, por lo que puede seguir activa para los demás—ahora está trabajando de forma individual.",
+      "disconnected": "La sesión de colaboración terminó o se perdió la conexión.",
+      "endFailed": "No se pudo finalizar la sesión de colaboración, por lo que puede seguir activa para los demás.",
       "endedAfterRejections": "La sesión de colaboración ha finalizado para todos porque el servidor ha rechazado varios de sus cambios—ahora está trabajando de forma individual. El diagrama se ha vuelto a cargar.",
       "endedByYou": "Ha finalizado la sesión de colaboración—ahora está trabajando de forma individual.",
-      "error": "La sesión de colaboración ha finalizado debido a un error—ahora está trabajando de forma individual.",
-      "left": "Ha abandonado la sesión de colaboración—ahora está trabajando de forma individual.",
-      "leftAfterRejections": "Ha abandonado la sesión de colaboración porque el servidor ha rechazado varios de sus cambios—ahora está trabajando de forma individual. El diagrama se ha vuelto a cargar."
+      "error": "La sesión de colaboración terminó debido a un error.",
+      "left": "Ha salido de la sesión de colaboración",
+      "leftAfterRejections": "Ha salido de la sesión de colaboración porque el servidor rechazó varios de sus cambios. El diagrama se ha recargado."
     },
     "startCollaboration": "Iniciar colaboración",
     "takeBackPresenter": "Recuperar presentador",

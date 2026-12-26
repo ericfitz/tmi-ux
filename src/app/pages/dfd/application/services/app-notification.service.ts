@@ -593,6 +593,21 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
     );
   }
 
+  showSaveRefused(): Observable<void> {
+    return this.showPreset(
+      'error',
+      this._transloco.translate('collaboration.sessionElsewhere.saveRefused'),
+      { duration: 10000 },
+    );
+  }
+
+  showRejoinFailed(): Observable<void> {
+    return this.showPreset(
+      'error',
+      this._transloco.translate('collaboration.sessionElsewhere.rejoinFailed'),
+    );
+  }
+
   showDiagramLoadFailed(): Observable<void> {
     return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {
       duration: 10000,
@@ -720,8 +735,8 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
   }
 
   /**
-   * Notify the user that the collaboration session ended and they are now
-   * working solo. Always shown (unlike showSessionEvent start/end, which the
+   * Notify the user that they are no longer in the collaboration session.
+   * Always shown (unlike showSessionEvent start/end, which the
    * collaboration icon already indicates) because the reason is the payload.
    * @param reason Why the session ended
    * @returns Observable that completes when notification is shown

@@ -809,14 +809,21 @@
       "diagram": "Ce diagramme a été supprimé—retour au modèle de menace.",
       "threatModel": "Ce modèle de menace a été supprimé—retour au tableau de bord."
     },
+    "sessionElsewhere": {
+      "banner": "Ce diagramme est en cours de modification dans une session de collaboration, il est donc en lecture seule ici. La modification redeviendra possible à la fin de la session.",
+      "bannerUnsaved": "Ce diagramme est en cours de modification dans une session de collaboration, il est donc en lecture seule ici. Vos dernières modifications n'ont pas été enregistrées. La modification redeviendra possible à la fin de la session, après le chargement de la dernière version.",
+      "rejoin": "Rejoindre à nouveau",
+      "rejoinFailed": "Impossible de rejoindre à nouveau la session de collaboration",
+      "saveRefused": "Vos dernières modifications n'ont pas été enregistrées : ce diagramme est en cours de modification dans une session de collaboration."
+    },
     "soloTransition": {
-      "disconnected": "La session de collaboration a pris fin ou la connexion a été perdue—vous travaillez maintenant individuellement. Vous pouvez rejoindre depuis le bouton de collaboration.",
-      "endFailed": "Impossible de mettre fin à la session de collaboration ; elle est peut-être encore active pour les autres—vous travaillez maintenant individuellement.",
+      "disconnected": "La session de collaboration s'est terminée ou la connexion a été perdue.",
+      "endFailed": "Impossible de mettre fin à la session de collaboration ; elle est peut-être encore active pour les autres.",
       "endedAfterRejections": "La session de collaboration a pris fin pour tous, car le serveur a rejeté plusieurs de vos modifications—vous travaillez maintenant individuellement. Le diagramme a été rechargé.",
       "endedByYou": "Vous avez mis fin à la session de collaboration—vous travaillez maintenant individuellement.",
-      "error": "La session de collaboration a pris fin en raison d’une erreur—vous travaillez maintenant individuellement.",
-      "left": "Vous avez quitté la session de collaboration—vous travaillez maintenant individuellement.",
-      "leftAfterRejections": "Vous avez quitté la session de collaboration, car le serveur a rejeté plusieurs de vos modifications—vous travaillez maintenant individuellement. Le diagramme a été rechargé."
+      "error": "La session de collaboration s'est terminée en raison d'une erreur.",
+      "left": "Vous avez quitté la session de collaboration",
+      "leftAfterRejections": "Vous avez quitté la session de collaboration parce que le serveur a rejeté plusieurs de vos modifications. Le diagramme a été rechargé."
     },
     "startCollaboration": "Démarrer la collaboration",
     "takeBackPresenter": "Reprendre le rôle de présentateur",

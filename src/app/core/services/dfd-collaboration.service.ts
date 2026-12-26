@@ -149,6 +149,10 @@ export class DfdCollaborationService implements OnDestroy {
   private _sessionEndedSubject = new Subject<{ reason: 'user_ended' | 'disconnected' | 'error' }>();
   public sessionEnded$ = this._sessionEndedSubject.asObservable();
 
+  // Emits when this client drops out of a session that may go on without it
+  private _leftActiveSession$ = new Subject<void>();
+  public leftActiveSession$ = this._leftActiveSession$.asObservable();
+
   // Periodic refresh removed - participants now managed through WebSocket messages only
 
   constructor(
@@ -396,7 +400,8 @@ export class DfdCollaborationService implements OnDestroy {
   /**
    * Check if there is an existing collaboration session for the current diagram
    * This should be called on startup to determine UI state
-   * @returns Observable<CollaborationSession | null> the existing session or null
+   * @returns Observable<CollaborationSession | null> the existing session or null. It errors
+   * if the server cannot be asked, which does not mean that there is no session.
    */
   public checkForExistingSession(): Observable<CollaborationSession | null> {
     this._logger.info('Checking for existing collaboration session');
@@ -435,12 +440,7 @@ export class DfdCollaborationService implements OnDestroy {
         }),
         catchError((error: unknown) => {
           this._logger.error('Failed to check for existing collaboration session', error);
-          // Return null instead of throwing - this is not a critical error
-          this._updateState({ existingSessionAvailable: null });
-          return new Observable<CollaborationSession | null>(observer => {
-            observer.next(null);
-            observer.complete();
-          });
+          return throwError(() => error);
         }),
       );
   }
@@ -662,6 +662,7 @@ export class DfdCollaborationService implements OnDestroy {
     this._notificationService
       ?.showSoloTransition(afterRejectedEdits ? 'left_after_rejections' : 'left')
       .subscribe();
+    this._leftActiveSession$.next();
 
     return new Observable<boolean>(observer => {
       observer.next(true);
@@ -742,6 +743,7 @@ export class DfdCollaborationService implements OnDestroy {
           });
 
           this._notificationService?.showSoloTransition('end_failed').subscribe();
+          this._leftActiveSession$.next();
 
           return throwError(() => error);
         }),
@@ -1631,6 +1633,14 @@ export class DfdCollaborationService implements OnDestroy {
             )
             .subscribe();
 
+          // A socket error has cleaned up already; without a ticket there was no socket.
+          if (this._collaborationState$.value.isActive) {
+            this._intentionalDisconnection = true;
+            this._cleanupSessionState();
+            this._intentionalDisconnection = false;
+            this._leftActiveSession$.next();
+          }
+
           return throwError(() => error);
         }),
       );
@@ -1824,6 +1834,7 @@ export class DfdCollaborationService implements OnDestroy {
 
         // solo-transition message subsumes the generic disconnected status (design spec: one merged message)
         this._notificationService?.showSoloTransition('disconnected').subscribe();
+        this._leftActiveSession$.next();
 
         // Emit session ended event for unexpected disconnection
         this._sessionEndedSubject.next({ reason: 'disconnected' });
@@ -1843,6 +1854,7 @@ export class DfdCollaborationService implements OnDestroy {
 
           // Show solo transition notification
           this._notificationService?.showSoloTransition('error').subscribe();
+          this._leftActiveSession$.next();
 
           // Emit session ended event for errors
           this._sessionEndedSubject.next({ reason: 'error' });
@@ -1946,6 +1958,8 @@ export class DfdCollaborationService implements OnDestroy {
       // Show solo transition notification
       this._notificationService?.showSoloTransition('error').subscribe();
     }
+
+    this._leftActiveSession$.next();
 
     // Emit session ended event
     this._sessionEndedSubject.next({ reason: 'error' });

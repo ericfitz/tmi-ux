@@ -805,14 +805,21 @@
       "diagram": "Diagram ini telah dihapus — kembali ke threat model.",
       "threatModel": "Threat model ini telah dihapus — kembali ke dasbor."
     },
+    "sessionElsewhere": {
+      "banner": "Diagram ini sedang diedit dalam sesi kolaborasi, sehingga di sini hanya dapat dibaca. Pengeditan kembali tersedia saat sesi berakhir.",
+      "bannerUnsaved": "Diagram ini sedang diedit dalam sesi kolaborasi, sehingga di sini hanya dapat dibaca. Perubahan terbaru Anda tidak disimpan. Pengeditan kembali tersedia saat sesi berakhir dan versi terbaru telah dimuat.",
+      "rejoin": "Gabung lagi",
+      "rejoinFailed": "Tidak dapat bergabung kembali ke sesi kolaborasi",
+      "saveRefused": "Perubahan terbaru Anda tidak disimpan: diagram ini sedang diedit dalam sesi kolaborasi."
+    },
     "soloTransition": {
-      "disconnected": "Sesi kolaborasi berakhir atau koneksi terputus — Anda sekarang bekerja sendiri. Anda dapat bergabung kembali melalui tombol kolaborasi.",
-      "endFailed": "Sesi kolaborasi tidak dapat diakhiri, sehingga mungkin masih aktif bagi yang lain — Anda sekarang bekerja sendiri.",
+      "disconnected": "Sesi kolaborasi berakhir atau koneksi terputus.",
+      "endFailed": "Tidak dapat mengakhiri sesi kolaborasi, sehingga mungkin masih aktif bagi yang lain.",
       "endedAfterRejections": "Sesi kolaborasi berakhir untuk semua orang karena server menolak beberapa perubahan Anda — Anda sekarang bekerja sendiri. Diagram telah dimuat ulang.",
       "endedByYou": "Anda mengakhiri sesi kolaborasi — Anda sekarang bekerja sendiri.",
-      "error": "Sesi kolaborasi berakhir karena kesalahan — Anda sekarang bekerja sendiri.",
-      "left": "Anda meninggalkan sesi kolaborasi — Anda sekarang bekerja sendiri.",
-      "leftAfterRejections": "Anda meninggalkan sesi kolaborasi karena server menolak beberapa perubahan Anda — Anda sekarang bekerja sendiri. Diagram telah dimuat ulang."
+      "error": "Sesi kolaborasi berakhir karena kesalahan.",
+      "left": "Anda telah keluar dari sesi kolaborasi",
+      "leftAfterRejections": "Anda keluar dari sesi kolaborasi karena server menolak beberapa perubahan Anda. Diagram telah dimuat ulang."
     },
     "startCollaboration": "Mulai Kolaborasi",
     "takeBackPresenter": "Ambil Kembali Presenter",

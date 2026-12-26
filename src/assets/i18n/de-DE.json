@@ -807,14 +807,21 @@
       "diagram": "Dieses Diagramm wurde gelöscht—Sie werden zum Bedrohungsmodell weitergeleitet.",
       "threatModel": "Dieses Bedrohungsmodell wurde gelöscht—Sie werden zum Dashboard weitergeleitet."
     },
+    "sessionElsewhere": {
+      "banner": "Dieses Diagramm wird in einer Kollaborationssitzung bearbeitet und ist hier daher schreibgeschützt. Die Bearbeitung ist wieder möglich, wenn die Sitzung endet.",
+      "bannerUnsaved": "Dieses Diagramm wird in einer Kollaborationssitzung bearbeitet und ist hier daher schreibgeschützt. Ihre letzten Änderungen wurden nicht gespeichert. Die Bearbeitung ist wieder möglich, wenn die Sitzung endet und die neueste Version geladen ist.",
+      "rejoin": "Erneut beitreten",
+      "rejoinFailed": "Der Kollaborationssitzung konnte nicht erneut beigetreten werden",
+      "saveRefused": "Ihre letzten Änderungen wurden nicht gespeichert: Dieses Diagramm wird in einer Kollaborationssitzung bearbeitet."
+    },
     "soloTransition": {
-      "disconnected": "Die Zusammenarbeitssitzung wurde beendet oder die Verbindung unterbrochen—Sie arbeiten jetzt allein. Sie können über die Zusammenarbeitsschaltfläche wieder beitreten.",
-      "endFailed": "Die Zusammenarbeitssitzung konnte nicht beendet werden und ist für die anderen möglicherweise noch aktiv—Sie arbeiten jetzt allein.",
+      "disconnected": "Die Kollaborationssitzung wurde beendet oder die Verbindung ging verloren.",
+      "endFailed": "Die Kollaborationssitzung konnte nicht beendet werden und ist für die anderen möglicherweise noch aktiv.",
       "endedAfterRejections": "Die Zusammenarbeitssitzung wurde für alle beendet, weil der Server mehrere Ihrer Änderungen abgelehnt hat—Sie arbeiten jetzt allein. Das Diagramm wurde neu geladen.",
       "endedByYou": "Sie haben die Zusammenarbeitssitzung beendet—Sie arbeiten jetzt allein.",
-      "error": "Die Zusammenarbeitssitzung wurde aufgrund eines Fehlers beendet—Sie arbeiten jetzt allein.",
-      "left": "Sie haben die Zusammenarbeitssitzung verlassen—Sie arbeiten jetzt allein.",
-      "leftAfterRejections": "Sie haben die Zusammenarbeitssitzung verlassen, weil der Server mehrere Ihrer Änderungen abgelehnt hat—Sie arbeiten jetzt allein. Das Diagramm wurde neu geladen."
+      "error": "Die Kollaborationssitzung wurde aufgrund eines Fehlers beendet.",
+      "left": "Sie haben die Kollaborationssitzung verlassen",
+      "leftAfterRejections": "Sie haben die Kollaborationssitzung verlassen, weil der Server mehrere Ihrer Änderungen abgelehnt hat. Das Diagramm wurde neu geladen."
     },
     "startCollaboration": "Zusammenarbeit starten",
     "takeBackPresenter": "Präsentator zurückholen",
