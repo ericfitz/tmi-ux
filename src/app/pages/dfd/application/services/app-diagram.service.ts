@@ -610,11 +610,16 @@ export class AppDiagramService {
    * Convert mock edge data to proper X6 format
    */
   private convertMockEdgeToX6Format(storedCell: any): any {
-    const { attrs, labels, vertices, router, connector } = sanitizeCellForApi(
+    const filtered = sanitizeCellForApi(
       { ...storedCell, shape: CANONICAL_EDGE_SHAPE },
       this.logger,
     );
+    const { attrs, labels, vertices, router, connector } = filtered;
     const mockCell = { ...storedCell, attrs, labels, vertices, router, connector };
+    // An end stored as an object is filtered; the legacy string form stays
+    for (const end of ['source', 'target'] as const) {
+      if (typeof storedCell[end] === 'object') mockCell[end] = filtered[end];
+    }
 
     // Handle different source/target formats
     let source: any;

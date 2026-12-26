@@ -398,6 +398,12 @@ describe('AppDiagramService', () => {
         expect(createdEdge().labels).toEqual([{ attrs: { text: { text: 'Flow' } } }]);
       });
 
+      it('loads only the cell and port of a stored edge end', () => {
+        load({ ...edge, source: { cell: 'a', port: 'right', selector: 'body' } });
+
+        expect(createdEdge().source).toEqual({ cell: 'a', port: 'right' });
+      });
+
       it('draws an edge only with a router and connector X6 knows', () => {
         load({ ...edge, router: 'one_side', connector: { name: 'rounded', args: { radius: 5 } } });
         expect(createdEdge()).toMatchObject({
