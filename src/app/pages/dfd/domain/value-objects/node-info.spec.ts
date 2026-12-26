@@ -112,15 +112,12 @@ describe('NodeInfo', () => {
       );
     });
 
-    it('should throw error for empty label', () => {
-      // Act & Assert
-      expect(
-        () =>
-          new NodeInfo('node-1', 'process', 100, 100, 120, 60, 1, true, {
-            body: {},
-            text: { text: '' },
-          }),
-      ).toThrow('Node label cannot be empty');
+    it('accepts an empty label, which the API and the label editor allow', () => {
+      const node = new NodeInfo('node-1', 'process', 100, 100, 120, 60, 1, true, {
+        body: {},
+        text: { text: '' },
+      });
+      expect(node.label).toBe('');
     });
 
     it('should throw error for invalid dimensions', () => {

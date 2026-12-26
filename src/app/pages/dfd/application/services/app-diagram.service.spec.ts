@@ -543,4 +543,59 @@ describe('AppDiagramService', () => {
       expect(nodeInfoArg.attrs.body.fill).toBe('#e8f4fd');
     });
   });
+
+  describe('loadDiagramCellsBatch with cells the API allows or that fail (#1142)', () => {
+    const nodeConfig = { getNodePorts: vi.fn(() => ({ items: [] })) };
+    const node = (id: string, text = 'x', shape = 'process'): unknown => ({
+      id,
+      shape,
+      attrs: { text: { text } },
+    });
+    const edge = (id: string, source: string, target: string): unknown => ({
+      id,
+      shape: 'flow',
+      source: { cell: source, port: 'right' },
+      target: { cell: target, port: 'right' },
+    });
+    const load = (cells: unknown[]): string[] =>
+      service.loadDiagramCellsBatch(cells, mockGraph, 'diagram-1', nodeConfig).failedCellIds;
+
+    beforeEach(() => {
+      mockInfraNodeService.createNodeFromInfo.mockReturnValue({ setZIndex: vi.fn() });
+      mockInfraEdgeService.createEdge.mockReturnValue({ setZIndex: vi.fn() });
+    });
+
+    it('loads an empty label as empty, and an edge from a port to itself', () => {
+      expect(load([node('n', ''), edge('e', 'n', 'n')])).toEqual([]);
+
+      expect(mockInfraNodeService.createNodeFromInfo.mock.calls[0][1].attrs.text.text).toBe('');
+      expect(mockInfraEdgeService.createEdge).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns the cells that did not load and their edges, but not duplicates', () => {
+      mockInfraNodeService.createNodeFromInfo.mockImplementation((_, info) => {
+        if (info.id === 'unaddable') throw new Error('no');
+        return { setZIndex: vi.fn() };
+      });
+      mockInfraEdgeService.createEdge.mockImplementation((_, info) => {
+        if (info.id === 'bad-edge') throw new Error('no');
+        return { setZIndex: vi.fn() };
+      });
+
+      const failed = load([
+        node('n'),
+        node('n'),
+        node('unknown', 'x', 'hexagon'),
+        node('unaddable'),
+        edge('to-unknown', 'n', 'unknown'),
+        edge('to-unaddable', 'unaddable', 'n'),
+        edge('bad-edge', 'n', 'n'),
+        edge('good', 'n', 'n'),
+      ]);
+
+      expect(failed.sort()).toEqual(
+        ['bad-edge', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
+      );
+    });
+  });
 });

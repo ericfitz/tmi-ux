@@ -186,7 +186,7 @@ describe('undo/redo round trip', () => {
       updateAllPortVisibility: vi.fn(),
     });
     graph.zoomToFit = vi.fn();
-    loadCells = vi.fn();
+    loadCells = vi.fn(() => ({ failedCellIds: [] }));
     const loading = new AppDiagramLoadingService(
       logger,
       partialMock({}),
@@ -1036,8 +1036,10 @@ describe('undo/redo round trip', () => {
             },
           ],
         });
-      const addLoaded = (): void =>
-        void graph.addNode({ id: 'loaded', shape: 'process', width: 80, height: 60 });
+      const addLoaded = (): { failedCellIds: string[] } => {
+        graph.addNode({ id: 'loaded', shape: 'process', width: 80, height: 60 });
+        return { failedCellIds: [] };
+      };
 
       it.each([
         ['a remote batch', (): void => addRemote()],

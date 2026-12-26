@@ -1875,6 +1875,7 @@
     "actions": {
       "login": "Login"
     },
+    "diagramCellsNotLoaded": "Some cells could not be loaded. The diagram was opened read-only to protect them.",
     "diagramLoadFailed": "Couldn't load the diagram, so editing is turned off. Close the diagram and open it again.",
     "operationError": "Failed to {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operation failed",

@@ -809,10 +809,6 @@ export class EdgeInfo {
       throw new Error('Target node ID cannot be empty');
     }
 
-    if (this.source.cell === this.target.cell && this.source.port === this.target.port) {
-      throw new Error('Self-loops to the same port are not allowed');
-    }
-
     // Validate vertices are valid Point objects
     this.vertices.forEach((vertex, index) => {
       if (!(vertex instanceof Point)) {

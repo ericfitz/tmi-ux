@@ -1571,6 +1571,7 @@
     "actions": {
       "login": "התחברות"
     },
+    "diagramCellsNotLoaded": "לא ניתן היה לטעון חלק מהתאים. התרשים נפתח לקריאה בלבד כדי להגן עליהם.",
     "diagramLoadFailed": "לא ניתן היה לטעון את הדיאגרמה, ולכן העריכה מושבתת. סגרו את הדיאגרמה ופתחו אותה שוב.",
     "operationError": "הפעולה {{operation}} נכשלה: {{errorMessage}}.",
     "operationFailed": "הפעולה נכשלה",

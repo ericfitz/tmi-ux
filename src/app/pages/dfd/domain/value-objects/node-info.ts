@@ -670,11 +670,6 @@ export class NodeInfo {
       throw new Error(`Invalid node shape: ${String(this.shape)}`);
     }
 
-    const label = this.attrs?.text?.text || '';
-    if (!label || label.trim().length === 0) {
-      throw new Error('Node label cannot be empty');
-    }
-
     if (this.width <= 0 || this.height <= 0) {
       throw new Error('Node dimensions must be positive');
     }

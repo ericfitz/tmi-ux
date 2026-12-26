@@ -1569,6 +1569,7 @@
     "actions": {
       "login": "Masuk"
     },
+    "diagramCellsNotLoaded": "Beberapa sel tidak dapat dimuat. Diagram dibuka dalam mode baca-saja untuk melindunginya.",
     "diagramLoadFailed": "Diagram tidak dapat dimuat, sehingga pengeditan dinonaktifkan. Tutup diagram, lalu buka lagi.",
     "operationError": "Gagal {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operasi gagal",

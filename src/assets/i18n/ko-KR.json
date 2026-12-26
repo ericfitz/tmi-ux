@@ -1567,6 +1567,7 @@
     "actions": {
       "login": "로그인"
     },
+    "diagramCellsNotLoaded": "일부 셀을 불러올 수 없습니다. 해당 셀을 보호하기 위해 다이어그램을 읽기 전용으로 열었습니다.",
     "diagramLoadFailed": "다이어그램을 불러오지 못해 편집이 비활성화되었습니다. 다이어그램을 닫았다가 다시 여세요.",
     "operationError": "{{operation}} 실패: {{errorMessage}}.",
     "operationFailed": "작업 실패",

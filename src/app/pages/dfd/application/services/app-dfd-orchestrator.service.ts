@@ -37,6 +37,7 @@ import { AppPendingSavesService } from './app-pending-saves.service';
 import { AppExportService } from './app-export.service';
 import { AppStateService } from './app-state.service';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
+import type { CellLoadOutcome } from './app-diagram-loading.service';
 import { AppDfdFacade } from '../facades/app-dfd.facade';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 import { InfraWebsocketCollaborationAdapter } from '../../infrastructure/adapters/infra-websocket-collaboration.adapter';
@@ -938,8 +939,8 @@ export class AppDfdOrchestrator implements OnDestroy {
     return result$.asObservable();
   }
 
-  /** Whether the canvas holds the diagram, after each attempt to load cells into it. */
-  get cellsLoaded$(): Observable<boolean> {
+  /** What the canvas holds, after each attempt to load cells into it. */
+  get cellsLoaded$(): Observable<CellLoadOutcome> {
     return this.appDiagramLoadingService.cellsLoaded$;
   }
 

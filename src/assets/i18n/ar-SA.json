@@ -1581,6 +1581,7 @@
     "actions": {
       "login": "تسجيل الدخول"
     },
+    "diagramCellsNotLoaded": "تعذر تحميل بعض الخلايا. تم فتح المخطط للقراءة فقط لحمايتها.",
     "diagramLoadFailed": "تعذّر تحميل المخطط، لذلك تم إيقاف التحرير. أغلق المخطط ثم افتحه مرة أخرى.",
     "operationError": "فشل في {{operation}}: {{errorMessage}}.",
     "operationFailed": "فشلت العملية",

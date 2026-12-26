@@ -36,10 +36,13 @@ export interface CellLoadingOptions {
   source?: string;
 }
 
+/** What a load left in the graph: every stored cell, only some of them, or neither. */
+export type CellLoadOutcome = 'loaded' | 'incomplete' | 'failed';
+
 @Injectable()
 export class AppDiagramLoadingService {
   private _isDiagramLoaded = false;
-  private readonly _cellsLoaded$ = new Subject<boolean>();
+  private readonly _cellsLoaded$ = new Subject<CellLoadOutcome>();
 
   constructor(
     private logger: LoggerService,
@@ -54,13 +57,13 @@ export class AppDiagramLoadingService {
     // this.logger.info('AppDiagramLoadingService initialized');
   }
 
-  /** Whether the graph holds a diagram that loaded. If not, saving it would erase the stored one. */
+  /** Whether the graph holds every stored cell. If not, saving it would erase the others. */
   get isDiagramLoaded(): boolean {
     return this._isDiagramLoaded;
   }
 
-  /** Emits after each load: whether the cells are in the graph. */
-  get cellsLoaded$(): Observable<boolean> {
+  /** Emits after each load. */
+  get cellsLoaded$(): Observable<CellLoadOutcome> {
     return this._cellsLoaded$.asObservable();
   }
 
@@ -86,6 +89,7 @@ export class AppDiagramLoadingService {
     });
 
     this._isDiagramLoaded = false;
+    let outcome: CellLoadOutcome;
 
     try {
       // Set isApplyingRemoteChange flag to prevent collaboration broadcasts
@@ -110,13 +114,17 @@ export class AppDiagramLoadingService {
       try {
         // Delegate to the existing AppDiagramService which has all the proper logic
         // for cell conversion, creation, and loading
-        this.diagramService.loadDiagramCellsBatch(
+        const { failedCellIds } = this.diagramService.loadDiagramCellsBatch(
           cells,
           graph,
           diagramId,
           this.infraNodeConfigurationService,
         );
-        this._isDiagramLoaded = true;
+        this._isDiagramLoaded = failedCellIds.length === 0;
+        outcome = this._isDiagramLoaded ? 'loaded' : 'incomplete';
+        if (!this._isDiagramLoaded) {
+          this.logger.error('Some cells did not load', { diagramId, failedCellIds });
+        }
 
         this.logger.debugComponent(
           'DfdDiagram',
@@ -204,9 +212,9 @@ export class AppDiagramLoadingService {
       }
     } catch (error) {
       this.logger.error('Error loading diagram cells', error);
-      this._cellsLoaded$.next(false);
+      this._cellsLoaded$.next('failed');
       throw error;
     }
-    this._cellsLoaded$.next(true);
+    this._cellsLoaded$.next(outcome);
   }
 }

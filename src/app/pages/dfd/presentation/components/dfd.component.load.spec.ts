@@ -17,7 +17,10 @@ describe('DfdComponent when the diagram does not load', () => {
       saveManually: vi.fn(),
       saveManuallyWithImage: vi.fn(),
     };
-    const notificationService = { showDiagramLoadFailed: vi.fn(() => of(undefined)) };
+    const notificationService = {
+      showDiagramLoadFailed: vi.fn(() => of(undefined)),
+      showDiagramCellsNotLoaded: vi.fn(() => of(undefined)),
+    };
     const dfdCommand = { navigateAway: vi.fn() };
     const component = Object.assign(Object.create(DfdComponent.prototype), {
       logger: createTypedMockLoggerService(),
@@ -57,11 +60,14 @@ describe('DfdComponent when the diagram does not load', () => {
   });
 
   it.each([
-    ['writer', false],
-    ['reader', true],
-  ])('blocks editing while a reload has failed, for a %s', (permission, readOnlyAfter) => {
+    ['writer', 'failed', false, 'showDiagramLoadFailed'],
+    ['reader', 'failed', true, 'showDiagramLoadFailed'],
+    ['writer', 'incomplete', false, 'showDiagramCellsNotLoaded'],
+    ['reader', 'incomplete', true, 'showDiagramCellsNotLoaded'],
+  ] as const)('blocks editing for a %s while a load is %s', (...args) => {
+    const [permission, outcome, readOnlyAfter, message] = args;
     const { component, orchestrator, notificationService } = setup();
-    const cellsLoaded$ = new Subject<boolean>();
+    const cellsLoaded$ = new Subject<string>();
     Object.assign(orchestrator, {
       cellsLoaded$,
       state$: new Subject(),
@@ -82,13 +88,13 @@ describe('DfdComponent when the diagram does not load', () => {
       .setupOrchestratorSubscriptions;
 
     component.initializeWithPermission(permission);
-    cellsLoaded$.next(false);
-    cellsLoaded$.next(false);
-    expect(notificationService.showDiagramLoadFailed).toHaveBeenCalledTimes(1);
+    cellsLoaded$.next(outcome);
+    cellsLoaded$.next(outcome);
+    expect(notificationService[message]).toHaveBeenCalledTimes(1);
     expect(component.isReadOnlyMode).toBe(true);
     expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(true);
 
-    cellsLoaded$.next(true);
+    cellsLoaded$.next('loaded');
     expect(component.isReadOnlyMode).toBe(readOnlyAfter);
     expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(readOnlyAfter);
   });

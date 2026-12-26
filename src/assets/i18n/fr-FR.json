@@ -1573,6 +1573,7 @@
     "actions": {
       "login": "Se connecter"
     },
+    "diagramCellsNotLoaded": "Certaines cellules n'ont pas pu être chargées. Le diagramme a été ouvert en lecture seule pour les protéger.",
     "diagramLoadFailed": "Impossible de charger le diagramme ; la modification est donc désactivée. Fermez le diagramme, puis rouvrez-le.",
     "operationError": "Échec de l'opération {{operation}} : {{errorMessage}}.",
     "operationFailed": "Opération échouée",

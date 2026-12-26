@@ -50,7 +50,10 @@ import { AppDfdFacade } from '../../application/facades/app-dfd.facade';
 import { AppEdgeService } from '../../application/services/app-edge.service';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { AppDiagramService } from '../../application/services/app-diagram.service';
-import { AppDiagramLoadingService } from '../../application/services/app-diagram-loading.service';
+import {
+  AppDiagramLoadingService,
+  CellLoadOutcome,
+} from '../../application/services/app-diagram-loading.service';
 import { AppRemoteOperationHandler } from '../../application/services/app-remote-operation-handler.service';
 import { AppHistoryService } from '../../application/services/app-history.service';
 import { AppGraphOperationManager } from '../../application/services/app-graph-operation-manager.service';
@@ -236,7 +239,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedCellIsLockEligible = false;
   rightClickedCellIsLocked = false;
   isSystemInitialized = false;
-  private _loadFailed = false;
+  /** Set while the canvas does not show the whole stored diagram. */
+  private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
 
   // Undo/redo state properties
   canUndo = false;
@@ -465,7 +469,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private initializeWithPermission(permission: 'reader' | 'writer' | 'owner'): void {
     // Update component state
     this.threatModelPermission = permission === 'owner' ? 'writer' : permission;
-    this.isReadOnlyMode = permission === 'reader' || this._loadFailed;
+    this.isReadOnlyMode = !this._mayEdit();
 
     this.logger.debugComponent(
       'AppDfdOrchestratorService',
@@ -562,12 +566,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           // method already loads the diagram via _continueInitialization() -> load()
           // so we don't need to call loadDiagramData() here to avoid double-loading
         } else {
-          this._handleLoadFailure();
+          this._handleCellsLoaded('failed');
         }
       },
       error: error => {
         this.logger.error('Error initializing DFD Orchestrator', { error });
-        this._handleLoadFailure();
+        this._handleCellsLoaded('failed');
       },
     });
 
@@ -636,10 +640,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private setupOrchestratorSubscriptions(): void {
     // Covers reloads too: a resync or a session's state sync that could not load the cells
     this._subscriptions.add(
-      this.appDfdOrchestrator.cellsLoaded$.subscribe(loaded => {
-        if (loaded) this._handleLoadRecovery();
-        else this._handleLoadFailure();
-      }),
+      this.appDfdOrchestrator.cellsLoaded$.subscribe(outcome => this._handleCellsLoaded(outcome)),
     );
 
     // Subscribe to collaboration state changes to initialize services when collaboration starts
@@ -958,27 +959,34 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  /** The canvas does not show the stored diagram, so it must not be edited or saved. */
-  private _handleLoadFailure(): void {
-    // Each retry of a reload reports again
-    if (this._loadFailed) return;
-    this.logger.error('The diagram did not load; editing is disabled');
-    this._loadFailed = true;
-    this.isReadOnlyMode = true;
-    this.appDfdOrchestrator.setReadOnlyMode(true);
-    this.appDfdOrchestrator.disableAutoSave();
-    this.notificationService.showDiagramLoadFailed().subscribe();
-    this.cdr.detectChanges();
+  /** The one place that decides whether the diagram may be edited. */
+  private _mayEdit(): boolean {
+    return this.threatModelPermission !== 'reader' && this._loadProblem === null;
   }
 
-  /** A later load succeeded, so the canvas shows the stored diagram again. */
-  private _handleLoadRecovery(): void {
-    if (!this._loadFailed) return;
-    this._loadFailed = false;
-    this.isReadOnlyMode = this.threatModelPermission === 'reader';
+  private _applyMayEdit(): void {
+    this.isReadOnlyMode = !this._mayEdit();
     this.appDfdOrchestrator.setReadOnlyMode(this.isReadOnlyMode);
     this.configureAutoSave();
     this.cdr.detectChanges();
+  }
+
+  /**
+   * A canvas without every stored cell must not be edited or saved. A later load
+   * that gets them all lifts that.
+   */
+  private _handleCellsLoaded(outcome: CellLoadOutcome): void {
+    const problem = outcome === 'loaded' ? null : outcome;
+    // Each retry of a reload reports again
+    if (problem === this._loadProblem) return;
+    this._loadProblem = problem;
+    this._applyMayEdit();
+    if (problem === 'failed') {
+      this.logger.error('The diagram did not load; editing is disabled');
+      this.notificationService.showDiagramLoadFailed().subscribe();
+    } else if (problem === 'incomplete') {
+      this.notificationService.showDiagramCellsNotLoaded().subscribe();
+    }
   }
 
   private loadDiagramData(dfdId: string): void {
@@ -1008,12 +1016,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             this.logger.debugComponent('DfdComponent', 'Cleared clipboard after diagram load');
           }
         } else {
-          this._handleLoadFailure();
+          this._handleCellsLoaded('failed');
         }
       },
       error: error => {
         this.logger.error('Error loading diagram', { error });
-        this._handleLoadFailure();
+        this._handleCellsLoaded('failed');
       },
     });
   }
