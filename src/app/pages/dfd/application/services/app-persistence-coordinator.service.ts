@@ -11,6 +11,7 @@ import { Observable, Subject, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
+import type { IfMatch } from '../../../../core/services/api.service';
 import { InfraRestPersistenceStrategy } from '../../infrastructure/strategies/infra-rest-persistence.strategy';
 import { WebSocketPersistenceStrategy } from '../../infrastructure/strategies/infra-websocket-persistence.strategy';
 
@@ -20,6 +21,8 @@ export interface SaveOperation {
   readonly data: any;
   readonly imageData?: { svg?: string; update_vector?: number };
   readonly metadata?: Record<string, any>;
+  /** Version the diagram data is based on; no version check when absent */
+  readonly ifMatch?: IfMatch | null;
 }
 
 export interface SaveResult {
@@ -30,6 +33,10 @@ export interface SaveResult {
   readonly error?: string;
   /** HTTP status of a failed REST save: 0 for a network failure, absent for a timeout */
   readonly errorStatus?: number;
+  /** The `error` code from a failed REST save's response body */
+  readonly errorCode?: string;
+  /** Version of the diagram after a successful save */
+  readonly version?: number;
   readonly metadata?: Record<string, any>;
 }
 

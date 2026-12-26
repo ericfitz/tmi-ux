@@ -68,8 +68,14 @@ export class InfraRestPersistenceStrategy {
           operation.diagramId,
           cells,
           operation.imageData,
+          operation.ifMatch,
         )
-      : this.threatModelService.patchDiagramCells(threatModelId, operation.diagramId, cells);
+      : this.threatModelService.patchDiagramCells(
+          threatModelId,
+          operation.diagramId,
+          cells,
+          operation.ifMatch,
+        );
 
     return apiCall.pipe(
       map(response => {
@@ -82,6 +88,7 @@ export class InfraRestPersistenceStrategy {
           operationId: `save-${Date.now()}`,
           diagramId: operation.diagramId,
           timestamp: Date.now(),
+          version: response.version,
           metadata: {
             update_vector: response.update_vector, // Pass to auto-save manager
             cellsSaved: cells.length,
@@ -94,13 +101,16 @@ export class InfraRestPersistenceStrategy {
           diagramId: operation.diagramId,
           error,
         });
+        const httpError = error instanceof HttpErrorResponse ? error : undefined;
+        const errorCode: unknown = (httpError?.error as { error?: unknown } | null)?.error;
         return of({
           success: false,
           operationId: `save-${Date.now()}`,
           diagramId: operation.diagramId,
           timestamp: Date.now(),
           error: errorMessage,
-          errorStatus: error instanceof HttpErrorResponse ? error.status : undefined,
+          errorStatus: httpError?.status,
+          errorCode: typeof errorCode === 'string' ? errorCode : undefined,
         });
       }),
     );
@@ -149,6 +159,8 @@ export class InfraRestPersistenceStrategy {
               threatModelId: loadResult.diagram.threatModelId,
               threatModelName: loadResult.diagram.threatModelName,
               update_vector: loadResult.diagram.update_vector,
+              version: loadResult.diagram.version,
+              timmy_enabled: loadResult.diagram.timmy_enabled,
               include_in_report: loadResult.diagram.include_in_report,
             },
             source: 'api' as const,

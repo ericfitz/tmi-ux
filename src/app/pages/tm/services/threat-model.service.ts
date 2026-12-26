@@ -100,7 +100,7 @@ interface CollaborationSession {
   presenter?: ApiUser;
 }
 import { LoggerService } from '../../../core/services/logger.service';
-import { ApiService } from '../../../core/services/api.service';
+import { ApiService, IfMatch } from '../../../core/services/api.service';
 
 /**
  * Type guard to check if an error is an HttpErrorResponse
@@ -1420,7 +1420,12 @@ export class ThreatModelService implements OnDestroy {
    * instead of updating the entire threat model
    * NOTE: This should ONLY be called from the DFD editor
    */
-  patchDiagramCells(threatModelId: string, diagramId: string, cells: Cell[]): Observable<Diagram> {
+  patchDiagramCells(
+    threatModelId: string,
+    diagramId: string,
+    cells: Cell[],
+    ifMatch?: IfMatch | null,
+  ): Observable<Diagram> {
     // Create JSON Patch operations for the cells update
     // Note: Do not include modified_at - the server manages timestamps automatically
     const operations = [
@@ -1438,7 +1443,12 @@ export class ThreatModelService implements OnDestroy {
     // );
 
     return this.apiService
-      .patch<Diagram>(`threat_models/${threatModelId}/diagrams/${diagramId}`, operations)
+      .patch<Diagram>(
+        `threat_models/${threatModelId}/diagrams/${diagramId}`,
+        operations,
+        undefined,
+        ifMatch,
+      )
       .pipe(
         catchError(error => {
           this.logger.error(`Error patching diagram cells for diagram ID: ${diagramId}`, error);
@@ -1457,6 +1467,7 @@ export class ThreatModelService implements OnDestroy {
     diagramId: string,
     cells: Cell[],
     imageData: { svg?: string; update_vector?: number },
+    ifMatch?: IfMatch | null,
   ): Observable<Diagram> {
     // Build operations array for both cells and image
     // Exclude update_vector from image data when sending PATCH request
@@ -1481,7 +1492,12 @@ export class ThreatModelService implements OnDestroy {
     // );
 
     return this.apiService
-      .patch<Diagram>(`threat_models/${threatModelId}/diagrams/${diagramId}`, operations)
+      .patch<Diagram>(
+        `threat_models/${threatModelId}/diagrams/${diagramId}`,
+        operations,
+        undefined,
+        ifMatch,
+      )
       .pipe(
         catchError(error => {
           this.logger.error(
@@ -1506,6 +1522,7 @@ export class ThreatModelService implements OnDestroy {
       include_in_report?: boolean;
       timmy_enabled?: boolean;
     },
+    ifMatch?: IfMatch | null,
   ): Observable<Diagram> {
     const operations: { op: 'replace'; path: string; value: string | boolean }[] = [];
 
@@ -1546,7 +1563,12 @@ export class ThreatModelService implements OnDestroy {
     }
 
     return this.apiService
-      .patch<Diagram>(`threat_models/${threatModelId}/diagrams/${diagramId}`, operations)
+      .patch<Diagram>(
+        `threat_models/${threatModelId}/diagrams/${diagramId}`,
+        operations,
+        undefined,
+        ifMatch,
+      )
       .pipe(
         catchError(error => {
           this.logger.error(

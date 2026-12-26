@@ -59,6 +59,7 @@ export interface Diagram {
   timmy_enabled?: boolean;
   metadata?: Metadata[];
   update_vector?: number; // Server-managed version counter
+  version?: number; // Server-managed lock version, sent as If-Match on PATCH
   image?: DiagramImage; // Image data with version information
   cells?: Cell[]; // Using proper Cell type instead of any[]
   /** True when the server attributes this diagram to an automation/service account. */

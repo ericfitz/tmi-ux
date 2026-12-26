@@ -34,6 +34,7 @@ export interface DiagramData {
   threatModelName?: string;
   cells?: any[]; // Full diagram cells data for rendering
   update_vector?: number; // Server-managed version counter
+  version?: number; // Server-managed lock version
 }
 
 /**
@@ -106,6 +107,7 @@ export class AppDiagramService {
               threatModelName: threatModel?.name,
               cells: diagram.cells || [], // Use the diagram cells directly from the diagram endpoint
               update_vector: diagram.update_vector,
+              version: diagram.version,
             };
 
             this.logger.info('Successfully loaded diagram and threat model data', {

@@ -73,10 +73,15 @@ describe('InfraRestPersistenceStrategy', () => {
       expect(result.metadata?.cellsSaved).toBe(2);
 
       // Verify cells were combined from nodes + edges
-      expect(mockThreatModelService.patchDiagramCells).toHaveBeenCalledWith('tm-1', 'diagram-1', [
-        { id: 'n1', shape: 'rect' },
-        { id: 'e1', shape: 'flow' },
-      ]);
+      expect(mockThreatModelService.patchDiagramCells).toHaveBeenCalledWith(
+        'tm-1',
+        'diagram-1',
+        [
+          { id: 'n1', shape: 'rect' },
+          { id: 'e1', shape: 'flow' },
+        ],
+        undefined,
+      );
     });
 
     it('should return failure when threatModelId is missing', () => {
@@ -126,6 +131,49 @@ describe('InfraRestPersistenceStrategy', () => {
       expect(result).toMatchObject({ success: false, errorStatus: 409 });
     });
 
+    it.each([{ imageData: undefined }, { imageData: { svg: '<svg/>' } }])(
+      'should send ifMatch and return the new version with image $imageData',
+      ({ imageData }) => {
+        const method = imageData
+          ? mockThreatModelService.patchDiagramWithImage
+          : mockThreatModelService.patchDiagramCells;
+        method.mockReturnValue(of({ version: 6 }));
+
+        let result: SaveResult | undefined;
+        strategy
+          .save({
+            diagramId: 'diagram-1',
+            threatModelId: 'tm-1',
+            data: { nodes: [], edges: [] },
+            imageData,
+            ifMatch: 5,
+          })
+          .subscribe(r => (result = r));
+
+        expect(method.mock.calls[0].at(-1)).toBe(5);
+        expect(result).toMatchObject({ success: true, version: 6 });
+      },
+    );
+
+    it('should report the error code of a refused save', () => {
+      mockThreatModelService.patchDiagramCells.mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 409, error: { error: 'version_mismatch' } }),
+        ),
+      );
+
+      let result: SaveResult | undefined;
+      strategy
+        .save({ diagramId: 'diagram-1', threatModelId: 'tm-1', data: { nodes: [], edges: [] } })
+        .subscribe(r => (result = r));
+
+      expect(result).toMatchObject({
+        success: false,
+        errorStatus: 409,
+        errorCode: 'version_mismatch',
+      });
+    });
+
     it('should handle data with empty nodes and edges arrays', () => {
       const mockResponse = { update_vector: 1, cells: [] };
       mockThreatModelService.patchDiagramCells.mockReturnValue(of(mockResponse));
@@ -145,6 +193,7 @@ describe('InfraRestPersistenceStrategy', () => {
         'tm-1',
         'diagram-1',
         [],
+        undefined,
       );
     });
 
@@ -166,6 +215,7 @@ describe('InfraRestPersistenceStrategy', () => {
         'tm-1',
         'diagram-1',
         [],
+        undefined,
       );
     });
 
@@ -205,6 +255,7 @@ describe('InfraRestPersistenceStrategy', () => {
         'diag-1',
         expect.any(Array),
         { svg: 'base64svgdata' },
+        undefined,
       );
       expect(mockThreatModelService.patchDiagramCells).not.toHaveBeenCalled();
     });
@@ -239,6 +290,8 @@ describe('InfraRestPersistenceStrategy', () => {
           threatModelId: 'tm-1',
           threatModelName: 'Test TM',
           update_vector: 3,
+          version: 7,
+          timmy_enabled: false,
         },
       };
       mockDiagramService.loadDiagram.mockReturnValue(of(mockDiagram));
@@ -256,6 +309,8 @@ describe('InfraRestPersistenceStrategy', () => {
       expect(result.source).toBe('api');
       expect(result.data.cells).toHaveLength(1);
       expect(result.data.update_vector).toBe(3);
+      expect(result.data.version).toBe(7);
+      expect(result.data.timmy_enabled).toBe(false);
     });
 
     it('should return failure when threatModelId is missing', () => {

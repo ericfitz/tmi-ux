@@ -486,6 +486,19 @@ describe('ApiService', () => {
       });
     });
 
+    it.each([
+      { ifMatch: 5, header: '"5"' },
+      { ifMatch: '*' as const, header: '*' },
+      { ifMatch: null, header: undefined },
+    ])('should send If-Match $header for ifMatch $ifMatch', ({ ifMatch, header }) => {
+      service.patch(testEndpoint, patchOperations, undefined, ifMatch).subscribe();
+
+      expect(vi.mocked(httpClient.patch).mock.calls[0][2]?.headers).toStrictEqual({
+        'Content-Type': 'application/json-patch+json',
+        ...(header === undefined ? {} : { 'If-Match': header }),
+      });
+    });
+
     it('should handle PATCH request errors', () => {
       const errorResponse = new HttpErrorResponse({
         error: { error: 'Invalid patch operation' },
