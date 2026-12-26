@@ -3,6 +3,7 @@
  * Handles save/load operations via HTTP API
  */
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
@@ -99,6 +100,7 @@ export class InfraRestPersistenceStrategy {
           diagramId: operation.diagramId,
           timestamp: Date.now(),
           error: errorMessage,
+          errorStatus: error instanceof HttpErrorResponse ? error.status : undefined,
         });
       }),
     );

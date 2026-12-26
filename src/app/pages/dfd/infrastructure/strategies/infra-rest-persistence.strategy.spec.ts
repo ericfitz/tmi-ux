@@ -7,6 +7,7 @@
 
 import '@angular/compiler';
 
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
@@ -15,6 +16,7 @@ import { AppDiagramService } from '../../application/services/app-diagram.servic
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
 import {
   SaveOperation,
+  SaveResult,
   LoadOperation,
 } from '../../application/services/app-persistence-coordinator.service';
 import { InfraRestPersistenceStrategy } from './infra-rest-persistence.strategy';
@@ -109,6 +111,19 @@ describe('InfraRestPersistenceStrategy', () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain('REST save failed');
       expect(result.error).toContain('Network timeout');
+    });
+
+    it('should report the HTTP status of a failed save', () => {
+      mockThreatModelService.patchDiagramCells.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+
+      let result: SaveResult | undefined;
+      strategy
+        .save({ diagramId: 'diagram-1', threatModelId: 'tm-1', data: { nodes: [], edges: [] } })
+        .subscribe(r => (result = r));
+
+      expect(result).toMatchObject({ success: false, errorStatus: 409 });
     });
 
     it('should handle data with empty nodes and edges arrays', () => {

@@ -28,6 +28,8 @@ export interface SaveResult {
   readonly diagramId: string;
   readonly timestamp: number;
   readonly error?: string;
+  /** HTTP status of a failed REST save: 0 for a network failure, absent for a timeout */
+  readonly errorStatus?: number;
   readonly metadata?: Record<string, any>;
 }
 

@@ -56,7 +56,7 @@ vi.mock('@antv/x6', () => {
 import { AppDfdOrchestrator, DfdInitializationParams } from './app-dfd-orchestrator.service';
 import { OperationResult, CreateNodeOperation } from '../../types/graph-operation.types';
 // The coordinator's LoadResult is loadDiagram()'s declared return type (#866).
-import { LoadResult } from './app-persistence-coordinator.service';
+import { LoadResult, SaveResult } from './app-persistence-coordinator.service';
 
 describe('AppDfdOrchestrator', () => {
   let service: AppDfdOrchestrator;
@@ -1039,6 +1039,144 @@ describe('AppDfdOrchestrator', () => {
       await firstValueFrom(service[direction]());
 
       expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
+    });
+
+    describe('while another save is in flight (#1130)', () => {
+      let responses: Subject<Partial<SaveResult>>[];
+
+      const edit = (): void =>
+        mockAppHistoryService.historyStateChange$.next({ changeType: 'entry-added' });
+      const respond = (index: number, result: Partial<SaveResult>): void => {
+        responses[index].next(result);
+        responses[index].complete();
+      };
+      const sentImage = (index: number): unknown =>
+        mockPersistenceCoordinator.save.mock.calls[index][0].imageData;
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        responses = [];
+        mockPersistenceCoordinator.save.mockImplementation(() => {
+          const response = new Subject<Partial<SaveResult>>();
+          responses.push(response);
+          return response;
+        });
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('should hold later saves and send only the latest', () => {
+        edit();
+        edit();
+        service.saveManuallyWithImage({ svg: 'latest' }).subscribe();
+        expect(responses).toHaveLength(1);
+
+        respond(0, { success: true });
+        expect(responses).toHaveLength(2);
+        expect(sentImage(1)).toEqual({ svg: 'latest' });
+
+        respond(1, { success: true });
+        expect(responses).toHaveLength(2);
+      });
+
+      it('should give a replaced manual save the result of the save that replaced it', () => {
+        const results: boolean[] = [];
+        edit();
+        service.saveManuallyWithImage({ svg: 'kept' }).subscribe(result => results.push(result));
+        edit();
+
+        respond(0, { success: true });
+        expect(results).toEqual([]);
+        expect(sentImage(1)).toEqual({ svg: 'kept' });
+        respond(1, { success: false });
+        expect(results).toEqual([false]);
+      });
+
+      it('should keep the unsaved mark until the waiting save succeeds', () => {
+        edit();
+        edit();
+
+        respond(0, { success: true });
+        expect(service.getState().hasUnsavedChanges).toBe(true);
+        respond(1, { success: true });
+        expect(service.getState().hasUnsavedChanges).toBe(false);
+      });
+
+      it('should send the waiting save after the one in flight throws', () => {
+        edit();
+        edit();
+        expect(responses).toHaveLength(1);
+
+        responses[0].error(new Error('connection lost'));
+
+        expect(responses).toHaveLength(2);
+      });
+
+      it.each([undefined, 0, 503])('should retry once after a failure (status %s)', errorStatus => {
+        edit();
+        respond(0, { success: false, errorStatus });
+        vi.advanceTimersByTime(4999);
+        expect(responses).toHaveLength(1);
+
+        vi.advanceTimersByTime(1);
+        expect(responses).toHaveLength(2);
+
+        respond(1, { success: false, errorStatus });
+        vi.advanceTimersByTime(60000);
+        expect(responses).toHaveLength(2);
+        expect(service.getState().hasUnsavedChanges).toBe(true);
+      });
+
+      it('should not retry a save the server refused', () => {
+        edit();
+        respond(0, { success: false, errorStatus: 409 });
+        vi.advanceTimersByTime(60000);
+
+        expect(responses).toHaveLength(1);
+      });
+
+      it('should not retry a manual save', () => {
+        service.saveManually().subscribe();
+        respond(0, { success: false });
+        vi.advanceTimersByTime(60000);
+
+        expect(responses).toHaveLength(1);
+      });
+
+      // The history service records the last edit after this service is destroyed
+      it('should save an edit recorded while the editor closes', () => {
+        service.ngOnDestroy();
+        edit();
+
+        expect(responses).toHaveLength(1);
+      });
+
+      it('should drop the retry when a newer save is requested', () => {
+        edit();
+        respond(0, { success: false });
+        edit();
+        respond(1, { success: true });
+        vi.advanceTimersByTime(60000);
+
+        expect(responses).toHaveLength(2);
+      });
+
+      // A late retry could overwrite newer work, or the saved position could be mid-drag
+      it.each<[string, () => void]>([
+        ['a session started', () => mockCollaborationService.isCollaborating.mockReturnValue(true)],
+        ['the diagram was reloaded', () => service.loadDiagram(true).subscribe()],
+        ['the editor closed', () => service.ngOnDestroy()],
+        ['a drag is under way', () => (mockAppHistoryService.isGestureActive = true)],
+      ])('should drop the retry when %s', (_case, change) => {
+        edit();
+        respond(0, { success: false });
+        change();
+        vi.advanceTimersByTime(60000);
+
+        expect(responses).toHaveLength(1);
+      });
     });
   });
 
