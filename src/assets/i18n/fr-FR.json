@@ -811,6 +811,7 @@
     },
     "soloTransition": {
       "disconnected": "La session de collaboration a pris fin ou la connexion a été perdue—vous travaillez maintenant individuellement. Vous pouvez rejoindre depuis le bouton de collaboration.",
+      "endFailed": "Impossible de mettre fin à la session de collaboration ; elle est peut-être encore active pour les autres—vous travaillez maintenant individuellement.",
       "endedAfterRejections": "La session de collaboration a pris fin pour tous, car le serveur a rejeté plusieurs de vos modifications—vous travaillez maintenant individuellement. Le diagramme a été rechargé.",
       "endedByYou": "Vous avez mis fin à la session de collaboration—vous travaillez maintenant individuellement.",
       "error": "La session de collaboration a pris fin en raison d’une erreur—vous travaillez maintenant individuellement.",

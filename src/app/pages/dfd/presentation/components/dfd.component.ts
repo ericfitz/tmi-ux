@@ -565,6 +565,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: error => {
         this.logger.error('Error initializing DFD Orchestrator', { error });
+        this._handleLoadFailure();
       },
     });
 

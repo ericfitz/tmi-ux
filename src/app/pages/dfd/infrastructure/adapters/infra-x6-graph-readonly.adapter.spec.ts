@@ -10,8 +10,10 @@ import '@angular/compiler';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Graph } from '@antv/x6';
 import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
+import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { InfraPortStateService } from '../services/infra-port-state.service';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
 
@@ -238,11 +240,37 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       expect(adapter['_readOnly']).toBe(false);
     });
 
-    it('should throw if graph is not initialized', () => {
+    it('does nothing but warn if the graph is not initialized', () => {
       adapter['_graph'] = null;
-      expect(() => adapter.setReadOnlyMode(true)).toThrow(
-        'Graph not initialized. Call initialize() first.',
+      adapter.setReadOnlyMode(true);
+      expect(mockLogger.warn).toHaveBeenCalled();
+    });
+
+    it('offers no resize handles to a reader', () => {
+      const selection = new InfraX6SelectionAdapter(
+        mockLogger,
+        partialMock({}),
+        partialMock<AppOperationStateManager>({ executeVisualEffect: vi.fn() }),
+        partialMock({}),
+        partialMock({}),
       );
+      for (const name of ['initializePlugins', 'disableSelection', 'enableSelection'] as const) {
+        mockSelectionAdapter[name] = selection[name].bind(selection);
+      }
+      mockSelectionAdapter.setupSelectionEvents = vi.fn();
+      adapter['_setupPlugins']();
+      const node = graph.addNode({ x: 100, y: 100, width: 80, height: 40 });
+      const handlesAfterClick = (): number => {
+        graph.trigger('node:click', { node });
+        return container.querySelectorAll('.x6-widget-transform').length;
+      };
+      expect(handlesAfterClick()).toBe(1);
+
+      adapter.setReadOnlyMode(true);
+      expect(handlesAfterClick()).toBe(0);
+
+      adapter.setReadOnlyMode(false);
+      expect(handlesAfterClick()).toBe(1);
     });
   });
 

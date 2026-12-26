@@ -28,7 +28,6 @@ import {
   Cell,
   Export,
   Snapline,
-  Transform,
   Clipboard,
   EdgeViewEventArgs,
   TerminalCellData,
@@ -1286,7 +1285,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Check if the graph has the use method (not available in test mocks)
     if (typeof this._graph.use === 'function') {
-      // Selection plugin is initialized by InfraX6SelectionAdapter to avoid duplication
+      // InfraX6SelectionAdapter adds the Selection and Transform plugins
 
       // Enable snapline plugin with red color
       this._graph.use(
@@ -1294,23 +1293,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           enabled: true,
           sharp: true,
           className: 'dfd-snapline-red',
-        }),
-      );
-
-      // Enable transform plugin for resizing
-      this._graph.use(
-        new Transform({
-          resizing: {
-            enabled: true,
-            minWidth: 40,
-            minHeight: 30,
-            maxWidth: Number.MAX_SAFE_INTEGER,
-            maxHeight: Number.MAX_SAFE_INTEGER,
-            orthogonal: false,
-            restrict: false,
-            preserveAspectRatio: false,
-          },
-          rotating: false,
         }),
       );
 
@@ -1658,7 +1640,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    * programmatic updates from remote collaborators
    */
   setReadOnlyMode(readOnly: boolean): void {
-    const graph = this.getGraph();
+    const graph = this._graph;
     if (!graph) {
       this.logger.warn('Cannot set read-only mode: graph not initialized');
       return;

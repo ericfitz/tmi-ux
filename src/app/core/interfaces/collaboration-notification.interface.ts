@@ -88,6 +88,7 @@ export type SoloTransitionReason =
   | 'left_after_rejections'
   | 'ended_by_you'
   | 'ended_after_rejections'
+  | 'end_failed'
   | 'disconnected'
   | 'error';
 

@@ -811,6 +811,7 @@
     },
     "soloTransition": {
       "disconnected": "A sessão de colaboração foi encerrada ou a conexão foi perdida — você está trabalhando solo agora. Você pode entrar novamente pelo botão de colaboração.",
+      "endFailed": "Não foi possível encerrar a sessão de colaboração, por isso ela pode continuar ativa para os outros — você está trabalhando solo agora.",
       "endedAfterRejections": "A sessão de colaboração foi encerrada para todos porque o servidor rejeitou várias das suas edições — você está trabalhando solo agora. O diagrama foi recarregado.",
       "endedByYou": "Você encerrou a sessão de colaboração — você está trabalhando solo agora.",
       "error": "A sessão de colaboração foi encerrada devido a um erro — você está trabalhando solo agora.",

@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import '../../../../../testing/x6-jsdom';
 
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTypedMockLoggerService } from '../../../../../testing/mocks';
@@ -11,7 +11,7 @@ describe('DfdComponent when the diagram does not load', () => {
   function setup() {
     const orchestrator = {
       getState: () => ({ initialized: false }),
-      initialize: vi.fn(() => of(false)),
+      initialize: vi.fn<() => Observable<boolean>>(),
       setReadOnlyMode: vi.fn(),
       disableAutoSave: vi.fn(),
       saveManually: vi.fn(),
@@ -38,8 +38,12 @@ describe('DfdComponent when the diagram does not load', () => {
     return { component, orchestrator, notificationService, dfdCommand };
   }
 
-  it('tells the user, blocks editing, and closes without saving', () => {
+  it.each([
+    ['the load fails', () => of(false)],
+    ['the start fails', () => throwError(() => new Error('boom'))],
+  ])('tells the user, blocks editing, and closes without saving when %s', (_, initialize) => {
     const { component, orchestrator, notificationService, dfdCommand } = setup();
+    orchestrator.initialize.mockImplementation(initialize);
 
     component.initializeWithPermission('writer');
     expect(notificationService.showDiagramLoadFailed).toHaveBeenCalledTimes(1);
