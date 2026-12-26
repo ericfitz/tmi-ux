@@ -732,7 +732,8 @@ export class AppDfdOrchestrator implements OnDestroy {
   /**
    * High-level user actions
    */
-  addNode(nodeType: NodeType): Observable<OperationResult> {
+  addNode(type: string): Observable<OperationResult> {
+    const nodeType = type as NodeType;
     if (!this._operationContext) {
       return throwError(() => new Error('DFD system not initialized'));
     }
