@@ -264,6 +264,12 @@ describe('ArchitectureIconService', () => {
     });
   });
 
+  it.each(['../secrets', 'a/b', undefined])('builds no path from the icon name %s', icon => {
+    expect(
+      service.getIconPath({ provider: 'aws', type: 'services', icon } as unknown as ArchIconData),
+    ).toBe('');
+  });
+
   describe('loadManifest', () => {
     it('should handle fetch failure gracefully', async () => {
       vi.stubGlobal(

@@ -512,7 +512,10 @@ export function toX6EdgeStyle(
   const names: Record<string, string> = kind === 'router' ? X6_ROUTER_NAMES : X6_CONNECTOR_NAMES;
   const { name, args } = isPlainObject(value) ? value : { name: value, args: undefined };
   if (typeof name !== 'string' || !Object.hasOwn(names, name)) return undefined;
-  if (args !== undefined && !(isPlainObject(args) && Object.entries(args).every(isX6EdgeStyleArg))) {
+  if (
+    args !== undefined &&
+    !(isPlainObject(args) && Object.entries(args).every(isX6EdgeStyleArg))
+  ) {
     return undefined;
   }
   return args === undefined ? names[name] : { name: names[name], args };

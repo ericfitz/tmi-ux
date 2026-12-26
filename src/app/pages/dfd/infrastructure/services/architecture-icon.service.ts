@@ -7,6 +7,9 @@ import {
   ArchIconSearchResult,
 } from '../../types/arch-icon.types';
 
+/** A manifest path segment; no separators and no leading dot. */
+const ICON_PATH_SEGMENT = /^[a-z0-9_-][a-z0-9_.-]*$/;
+
 /**
  * Architecture Icon Service
  *
@@ -122,8 +125,15 @@ export class ArchitectureIconService {
    * Resolve SVG asset path for an ArchIconData reference.
    * Uses the manifest path field when available, falls back to
    * reconstructing from parts.
+   *
+   * @returns an empty string when the reference, which comes from stored cell
+   * data, cannot name an icon
    */
   getIconPath(arch: ArchIconData): string {
+    const parts = [arch.provider, arch.type, arch.subcategory || arch.type, arch.icon];
+    if (!parts.every(part => typeof part === 'string' && ICON_PATH_SEGMENT.test(part))) {
+      return '';
+    }
     const entry = this.manifest.find(e => e.provider === arch.provider && e.icon === arch.icon);
     if (entry) {
       return `assets/architecture-icons/${entry.path}`;
