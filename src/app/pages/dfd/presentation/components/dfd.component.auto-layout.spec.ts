@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DfdComponent } from './dfd.component';
 
-describe('DfdComponent auto-layout on parent change', () => {
-  function fireParentChange(isApplyingRemoteChange: boolean): ReturnType<typeof vi.fn> {
+describe('DfdComponent auto-layout when a node joins a container', () => {
+  function fireJoin(isApplyingRemoteChange: boolean): ReturnType<typeof vi.fn> {
     const handlers: Record<string, (args: unknown) => void> = {};
     const runLayout = vi.fn();
     const comp = Object.assign(Object.create(DfdComponent.prototype), {
@@ -17,6 +17,7 @@ describe('DfdComponent auto-layout on parent change', () => {
       appDfdOrchestrator: {
         getGraph: {
           on: (event: string, handler: (args: unknown) => void) => (handlers[event] = handler),
+          getCellById: () => ({ isNode: () => true }),
         },
       },
       appStateService: { getCurrentState: () => ({ isApplyingRemoteChange }) },
@@ -24,15 +25,19 @@ describe('DfdComponent auto-layout on parent change', () => {
     }) as { subscribeToAutoLayoutTriggers(): void };
 
     comp.subscribeToAutoLayoutTriggers();
-    handlers['node:change:parent']({ node: { getParent: () => ({ id: 'parent' }) } });
+    handlers['node:change:children']({
+      node: {},
+      current: ['child'],
+      options: { ui: true },
+    });
     return runLayout;
   }
 
-  it('lays out the new parent after a local change', () => {
-    expect(fireParentChange(false)).toHaveBeenCalledOnce();
+  it('lays out the container after a local drop', () => {
+    expect(fireJoin(false)).toHaveBeenCalledOnce();
   });
 
   it("does not lay out for a collaborator's change (#1028)", () => {
-    expect(fireParentChange(true)).not.toHaveBeenCalled();
+    expect(fireJoin(true)).not.toHaveBeenCalled();
   });
 });
