@@ -84,6 +84,14 @@ describe('X6LabelEditorAdapter', () => {
     vi.clearAllMocks();
   });
 
+  it('limits the node and edge label to the length the API accepts', () => {
+    const node = graph.addNode({ shape: 'process', x: 0, y: 0, width: 80, height: 40 });
+
+    adapter.editCell(graph, node);
+
+    expect(container.querySelector('input')?.maxLength).toBe(256);
+  });
+
   describe('Initialization', () => {
     it('should initialize label editing functionality', () => {
       adapter.initializeLabelEditing(graph);

@@ -38,6 +38,9 @@
  *
  */
 
+/** Longest node, edge or port label the API accepts. */
+export const MAX_LABEL_LENGTH = 256;
+
 /**
  * Default styling values used across all DFD components
  */
