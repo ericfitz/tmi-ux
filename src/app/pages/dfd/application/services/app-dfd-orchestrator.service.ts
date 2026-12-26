@@ -10,14 +10,28 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, Subject, BehaviorSubject, of, throwError, combineLatest } from 'rxjs';
-import { map, catchError, tap, switchMap, filter } from 'rxjs/operators';
+import {
+  AsyncSubject,
+  BehaviorSubject,
+  Observable,
+  Subject,
+  combineLatest,
+  defer,
+  of,
+  throwError,
+} from 'rxjs';
+import { map, catchError, tap, switchMap, filter, finalize } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AuthService } from '../../../../auth/services/auth.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppGraphOperationManager } from './app-graph-operation-manager.service';
-import { AppPersistenceCoordinator, LoadResult } from './app-persistence-coordinator.service';
+import {
+  AppPersistenceCoordinator,
+  LoadResult,
+  SaveOperation,
+  SaveResult,
+} from './app-persistence-coordinator.service';
 import { AppDiagramLoadingService } from './app-diagram-loading.service';
 import { AppExportService } from './app-export.service';
 import { AppStateService } from './app-state.service';
@@ -48,6 +62,16 @@ import { sanitizeCellForApi, CANONICAL_EDGE_SHAPE } from '../../utils/cell-prope
 import { extractCellsFromGraph } from '../../utils/cell-extraction.util';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
+
+const AUTO_SAVE_RETRY_DELAY_MS = 5000;
+
+interface QueuedSave {
+  readonly operation: SaveOperation;
+  readonly useWebSocket: boolean;
+  readonly retryOnFailure: boolean;
+  /** Whether the save succeeded. A replaced save shares the result of its replacement. */
+  readonly result$: AsyncSubject<boolean>;
+}
 
 // Simple interfaces that match what the tests expect
 export interface DfdInitializationParams {
@@ -101,8 +125,13 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _containerElement: HTMLElement | null = null;
   private _startTime = Date.now();
 
-  // Simplified autosave tracking
   private _autoSaveEnabled = true;
+
+  // One save is sent at a time, so that an older diagram cannot be stored over a newer one.
+  private _saveInFlight = false;
+  private _pendingSave: QueuedSave | null = null;
+  private _autoSaveRetryTimer: ReturnType<typeof setTimeout> | undefined;
+  private _destroyed = false;
 
   // Statistics tracking
   private _stats: DfdStats = {
@@ -338,50 +367,8 @@ export class AppDfdOrchestrator implements OnDestroy {
    * Manually save the diagram
    */
   save(): Observable<boolean> {
-    if (!this._initParams || !this.dfdInfrastructure.getGraph()) {
-      return throwError(() => new Error('DFD system not initialized'));
-    }
-
     this.logger.debugComponent('AppDfdOrchestrator', 'Manual save triggered');
-
-    // Check if in active collaboration session (socket is guaranteed connected if true)
-    const isCollaborating = this.collaborationService.isCollaborating();
-    const useWebSocket = isCollaborating;
-
-    this.logger.debugComponent('AppDfdOrchestrator', 'Manual save strategy selection', {
-      isCollaborating,
-      willUseWebSocket: useWebSocket,
-    });
-
-    const saveOperation = {
-      diagramId: this._initParams.diagramId,
-      threatModelId: this._initParams.threatModelId,
-      data: this._getGraphData(),
-      metadata: {
-        saveType: 'manual',
-        providerId: this.authService.providerId,
-        userEmail: this.authService.userEmail,
-        userName: this.authService.username,
-      },
-    };
-
-    return this.appPersistenceCoordinator.save(saveOperation, useWebSocket).pipe(
-      map(result => {
-        if (result.success) {
-          this._stats.autoSaves++;
-          this._updateState({
-            hasUnsavedChanges: false,
-            lastSaved: new Date(),
-          });
-          return true;
-        }
-        return false;
-      }),
-      catchError(error => {
-        this.logger.error('Manual save failed', { error });
-        return throwError(() => error);
-      }),
-    );
+    return this._requestSave('manual');
   }
 
   /**
@@ -917,47 +904,10 @@ export class AppDfdOrchestrator implements OnDestroy {
    * Save diagram manually with image data (for thumbnails)
    */
   saveManuallyWithImage(imageData: { svg?: string }): Observable<any> {
-    if (!this._initParams || !this.dfdInfrastructure.getGraph()) {
-      return throwError(() => new Error('DFD system not initialized'));
-    }
-
     this.logger.debugComponent('AppDfdOrchestrator', 'Manual save with image triggered', {
       hasSvg: !!imageData.svg,
     });
-
-    const isCollaborating = this.collaborationService.isCollaborating();
-    const useWebSocket = isCollaborating;
-
-    const saveOperation = {
-      diagramId: this._initParams.diagramId,
-      threatModelId: this._initParams.threatModelId,
-      data: this._getGraphData(),
-      imageData,
-      metadata: {
-        saveType: 'manual-with-image',
-        providerId: this.authService.providerId,
-        userEmail: this.authService.userEmail,
-        userName: this.authService.username,
-      },
-    };
-
-    return this.appPersistenceCoordinator.save(saveOperation, useWebSocket).pipe(
-      map(result => {
-        if (result.success) {
-          this._stats.autoSaves++;
-          this._updateState({
-            hasUnsavedChanges: false,
-            lastSaved: new Date(),
-          });
-          return true;
-        }
-        return false;
-      }),
-      catchError(error => {
-        this.logger.error('Manual save with image failed', { error });
-        return throwError(() => error);
-      }),
-    );
+    return this._requestSave('manual-with-image', { imageData });
   }
 
   loadDiagram(forceLoad?: boolean): Observable<LoadResult>;
@@ -1152,10 +1102,12 @@ export class AppDfdOrchestrator implements OnDestroy {
   }
 
   /**
-   * Stop listening for gestures. Nothing else is torn down: the graph must
-   * outlive this service for the component's thumbnail save.
+   * Stop autosave retries and stop listening for gestures. Nothing else is torn down: the
+   * graph and the save queue must outlive this service for the last edit and the
+   * component's thumbnail save.
    */
   ngOnDestroy(): void {
+    this._destroyed = true;
     if (!this._containerElement) return;
     this._gestureListeners(this._containerElement).forEach(([target, type, listener]) =>
       target.removeEventListener(type, listener, { capture: true }),
@@ -1495,73 +1447,109 @@ export class AppDfdOrchestrator implements OnDestroy {
     return typeMap[operation.type] || 'change-properties';
   }
 
-  /**
-   * Simplified autosave logic - no queue, no complex tracking
-   */
-  private _triggerAutoSave(): void {
-    if (!this._initParams || !this.dfdInfrastructure.getGraph()) {
-      return;
-    }
-
-    // Skip if autosave disabled
+  private _triggerAutoSave(retryOnFailure = true): void {
     if (!this._autoSaveEnabled) {
       return;
     }
+    this._requestSave('auto', { retryOnFailure });
+  }
 
-    const diagramId = this._initParams.diagramId;
-    const threatModelId = this._initParams.threatModelId;
+  /**
+   * Save the diagram as it is now: at once, or after the save in flight.
+   * A save already waiting is replaced, because this one is newer.
+   */
+  private _requestSave(
+    saveType: 'auto' | 'manual' | 'manual-with-image',
+    options: { imageData?: { svg?: string }; retryOnFailure?: boolean } = {},
+  ): Observable<boolean> {
     const data = this._getGraphData();
+    if (!this._initParams || !data) {
+      return throwError(() => new Error('DFD system not initialized'));
+    }
 
-    // If graph data is not available, skip the save to prevent overwriting with empty data
-    if (!data) {
-      this.logger.warn('Skipping autosave - graph data not available', {
-        diagramId,
-      });
+    clearTimeout(this._autoSaveRetryTimer);
+
+    const result$ = this._pendingSave?.result$ ?? new AsyncSubject<boolean>();
+    this._pendingSave = {
+      operation: {
+        diagramId: this._initParams.diagramId,
+        threatModelId: this._initParams.threatModelId,
+        data,
+        // Without a thumbnail, keep that of the save this one replaces
+        imageData: options.imageData?.svg
+          ? options.imageData
+          : this._pendingSave?.operation.imageData,
+        metadata: {
+          saveType,
+          providerId: this.authService.providerId,
+          userEmail: this.authService.userEmail,
+          userName: this.authService.username,
+        },
+      },
+      // While collaborating, the WebSocket is guaranteed to be connected
+      useWebSocket: this.collaborationService.isCollaborating(),
+      retryOnFailure: options.retryOnFailure ?? false,
+      result$,
+    };
+    this._sendPendingSave();
+    return result$.asObservable();
+  }
+
+  private _sendPendingSave(): void {
+    const save = this._pendingSave;
+    if (this._saveInFlight || !save) {
+      return;
+    }
+    this._pendingSave = null;
+    this._saveInFlight = true;
+
+    defer(() => this.appPersistenceCoordinator.save(save.operation, save.useWebSocket))
+      .pipe(
+        map(result => {
+          if (result.success) {
+            this._stats.autoSaves++;
+            this._updateState({
+              // A waiting save holds newer edits, which are not stored yet
+              ...(this._pendingSave ? {} : { hasUnsavedChanges: false }),
+              lastSaved: new Date(),
+            });
+          } else {
+            this._scheduleAutoSaveRetry(save, result);
+          }
+          return result.success;
+        }),
+        catchError((error: unknown) => {
+          this.logger.error('Diagram save failed', {
+            error,
+            saveType: save.operation.metadata?.['saveType'],
+          });
+          return throwError(() => error);
+        }),
+        finalize(() => {
+          this._saveInFlight = false;
+          this._sendPendingSave();
+        }),
+      )
+      .subscribe(save.result$);
+  }
+
+  /** Retry a failed autosave once, unless the server refused it or a newer save is waiting. */
+  private _scheduleAutoSaveRetry(save: QueuedSave, { errorStatus }: SaveResult): void {
+    const refused = errorStatus !== undefined && errorStatus >= 400 && errorStatus < 500;
+    if (!save.retryOnFailure || this._pendingSave || refused) {
       return;
     }
 
-    // Normal save - WebSocket (if in collaboration session) or REST
-    // If isCollaborating() returns true, WebSocket is guaranteed to be connected
-    const isCollaborating = this.collaborationService.isCollaborating();
-    const useWebSocket = isCollaborating;
-
-    this.logger.debugComponent('AppDfdOrchestrator', 'Autosave strategy selection', {
-      isCollaborating,
-      willUseWebSocket: useWebSocket,
-    });
-
-    const saveOperation = {
-      diagramId,
-      threatModelId,
-      data,
-      metadata: {
-        saveType: 'auto',
-        providerId: this.authService.providerId,
-        userEmail: this.authService.userEmail,
-        userName: this.authService.username,
-      },
-    };
-
-    this.appPersistenceCoordinator.save(saveOperation, useWebSocket).subscribe({
-      next: result => {
-        if (result.success) {
-          this._stats.autoSaves++;
-          this._updateState({
-            hasUnsavedChanges: false,
-            lastSaved: new Date(),
-          });
-          this.logger.debugComponent('AppDfdOrchestrator', 'Autosave completed', {
-            strategy: useWebSocket ? 'WebSocket' : 'REST',
-          });
-        }
-      },
-      error: error => {
-        this.logger.error('Autosave failed', {
-          error,
-          diagramId,
-        });
-      },
-    });
+    this._autoSaveRetryTimer = setTimeout(() => {
+      if (
+        !this._destroyed &&
+        this._state$.value.hasUnsavedChanges &&
+        !this.appHistoryService.isGestureActive &&
+        !this.collaborationService.isCollaborating()
+      ) {
+        this._triggerAutoSave(false);
+      }
+    }, AUTO_SAVE_RETRY_DELAY_MS);
   }
 
   private _getGraphData(): { nodes: any[]; edges: any[] } | null {
@@ -1693,8 +1681,6 @@ export class AppDfdOrchestrator implements OnDestroy {
       error: null,
     };
   }
-
-  // Simplified autosave - no strategy context needed
 
   // Plugin setup is now handled by the infrastructure facade/graph adapter
 
