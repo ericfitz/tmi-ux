@@ -348,6 +348,9 @@ export class AppDiagramService {
         this.logger.debugComponent('DfdDiagram', 'Adding edges to graph', {
           edgeCount: edges.length,
         });
+        const loadedNodeIds = new Set<unknown>(
+          nodes.map(node => node.id).filter(id => !failedCellIds.has(id)),
+        );
         edges.forEach((edgeConfig, index) => {
           try {
             this.logger.debugComponent('DfdDiagram', `Adding edge ${index + 1}/${edges.length}`, {
@@ -356,12 +359,12 @@ export class AppDiagramService {
               target: edgeConfig.target?.cell,
             });
 
-            // X6 would add the edge anyway, attached to nothing
-            const lostEnd = [edgeConfig.source?.cell, edgeConfig.target?.cell].find(id =>
-              failedCellIds.has(id),
+            // X6 would add the edge anyway, and then fail to draw it and anything after it
+            const lostEnd = [edgeConfig.source?.cell, edgeConfig.target?.cell].find(
+              id => !loadedNodeIds.has(id),
             );
             if (lostEnd !== undefined) {
-              throw new Error(`Edge end node did not load: ${lostEnd}`);
+              throw new Error(`Edge end node is not in the graph: ${lostEnd}`);
             }
 
             // Convert X6 config to EdgeInfo domain object

@@ -327,9 +327,9 @@ export class InfraNodeService {
       zIndex: nodeInfo.zIndex || this.infraNodeConfigurationService.getNodeZIndex(nodeInfo.type),
     };
 
-    // Stored ports are used only for their labels; without one the defaults apply
+    // Stored ports are used only for their labels
     const storedItems = nodeInfo.ports?.items;
-    nodeConfig.ports = storedItems?.some(item => item.label?.text)
+    nodeConfig.ports = Array.isArray(storedItems)
       ? this.infraNodeConfigurationService.getNodePortsWithItems(nodeInfo.type, storedItems)
       : this.infraNodeConfigurationService.getNodePorts(nodeInfo.type);
 

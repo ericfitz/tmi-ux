@@ -208,28 +208,24 @@ export class InfraNodeConfigurationService {
   }
 
   /**
-   * Port configuration with port items from outside this client, reduced to id,
-   * group and label on this client's own port groups. Nothing else of them may
-   * reach X6, which renders cell-supplied markup and `html` attrs as they are.
+   * This client's own ports for the node type, with the labels of port items from
+   * outside this client. Nothing else of them may reach X6, which renders
+   * cell-supplied markup and `html` attrs as they are.
    */
   getNodePortsWithItems(nodeType: string, items: UntrustedPort[]): PortConfiguration {
+    const { groups, items: ownItems } = this.getNodePorts(nodeType);
     return {
-      groups: this.getNodePorts(nodeType).groups,
-      items: items.map(({ id, group, label }) => {
-        const position = (label?.position as { name?: string } | undefined)?.name ?? '';
+      groups,
+      items: ownItems.map(own => {
+        const label = items.find(item => item?.id === own.id)?.label;
+        if (!label?.text) return own;
+        const position = (label.position as { name?: string } | undefined)?.name ?? '';
         return {
-          id: String(id),
-          group: String(group),
-          ...(label?.text
-            ? {
-                label: {
-                  text: String(label.text),
-                  ...(PORT_LABEL_POSITIONS.includes(position) && {
-                    position: { name: position },
-                  }),
-                },
-              }
-            : {}),
+          ...own,
+          label: {
+            text: String(label.text),
+            ...(PORT_LABEL_POSITIONS.includes(position) && { position: { name: position } }),
+          },
         };
       }),
     };

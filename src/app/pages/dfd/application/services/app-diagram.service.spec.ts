@@ -310,13 +310,14 @@ describe('AppDiagramService', () => {
 
     it('should handle edges after nodes', () => {
       const mockCells = [
-        { id: 'node-1', shape: 'process', x: 100, y: 200 },
         {
           id: 'edge-1',
           shape: 'flow',
           source: { cell: 'node-1', port: 'right' },
           target: { cell: 'node-2', port: 'left' },
         },
+        { id: 'node-1', shape: 'process', x: 100, y: 200 },
+        { id: 'node-2', shape: 'process', x: 300, y: 200 },
       ];
 
       const mockNodeConfigService = {
@@ -363,7 +364,8 @@ describe('AppDiagramService', () => {
     describe('stored attributes', () => {
       const nodeConfigService = { getNodePorts: vi.fn(() => ({ items: [] })) };
       const load = (cell: Record<string, unknown>): void => {
-        service.loadDiagramCellsBatch([cell], mockGraph, 'diagram-1', nodeConfigService);
+        const ends = ['a', 'b'].map(id => ({ id, shape: 'process', x: 0, y: 0 }));
+        service.loadDiagramCellsBatch([cell, ...ends], mockGraph, 'diagram-1', nodeConfigService);
       };
       const edge = {
         id: 'edge-1',
@@ -406,17 +408,14 @@ describe('AppDiagramService', () => {
         expect(createdEdge().source).toEqual({ cell: 'a', port: 'right' });
       });
 
-      it('draws an edge only with a router and connector X6 knows', () => {
+      it('draws an edge only with a router and connector X6 knows, without stored args', () => {
         load({ ...edge, router: 'one_side', connector: { name: 'rounded', args: { radius: 5 } } });
-        expect(createdEdge()).toMatchObject({
-          router: 'oneSide',
-          connector: { name: 'rounded', args: { radius: 5 } },
-        });
+        expect(createdEdge()).toMatchObject({ router: 'oneSide', connector: 'rounded' });
 
         mockInfraEdgeService.createEdge.mockClear();
         load({
           ...edge,
-          router: { name: 'manhattan', args: { directions: ['top'] } },
+          router: { name: 'constructor' },
           connector: 'wobbly',
         });
         expect(createdEdge()).toMatchObject({ router: 'normal', connector: 'smooth' });
@@ -474,6 +473,8 @@ describe('AppDiagramService', () => {
                   markup: 'x',
                   label: { text: 'HTTPS', position: { name: 'inside' }, markup: 'x' },
                 },
+                { id: '__proto__', group: 'top', label: { text: 'not a port of ours' } },
+                null,
               ],
             },
           },
@@ -487,6 +488,9 @@ describe('AppDiagramService', () => {
         groups: nodeConfiguration.getNodePorts('process').groups,
         items: [
           { id: 'top', group: 'top', label: { text: 'HTTPS', position: { name: 'inside' } } },
+          { id: 'right', group: 'right' },
+          { id: 'bottom', group: 'bottom' },
+          { id: 'left', group: 'left' },
         ],
       });
     });
@@ -570,6 +574,7 @@ describe('AppDiagramService', () => {
     });
 
     it('should classify cells with non-nil source/target as edges regardless of shape', () => {
+      mockInfraNodeService.createNodeFromInfo.mockReturnValue({ setZIndex: vi.fn() });
       const mislabeledEdge = {
         id: 'edge-1',
         shape: 'actor',
@@ -583,14 +588,15 @@ describe('AppDiagramService', () => {
       mockInfraEdgeService.createEdge.mockReturnValue(mockEdgeCell);
 
       service.loadDiagramCellsBatch(
-        [mislabeledEdge],
+        [mislabeledEdge, ...['node-a', 'node-b'].map(id => ({ id, shape: 'process' }))],
         mockGraph,
         'diagram-1',
         mockNodeConfigService,
       );
 
       expect(mockInfraEdgeService.createEdge).toHaveBeenCalled();
-      expect(mockInfraNodeService.createNodeFromInfo).not.toHaveBeenCalled();
+      const nodeIds = mockInfraNodeService.createNodeFromInfo.mock.calls.map(call => call[1].id);
+      expect(nodeIds).toEqual(['node-a', 'node-b']);
     });
 
     it('should preserve valid attrs when present', () => {
@@ -671,10 +677,11 @@ describe('AppDiagramService', () => {
         edge('to-unaddable', 'unaddable', 'n'),
         edge('bad-edge', 'n', 'n'),
         edge('good', 'n', 'n'),
+        edge('to-absent', 'n', 'absent'),
       ]);
 
       expect(failed.sort()).toEqual(
-        ['n', 'bad-edge', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
+        ['n', 'bad-edge', 'to-absent', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
       );
     });
   });
