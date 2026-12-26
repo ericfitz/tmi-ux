@@ -413,10 +413,6 @@ export class ThreatModelService implements OnDestroy {
         }),
         map(response => (response[itemsKey] as T[]) || []),
         reduce((all: T[], page: T[]) => all.concat(page), []),
-        catchError(error => {
-          this.logger.error(`Error fetching all pages from ${endpoint}`, error);
-          return of([] as T[]);
-        }),
       );
   }
 

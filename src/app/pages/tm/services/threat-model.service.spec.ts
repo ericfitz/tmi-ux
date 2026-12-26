@@ -3165,6 +3165,20 @@ describe('ThreatModelService', () => {
       }));
   });
 
+  describe('getAllAssetsForThreatModel', () => {
+    it('passes a failed page fetch to the caller rather than returning no assets', () => {
+      const failure = new Error('boom');
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => failure));
+      const next = vi.fn();
+      const error = vi.fn();
+
+      service.getAllAssetsForThreatModel('tm-1').subscribe({ next, error });
+
+      expect(error).toHaveBeenCalledWith(failure);
+      expect(next).not.toHaveBeenCalled();
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // getThreatModelById — cache, authorization transform, and error handling
   // ---------------------------------------------------------------------------

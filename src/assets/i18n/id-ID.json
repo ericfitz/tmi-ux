@@ -926,6 +926,7 @@
       "metadata": "{{common.metadata}}",
       "note": "Catatan",
       "notes": "Catatan",
+      "permissions": "Izin",
       "project": "Proyek",
       "projects": "Proyek",
       "report": "Laporan",
@@ -953,6 +954,11 @@
     "provider": "Penyedia",
     "readOnly": "Hanya Baca",
     "readOnlyTooltip": "Anda memiliki akses hanya baca ke model ancaman ini. Hubungi pemilik untuk meminta izin edit",
+    "requestFailed": {
+      "delete": "Tidak dapat menghapus: {{item}}. Tidak ada yang dihapus.",
+      "load": "Tidak dapat memuat: {{item}}. Coba lagi.",
+      "save": "Tidak dapat menyimpan: {{item}}. Perubahan Anda tidak disimpan."
+    },
     "retry": "Coba lagi",
     "roles": {
       "owner": "Pemilik",

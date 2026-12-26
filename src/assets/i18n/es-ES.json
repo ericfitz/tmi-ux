@@ -930,6 +930,7 @@
       "metadata": "{{common.metadata}}",
       "note": "Nota",
       "notes": "Notas",
+      "permissions": "Permisos",
       "project": "Proyecto",
       "projects": "Proyectos",
       "report": "Informe",
@@ -957,6 +958,11 @@
     "provider": "Proveedor",
     "readOnly": "Solo Lectura",
     "readOnlyTooltip": "Tiene acceso de solo lectura a este modelo de amenazas. Contacte al propietario para solicitar permisos de edición",
+    "requestFailed": {
+      "delete": "No se pudo eliminar: {{item}}. No se ha quitado nada.",
+      "load": "No se pudo cargar: {{item}}. Inténtelo de nuevo.",
+      "save": "No se pudo guardar: {{item}}. Su cambio no se ha almacenado."
+    },
     "retry": "Reintentar",
     "roles": {
       "owner": "Propietario",

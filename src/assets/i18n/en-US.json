@@ -1092,6 +1092,7 @@
       "metadata": "{{common.metadata}}",
       "note": "Note",
       "notes": "Notes",
+      "permissions": "Permissions",
       "project": "Project",
       "projects": "Projects",
       "report": "Report",
@@ -1120,6 +1121,11 @@
     "provider": "Provider",
     "readOnly": "Read-Only",
     "readOnlyTooltip": "You have read-only access to this threat model. Contact the owner to request edit permissions",
+    "requestFailed": {
+      "delete": "Could not delete: {{item}}. Nothing was removed.",
+      "load": "Could not load: {{item}}. Try again.",
+      "save": "Could not save: {{item}}. Your change was not stored."
+    },
     "retry": "Retry",
     "roles": {
       "owner": "Owner",

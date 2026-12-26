@@ -10,6 +10,7 @@ import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { partialMock } from '@testing/partial-mock';
 import { HttpErrorResponse } from '@angular/common/http';
+import { TranslocoService } from '@jsverse/transloco';
 import { NotificationService } from './notification.service';
 import { type MockLoggerService, createTypedMockLoggerService } from '../../../testing/mocks';
 
@@ -49,7 +50,14 @@ describe('NotificationService', () => {
     mockLogger = createTypedMockLoggerService();
 
     // Create service with mocks
-    service = new NotificationService(partialMock<MatSnackBar>(mockSnackBar), mockLogger);
+    service = new NotificationService(
+      partialMock<MatSnackBar>(mockSnackBar),
+      mockLogger,
+      partialMock<TranslocoService>({
+        translate: (key: string, params?: { item: string }) =>
+          params ? `${key}:${params.item}` : key,
+      }),
+    );
   });
 
   afterEach(() => {
@@ -374,6 +382,30 @@ describe('NotificationService', () => {
       service.dismissAll();
 
       expect(mockSnackBar.dismiss).toHaveBeenCalled();
+    });
+  });
+
+  describe('showRequestFailed', () => {
+    it('logs the error and names what failed', () => {
+      const error = new HttpErrorResponse({ status: 500 });
+
+      service.showRequestFailed('save', 'noun.note', 'Failed to create note', error);
+
+      expect(mockLogger.error).toHaveBeenCalledWith('Failed to create note', error);
+      expect(mockSnackBar.open).toHaveBeenCalledWith(
+        'common.requestFailed.save:noun.note',
+        'common.close',
+        { duration: 5000 },
+      );
+    });
+
+    it.each([400, 403])('only logs a %i, which ApiService already shows', status => {
+      const error = new HttpErrorResponse({ status });
+
+      service.showRequestFailed('delete', 'noun.note', 'Failed to delete note', error);
+
+      expect(mockLogger.error).toHaveBeenCalled();
+      expect(mockSnackBar.open).not.toHaveBeenCalled();
     });
   });
 });

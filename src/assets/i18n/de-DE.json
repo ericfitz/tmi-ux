@@ -928,6 +928,7 @@
       "metadata": "{{common.metadata}}",
       "note": "Notiz",
       "notes": "Notizen",
+      "permissions": "Berechtigungen",
       "project": "Projekt",
       "projects": "Projekte",
       "report": "Bericht",
@@ -955,6 +956,11 @@
     "provider": "Anbieter",
     "readOnly": "Schreibgeschützt",
     "readOnlyTooltip": "Sie haben schreibgeschützten Zugriff auf dieses Bedrohungsmodell. Kontaktieren Sie den Eigentümer, um Bearbeitungsrechte anzufordern",
+    "requestFailed": {
+      "delete": "Löschen fehlgeschlagen: {{item}}. Es wurde nichts entfernt.",
+      "load": "Laden fehlgeschlagen: {{item}}. Versuchen Sie es erneut.",
+      "save": "Speichern fehlgeschlagen: {{item}}. Ihre Änderung wurde nicht gespeichert."
+    },
     "retry": "Erneut versuchen",
     "roles": {
       "owner": "Eigentümer",

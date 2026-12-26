@@ -926,6 +926,7 @@
       "metadata": "{{common.metadata}}",
       "note": "노트",
       "notes": "노트",
+      "permissions": "권한",
       "project": "프로젝트",
       "projects": "프로젝트",
       "report": "보고서",
@@ -953,6 +954,11 @@
     "provider": "공급자",
     "readOnly": "읽기 전용",
     "readOnlyTooltip": "이 위협 모델에 대한 읽기 전용 액세스 권한이 있습니다. 편집 권한을 요청하려면 소유자에게 문의하세요",
+    "requestFailed": {
+      "delete": "삭제하지 못했습니다: {{item}}. 아무것도 제거되지 않았습니다.",
+      "load": "불러오지 못했습니다: {{item}}. 다시 시도하세요.",
+      "save": "저장하지 못했습니다: {{item}}. 변경 내용이 저장되지 않았습니다."
+    },
     "retry": "재시도",
     "roles": {
       "owner": "소유자",

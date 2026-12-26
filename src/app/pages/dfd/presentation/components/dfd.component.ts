@@ -36,6 +36,7 @@ import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
+import { NotificationService } from '../../../../shared/services/notification.service';
 import { AuthService } from '../../../../auth/services/auth.service';
 import {
   COMMON_IMPORTS,
@@ -310,6 +311,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     private dfdStyling: DfdStylingService,
     private appStateService: AppStateService,
     private notificationService: AppNotificationService,
+    private requestErrors: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -1311,7 +1313,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           this.logger.info('Diagram name updated successfully', { name: updatedDiagram.name });
         },
         error: error => {
-          this.logger.error('Failed to update diagram name', { error });
+          this.requestErrors.showRequestFailed(
+            'save',
+            'common.name',
+            'Failed to update diagram name',
+            error,
+          );
         },
       });
   }
@@ -1346,7 +1353,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         },
         error: error => {
-          this.logger.error('Failed to update diagram description', { error });
+          this.requestErrors.showRequestFailed(
+            'save',
+            'common.description',
+            'Failed to update diagram description',
+            error,
+          );
         },
       });
   }
@@ -1355,6 +1367,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.threatModelId || !this.dfdId || this.isReadOnlyMode || this.isCollaborating) {
       return;
     }
+
+    // Record what the checkbox now shows, so a failed save can put it back
+    const previous = this.includeInReport;
+    this.includeInReport = event.checked;
 
     this.threatModelService
       .patchDiagramProperties(this.threatModelId, this.dfdId, {
@@ -1373,7 +1389,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         },
         error: error => {
-          this.logger.error('Failed to update diagram include_in_report', { error });
+          this.requestErrors.showRequestFailed(
+            'save',
+            'common.includeInReport',
+            'Failed to update diagram include_in_report',
+            error,
+          );
+          this.includeInReport = previous;
+          this.cdr.detectChanges();
         },
       });
   }
@@ -1382,6 +1405,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.threatModelId || !this.dfdId || this.isReadOnlyMode || this.isCollaborating) {
       return;
     }
+
+    // Record what the checkbox now shows, so a failed save can put it back
+    const previous = this.timmyEnabled;
+    this.timmyEnabled = event.checked;
 
     this.threatModelService
       .patchDiagramProperties(this.threatModelId, this.dfdId, {
@@ -1400,7 +1427,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         },
         error: error => {
-          this.logger.error('Failed to update diagram timmy_enabled', { error });
+          this.requestErrors.showRequestFailed(
+            'save',
+            'common.includeInTimmyChat',
+            'Failed to update diagram timmy_enabled',
+            error,
+          );
+          this.timmyEnabled = previous;
+          this.cdr.detectChanges();
         },
       });
   }
@@ -1557,7 +1591,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this.threatModelService.getThreatModelById(this.threatModelId).subscribe({
         next: threatModel => {
           if (!threatModel) {
-            this.logger.error('Threat model not found', { id: this.threatModelId });
+            this.requestErrors.showRequestFailed(
+              'load',
+              'common.objectTypes.threatModel',
+              'Threat model not found',
+            );
             return;
           }
 
@@ -1597,7 +1635,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           this.dfdDialog.openThreats(dialogData);
         },
         error: error => {
-          this.logger.error('Failed to load threat model', error);
+          this.requestErrors.showRequestFailed(
+            'load',
+            'common.objectTypes.threatModel',
+            'Failed to load threat model',
+            error,
+          );
         },
       }),
     );
@@ -2434,13 +2477,21 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             if (operationResult.success) {
               this.logger.debugComponent('DfdComponent', 'Cell metadata updated successfully');
             } else {
-              this.logger.error('Failed to update cell metadata', {
-                error: operationResult.error,
-              });
+              this.requestErrors.showRequestFailed(
+                'save',
+                'common.metadata',
+                'Failed to update cell metadata',
+                operationResult.error,
+              );
             }
           },
           error: error => {
-            this.logger.error('Error updating cell metadata', { error });
+            this.requestErrors.showRequestFailed(
+              'save',
+              'common.metadata',
+              'Error updating cell metadata',
+              error,
+            );
           },
         });
       }

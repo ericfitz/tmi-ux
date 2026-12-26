@@ -29,6 +29,7 @@ import { Observable, Subscription, Subject } from 'rxjs';
 import { debounceTime, filter, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { LanguageService } from '../../i18n/language.service';
 import { LoggerService } from '../../core/services/logger.service';
+import { NotificationService } from '../../shared/services/notification.service';
 import { SvgCacheService } from './services/svg-cache.service';
 import { BrandingConfigService } from '../../core/services/branding-config.service';
 import { AddonService } from '../../core/services/addon.service';
@@ -319,6 +320,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     private cdr: ChangeDetectorRef,
     private addonService: AddonService,
     private snackBar: MatSnackBar,
+    private notificationService: NotificationService,
     private securityReviewerService: SecurityReviewerService,
     private threatFilterStateService: ThreatFilterStateService,
     private formattingService: TmEditFormattingService,
@@ -772,7 +774,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
             }
           },
           error: error => {
-            this.logger.error('Failed to update security reviewer', error);
+            this.notificationService.showRequestFailed(
+              'save',
+              'threatModels.securityReviewer',
+              'Failed to update security reviewer',
+              error,
+            );
             // Rollback on error
             if (this.threatModel) {
               this.threatModel.security_reviewer = previousReviewer;
@@ -859,7 +866,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
             }
           },
           error: error => {
-            this.logger.error('Failed to update project', error);
+            this.notificationService.showRequestFailed(
+              'save',
+              'common.project',
+              'Failed to update project',
+              error,
+            );
             // Rollback on error
             if (this.threatModel) {
               this.threatModel.project_id = previousProjectId;
@@ -1058,7 +1070,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.updateFrameworkControlState();
               }
             },
-            error: error => this.logger.error('Failed to delete threat', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.threat',
+                'Failed to delete threat',
+                error,
+              ),
           }),
         );
       }),
@@ -1087,7 +1105,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.totalDiagrams = this.totalDiagrams + 1;
                 this.threatModel.diagrams = [...(this.threatModel.diagrams ?? []), created];
               },
-              error: error => this.logger.error('Failed to create diagram', error),
+              error: error =>
+                this.notificationService.showRequestFailed(
+                  'save',
+                  'common.objectTypes.diagram',
+                  'Failed to create diagram',
+                  error,
+                ),
             }),
           );
         }),
@@ -1139,7 +1163,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 DIAGRAMS_BY_ID.delete(diagram.id);
               }
             },
-            error: error => this.logger.error('Failed to delete diagram', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.diagram',
+                'Failed to delete diagram',
+                error,
+              ),
           }),
         );
       }),
@@ -1179,7 +1209,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.loadDocuments(this.threatModel.id);
               }
             },
-            error: error => this.logger.error('Failed to create document', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.document',
+                'Failed to create document',
+                error,
+              ),
           }),
         );
       }),
@@ -1231,7 +1267,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.documentsDataSource.data = this.threatModel.documents;
               }
             },
-            error: error => this.logger.error('Failed to update document', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.document',
+                'Failed to update document',
+                error,
+              ),
           }),
         );
       }),
@@ -1276,7 +1318,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.documentsDataSource.data = this.threatModel.documents;
               }
             },
-            error: error => this.logger.error('Failed to delete document', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.document',
+                'Failed to delete document',
+                error,
+              ),
           }),
         );
       }),
@@ -1309,7 +1357,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.loadRepositories(this.threatModel.id);
               }
             },
-            error: error => this.logger.error('Failed to create repository', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.repository',
+                'Failed to create repository',
+                error,
+              ),
           }),
         );
       }),
@@ -1361,7 +1415,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.repositoriesDataSource.data = this.threatModel.repositories;
               }
             },
-            error: error => this.logger.error('Failed to update repository', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.repository',
+                'Failed to update repository',
+                error,
+              ),
           }),
         );
       }),
@@ -1410,7 +1470,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.repositoriesDataSource.data = this.threatModel.repositories;
               }
             },
-            error: error => this.logger.error('Failed to delete repository', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.repository',
+                'Failed to delete repository',
+                error,
+              ),
           }),
         );
       }),
@@ -1453,7 +1519,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                   });
                 }
               },
-              error: error => this.logger.error('Failed to update repository metadata', error),
+              error: error =>
+                this.notificationService.showRequestFailed(
+                  'save',
+                  'common.metadata',
+                  'Failed to update repository metadata',
+                  error,
+                ),
             }),
         );
       }),
@@ -1490,7 +1562,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
               dialogRef.componentInstance.setCreatedNoteId(createdNote.id);
             }
           },
-          error: error => this.logger.error('Failed to create note', error),
+          error: error =>
+            this.notificationService.showRequestFailed(
+              'save',
+              'common.objectTypes.note',
+              'Failed to create note',
+              error,
+            ),
         }),
       );
     });
@@ -1519,7 +1597,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                     this.logger.info('Updated note via API', { note: updatedNote });
                   }
                 },
-                error: error => this.logger.error('Failed to update note', error),
+                error: error =>
+                  this.notificationService.showRequestFailed(
+                    'save',
+                    'common.objectTypes.note',
+                    'Failed to update note',
+                    error,
+                  ),
               }),
           );
         } else {
@@ -1531,7 +1615,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                   this.loadNotes(this.threatModel.id);
                 }
               },
-              error: error => this.logger.error('Failed to create note', error),
+              error: error =>
+                this.notificationService.showRequestFailed(
+                  'save',
+                  'common.objectTypes.note',
+                  'Failed to create note',
+                  error,
+                ),
             }),
           );
         }
@@ -1593,7 +1683,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.logger.info('Deleted note', { noteId: note.id });
               }
             },
-            error: error => this.logger.error('Failed to delete note', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.note',
+                'Failed to delete note',
+                error,
+              ),
           }),
         );
       }),
@@ -1654,7 +1750,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           });
         },
         error: error => {
-          this.logger.error('Error fetching diagram model from API', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.diagram',
+            'Error fetching diagram model from API',
+            error,
+          );
         },
       }),
     );
@@ -1772,7 +1873,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 });
               }
             },
-            error: error => this.logger.error('Failed to update note metadata', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.metadata',
+                'Failed to update note metadata',
+                error,
+              ),
           }),
         );
       }),
@@ -1815,7 +1922,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                   });
                 }
               },
-              error: error => this.logger.error('Failed to update document metadata', error),
+              error: error =>
+                this.notificationService.showRequestFailed(
+                  'save',
+                  'common.metadata',
+                  'Failed to update document metadata',
+                  error,
+                ),
             }),
         );
       }),
@@ -1917,7 +2030,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 }
               },
               error: error => {
-                this.logger.error('Failed to update permissions', error);
+                this.notificationService.showRequestFailed(
+                  'save',
+                  'common.objectTypes.permissions',
+                  'Failed to update permissions',
+                  error,
+                );
 
                 // Rollback state on error
                 if (this.threatModel) {
@@ -1925,8 +2043,6 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                   this.threatModel.owner = originalOwner;
                   this.threatModel.modified_at = originalModifiedAt;
                 }
-
-                // TODO: Show error notification to user
               },
             }),
           );
@@ -1945,37 +2061,51 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     // Fetch fresh metadata from the API so the dialog reflects server state
     // (the cached this.threatModel.metadata can lag a prior save's response).
     this._subscriptions.add(
-      this.threatModelService.getThreatModelMetadata(this.threatModel.id).subscribe(metadata => {
-        if (!this.threatModel) return;
-        this.threatModel.metadata = metadata || [];
+      this.threatModelService.getThreatModelMetadata(this.threatModel.id).subscribe({
+        next: metadata => {
+          if (!this.threatModel) return;
+          this.threatModel.metadata = metadata || [];
 
-        const dialogData: MetadataDialogData = {
-          metadata: this.threatModel.metadata,
-          isReadOnly: !this.canEdit,
-          objectType: 'ThreatModel',
-          objectName: `${this.transloco.translate('common.objectTypes.threatModel')}: ${this.threatModel.name} (${this.threatModel.id})`,
-        };
+          const dialogData: MetadataDialogData = {
+            metadata: this.threatModel.metadata,
+            isReadOnly: !this.canEdit,
+            objectType: 'ThreatModel',
+            objectName: `${this.transloco.translate('common.objectTypes.threatModel')}: ${this.threatModel.name} (${this.threatModel.id})`,
+          };
 
-        this._subscriptions.add(
-          this.dialogService.openMetadata(dialogData).subscribe(result => {
-            if (result && this.threatModel) {
-              this._subscriptions.add(
-                this.threatModelService
-                  .updateThreatModelMetadata(this.threatModel.id, result)
-                  .subscribe({
-                    next: updatedMetadata => {
-                      if (updatedMetadata && this.threatModel) {
-                        this.threatModel.metadata = updatedMetadata;
-                        this.threatModel.modified_at = new Date().toISOString();
-                      }
-                    },
-                    error: error =>
-                      this.logger.error('Failed to update threat model metadata', error),
-                  }),
-              );
-            }
-          }),
-        );
+          this._subscriptions.add(
+            this.dialogService.openMetadata(dialogData).subscribe(result => {
+              if (result && this.threatModel) {
+                this._subscriptions.add(
+                  this.threatModelService
+                    .updateThreatModelMetadata(this.threatModel.id, result)
+                    .subscribe({
+                      next: updatedMetadata => {
+                        if (updatedMetadata && this.threatModel) {
+                          this.threatModel.metadata = updatedMetadata;
+                          this.threatModel.modified_at = new Date().toISOString();
+                        }
+                      },
+                      error: error =>
+                        this.notificationService.showRequestFailed(
+                          'save',
+                          'common.metadata',
+                          'Failed to update threat model metadata',
+                          error,
+                        ),
+                    }),
+                );
+              }
+            }),
+          );
+        },
+        error: error =>
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.metadata',
+            'Failed to fetch threat model metadata',
+            error,
+          ),
       }),
     );
   }
@@ -2015,13 +2145,25 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                         });
                       }
                     },
-                    error: error => this.logger.error('Failed to update diagram metadata', error),
+                    error: error =>
+                      this.notificationService.showRequestFailed(
+                        'save',
+                        'common.metadata',
+                        'Failed to update diagram metadata',
+                        error,
+                      ),
                   }),
               );
             }),
           );
         },
-        error: error => this.logger.error('Failed to fetch diagram metadata', error),
+        error: error =>
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.metadata',
+            'Failed to fetch diagram metadata',
+            error,
+          ),
       }),
     );
   }
@@ -2067,7 +2209,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                         metadata: updatedMetadata,
                       });
                     },
-                    error: error => this.logger.error('Failed to update threat metadata', error),
+                    error: error =>
+                      this.notificationService.showRequestFailed(
+                        'save',
+                        'common.metadata',
+                        'Failed to update threat metadata',
+                        error,
+                      ),
                   }),
               );
             }),
@@ -2443,10 +2591,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
         },
         error: error => {
           this._isSaving = false;
-          this.logger.error('Auto-save failed for threat model', error, {
-            threatModelId: this.threatModel?.id,
-            attemptedUpdates: updates,
-          });
+          this.notificationService.showRequestFailed(
+            'save',
+            'common.objectTypes.threatModel',
+            'Auto-save failed for threat model',
+            error,
+          );
         },
       }),
     );
@@ -2758,7 +2908,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.loadAssets(this.threatModel.id);
               }
             },
-            error: error => this.logger.error('Failed to create asset', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.asset',
+                'Failed to create asset',
+                error,
+              ),
           }),
         );
       }),
@@ -2841,7 +2997,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.logger.info('Updated asset via API', { asset: updatedAsset });
               }
             },
-            error: error => this.logger.error('Failed to update asset', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.asset',
+                'Failed to update asset',
+                error,
+              ),
           }),
         );
       }),
@@ -2881,7 +3043,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.logger.info('Deleted asset', { assetId: asset.id });
               }
             },
-            error: error => this.logger.error('Failed to delete asset', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.asset',
+                'Failed to delete asset',
+                error,
+              ),
           }),
         );
       }),
@@ -2919,7 +3087,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 });
               }
             },
-            error: error => this.logger.error('Failed to update asset metadata', error),
+            error: error =>
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.metadata',
+                'Failed to update asset metadata',
+                error,
+              ),
           }),
         );
       }),
