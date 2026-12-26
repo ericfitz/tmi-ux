@@ -2031,6 +2031,8 @@
     "notAssociatedWithAsset": "غير مرتبط بأصل.",
     "notAssociatedWithCell": "غير مرتبط بخلية",
     "notAssociatedWithDiagram": "غير مرتبط بمخطط",
+    "openFailed": "تعذّر فتح محرر التهديدات. حاول مرة أخرى.",
+    "saveFailed": "تعذّر حفظ التهديد، لذلك فُقدت تغييراتك. حاول مرة أخرى.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

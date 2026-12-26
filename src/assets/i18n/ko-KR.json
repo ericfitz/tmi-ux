@@ -2012,6 +2012,8 @@
     "notAssociatedWithAsset": "자산과 연결되지 않음.",
     "notAssociatedWithCell": "셀과 연결되지 않음",
     "notAssociatedWithDiagram": "다이어그램과 연결되지 않음",
+    "openFailed": "위협 편집기를 열 수 없습니다. 다시 시도하세요.",
+    "saveFailed": "위협을 저장하지 못해 변경 내용이 손실되었습니다. 다시 시도하세요.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

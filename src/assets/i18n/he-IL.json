@@ -2018,6 +2018,8 @@
     "notAssociatedWithAsset": "לא משויך לנכס.",
     "notAssociatedWithCell": "לא משויך לתא",
     "notAssociatedWithDiagram": "לא משויך לדיאגרמה",
+    "openFailed": "לא ניתן היה לפתוח את עורך האיומים. נסו שוב.",
+    "saveFailed": "לא ניתן היה לשמור את האיום, ולכן השינויים שלכם אבדו. נסו שוב.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

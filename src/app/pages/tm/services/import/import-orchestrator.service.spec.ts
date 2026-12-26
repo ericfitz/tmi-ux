@@ -249,6 +249,7 @@ describe('ImportOrchestratorService', () => {
 
       // Import should still succeed even if metadata fails
       expect(result.success).toBe(true);
+      expect(result.errors).toEqual(['Threat model metadata import failed: metadata fail']);
     });
   });
 
@@ -342,6 +343,7 @@ describe('ImportOrchestratorService', () => {
 
       // Asset import still counts as success even if metadata fails
       expect(result.counts.assets.success).toBe(1);
+      expect(result.errors).toEqual(['Asset metadata import failed: metadata fail']);
     });
   });
 

@@ -2014,6 +2014,8 @@
     "notAssociatedWithAsset": "未关联资产。",
     "notAssociatedWithCell": "未关联单元格",
     "notAssociatedWithDiagram": "未关联图表",
+    "openFailed": "无法打开威胁编辑器。请重试。",
+    "saveFailed": "无法保存威胁，您的更改已丢失。请重试。",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

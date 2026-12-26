@@ -1,9 +1,10 @@
 import '@angular/compiler';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { Router } from '@angular/router';
 import { DfdCommandService } from './dfd-command.service';
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
+import { AppNotificationService } from '../../application/services/app-notification.service';
 import { AppExportService } from '../../application/services/app-export.service';
 import { InfraX6GraphAdapter } from '../../infrastructure/adapters/infra-x6-graph.adapter';
 import { createTypedMockLoggerService, type MockLoggerService } from '@testing/mocks';
@@ -14,16 +15,19 @@ describe('DfdCommandService', () => {
   let router: { navigate: ReturnType<typeof vi.fn> };
   let logger: MockLoggerService;
   let threatModelService: { createThreat: ReturnType<typeof vi.fn> };
+  let showThreatError: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     router = { navigate: vi.fn().mockResolvedValue(true) };
     logger = createTypedMockLoggerService();
+    showThreatError = vi.fn().mockReturnValue(EMPTY);
     threatModelService = { createThreat: vi.fn().mockReturnValue(of({ id: 'threat-1' })) };
     // Partial Router/ThreatModelService: only the methods the service calls are stubbed
     service = new DfdCommandService(
       partialMock<Router>(router),
       logger,
       partialMock<ThreatModelService>(threatModelService),
+      partialMock<AppNotificationService>({ showThreatError }),
     );
   });
 
@@ -89,12 +93,12 @@ describe('DfdCommandService', () => {
       expect(logger.error).toHaveBeenCalled();
     });
 
-    it('logs an error when the create request fails', () => {
+    it('tells the user when the create request fails', () => {
       threatModelService.createThreat.mockReturnValue(throwError(() => new Error('boom')));
 
       service.createThreat('tm-123', { name: 'x' });
 
-      expect(logger.error).toHaveBeenCalled();
+      expect(showThreatError).toHaveBeenCalledWith('saveFailed');
     });
   });
 

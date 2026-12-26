@@ -2451,6 +2451,8 @@
     "notAssociatedWithAsset": "Not associated with an asset.",
     "notAssociatedWithCell": "Not associated with a cell",
     "notAssociatedWithDiagram": "Not associated with a diagram",
+    "openFailed": "Couldn't open the threat editor. Try again",
+    "saveFailed": "Couldn't save the threat, so your changes were lost. Try again.",
     "sections": {
       "classification": "{{common.classification}}",
       "classification.comment": "Section header for threat classification fields (severity, type, CWE, CVSS).",

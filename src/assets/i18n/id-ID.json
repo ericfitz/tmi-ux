@@ -2014,6 +2014,8 @@
     "notAssociatedWithAsset": "Tidak terkait dengan aset.",
     "notAssociatedWithCell": "Tidak Terkait dengan Sel",
     "notAssociatedWithDiagram": "Tidak Terkait dengan Diagram",
+    "openFailed": "Tidak dapat membuka editor ancaman. Coba lagi.",
+    "saveFailed": "Ancaman tidak dapat disimpan, sehingga perubahan Anda hilang. Coba lagi.",
     "sections": {
       "classification": "{{common.classification}}",
       "description": "{{common.description}}",

@@ -1461,6 +1461,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         next: threatModel => {
           if (!threatModel) {
             this.logger.error('Threat model not found', { id: this.threatModelId });
+            this.notificationService.showThreatError('openFailed').subscribe();
             return;
           }
 
@@ -1517,12 +1518,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
               },
               error: error => {
                 this.logger.error('Failed to load framework', error);
+                this.notificationService.showThreatError('openFailed').subscribe();
               },
             }),
           );
         },
         error: error => {
           this.logger.error('Failed to load threat model', error);
+          this.notificationService.showThreatError('openFailed').subscribe();
         },
       }),
     );
