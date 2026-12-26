@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import '../../../../../testing/x6-jsdom';
 
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, Subscription, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTypedMockLoggerService } from '../../../../../testing/mocks';
@@ -54,5 +54,42 @@ describe('DfdComponent when the diagram does not load', () => {
     expect(dfdCommand.navigateAway).toHaveBeenCalledWith('tm');
     expect(orchestrator.saveManually).not.toHaveBeenCalled();
     expect(orchestrator.saveManuallyWithImage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['writer', false],
+    ['reader', true],
+  ])('blocks editing while a reload has failed, for a %s', (permission, readOnlyAfter) => {
+    const { component, orchestrator, notificationService } = setup();
+    const cellsLoaded$ = new Subject<boolean>();
+    Object.assign(orchestrator, {
+      cellsLoaded$,
+      state$: new Subject(),
+      selectionChanged$: new Subject(),
+      historyChanged$: new Subject(),
+      enableAutoSave: vi.fn(),
+    });
+    orchestrator.initialize.mockReturnValue(of(true));
+    Object.assign(component, {
+      collaborationService: { isCollaborating$: new Subject() },
+      appPersistenceCoordinator: { saveStatus$: new Subject() },
+      _subscriptions: new Subscription(),
+      setupContextMenuHandlers: vi.fn(),
+      setupPortClickHandlers: vi.fn(),
+    });
+    // The real one, not the stub `setup` puts on the instance
+    delete (component as { setupOrchestratorSubscriptions?: unknown })
+      .setupOrchestratorSubscriptions;
+
+    component.initializeWithPermission(permission);
+    cellsLoaded$.next(false);
+    cellsLoaded$.next(false);
+    expect(notificationService.showDiagramLoadFailed).toHaveBeenCalledTimes(1);
+    expect(component.isReadOnlyMode).toBe(true);
+    expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(true);
+
+    cellsLoaded$.next(true);
+    expect(component.isReadOnlyMode).toBe(readOnlyAfter);
+    expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(readOnlyAfter);
   });
 });

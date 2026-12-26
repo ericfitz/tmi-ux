@@ -29,9 +29,11 @@ export class InfraX6KeyboardAdapter {
   constructor(private logger: LoggerService) {}
 
   /**
-   * Setup shift key handling for temporary snap to grid disable and cursor changes
+   * Setup shift key handling for temporary snap to grid disable and cursor changes.
+   * Each listener is attached once however often this is called.
    */
-  setupKeyboardHandling(graph: Graph, orchestrator?: any): void {
+  setupKeyboardHandling(graph: Graph): void {
+    this._removeListeners();
     this._graph = graph;
     this._graphContainer = graph.container;
 
@@ -45,37 +47,11 @@ export class InfraX6KeyboardAdapter {
     graph.on('node:mouseup', this._handleNodeMouseUp);
 
     // Listen for blank (background) mouse events to detect panning
-    graph.on('blank:mousedown', () => {
-      this._isPanningBackground = true;
-    });
-    graph.on('blank:mouseup', () => {
-      this._isPanningBackground = false;
-    });
+    graph.on('blank:mousedown', this._handleBlankMouseDown);
+    graph.on('blank:mouseup', this._handleBlankMouseUp);
 
     // Handle window blur to reset state if user switches windows while dragging
     window.addEventListener('blur', this._handleWindowBlur);
-
-    // Setup undo/redo keyboard shortcuts if orchestrator is provided
-    if (orchestrator) {
-      const handleUndoRedo = (event: KeyboardEvent): void => {
-        // Cmd+Z (Mac) or Ctrl+Z (Windows/Linux) for undo
-        if ((event.metaKey || event.ctrlKey) && event.key === 'z' && !event.shiftKey) {
-          event.preventDefault();
-          orchestrator.undo().subscribe();
-        }
-        // Cmd+Shift+Z (Mac) or Ctrl+Y (Windows/Linux) for redo
-        else if (
-          ((event.metaKey || event.ctrlKey) && event.key === 'z' && event.shiftKey) ||
-          (event.ctrlKey && event.key === 'y')
-        ) {
-          event.preventDefault();
-          orchestrator.redo().subscribe();
-        }
-      };
-
-      document.addEventListener('keydown', handleUndoRedo);
-      this.logger.info('Undo/redo keyboard shortcuts initialized (Cmd+Z/Cmd+Shift+Z)');
-    }
 
     // Set initial cursor state (default when not pressing shift)
     this._updateCursor();
@@ -87,9 +63,7 @@ export class InfraX6KeyboardAdapter {
    * Clean up keyboard event listeners
    */
   cleanup(): void {
-    document.removeEventListener('keydown', this._handleKeyDown);
-    document.removeEventListener('keyup', this._handleKeyUp);
-    window.removeEventListener('blur', this._handleWindowBlur);
+    this._removeListeners();
 
     // Reset all state when cleaning up
     this._isShiftPressed = false;
@@ -97,6 +71,26 @@ export class InfraX6KeyboardAdapter {
     this._isDragging = false;
     this._clearCursorStyles();
   }
+
+  private _removeListeners(): void {
+    document.removeEventListener('keydown', this._handleKeyDown);
+    document.removeEventListener('keyup', this._handleKeyUp);
+    document.removeEventListener('mouseup', this._handleDocumentMouseUp);
+    window.removeEventListener('blur', this._handleWindowBlur);
+    this._graph?.off('node:mousedown', this._handleNodeMouseDown);
+    this._graph?.off('node:mousemove', this._handleNodeMouseMove);
+    this._graph?.off('node:mouseup', this._handleNodeMouseUp);
+    this._graph?.off('blank:mousedown', this._handleBlankMouseDown);
+    this._graph?.off('blank:mouseup', this._handleBlankMouseUp);
+  }
+
+  private _handleBlankMouseDown = (): void => {
+    this._isPanningBackground = true;
+  };
+
+  private _handleBlankMouseUp = (): void => {
+    this._isPanningBackground = false;
+  };
 
   /**
    * Get the initial position of a node when drag started

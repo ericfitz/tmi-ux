@@ -6,6 +6,7 @@
 // Do not disable or skip failing tests, ask the user what to do
 
 import '@angular/compiler';
+import '../../../../../testing/x6-jsdom';
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Graph } from '@antv/x6';
@@ -16,58 +17,6 @@ import { InfraPortStateService } from '../services/infra-port-state.service';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
-
-// Mock SVG methods that X6 expects
-const mockSVGElement = {
-  getCTM: vi.fn(() => ({
-    a: 1,
-    b: 0,
-    c: 0,
-    d: 1,
-    e: 0,
-    f: 0,
-  })),
-  getScreenCTM: vi.fn(() => ({
-    a: 1,
-    b: 0,
-    c: 0,
-    d: 1,
-    e: 0,
-    f: 0,
-  })),
-  createSVGMatrix: vi.fn(() => ({
-    a: 1,
-    b: 0,
-    c: 0,
-    d: 1,
-    e: 0,
-    f: 0,
-    rotate: function (_angle: number) {
-      return this;
-    },
-    translate: function (_x: number, _y: number) {
-      return this;
-    },
-    scale: function (_factor: number) {
-      return this;
-    },
-    inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
-  })),
-};
-
-// Mock SVG geometry methods that jsdom does not implement (X6 needs them)
-Object.defineProperty(SVGElement.prototype, 'getCTM', {
-  value: mockSVGElement.getCTM,
-  configurable: true,
-});
-Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
-  value: mockSVGElement.getScreenCTM,
-  configurable: true,
-});
-Object.defineProperty(SVGSVGElement.prototype, 'createSVGMatrix', {
-  value: mockSVGElement.createSVGMatrix,
-  configurable: true,
-});
 
 describe('InfraX6GraphAdapter - Read-Only Mode', () => {
   let adapter: InfraX6GraphAdapter;
@@ -108,6 +57,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     mockLogger = createTypedMockLoggerService();
     mockSelectionAdapter = {
       setResizingEnabled: vi.fn(),
+      restoreCellTools: vi.fn(),
       initializePlugins: vi.fn(),
       setNodeService: vi.fn(),
       setPortStateManager: vi.fn(),
@@ -267,6 +217,60 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
 
       adapter.setReadOnlyMode(false);
       expect(click()).toEqual({ handles: 1, tools: true, selected: true });
+    });
+  });
+
+  describe('initialize()', () => {
+    beforeEach(() => {
+      Object.assign(mockSelectionAdapter, { setupSelectionEvents: vi.fn() });
+      mockKeyboardHandler.setupKeyboardHandling = vi.fn();
+      Object.assign(adapter['_embeddingAdapter'], { initializeEmbedding: vi.fn() });
+      Object.assign(adapter['_tooltipAdapter'], { initialize: vi.fn(), dispose: vi.fn() });
+      Object.assign(adapter['_x6EventLogger'], {
+        initializeEventLogging: vi.fn(),
+        dispose: vi.fn(),
+      });
+      Object.assign(adapter['_historyCoordinator'], {
+        dispose: vi.fn(),
+        executeVisualEffect: vi.fn(),
+      });
+      Object.assign(adapter['_dfdValidation'], {
+        getLocalizedFlowLabel: () => 'Flow',
+        isMagnetValid: () => true,
+        isConnectionValid: () => false,
+      });
+    });
+
+    it('starts the new graph editable', () => {
+      adapter.setReadOnlyMode(true);
+      adapter.initialize(container);
+      expect(adapter['_readOnly']).toBe(false);
+      graph = adapter.getGraph();
+    });
+
+    it.each([
+      ['a Control-click on macOS', 'Mozilla/5.0 (Macintosh)', 0],
+      ['a Control-click elsewhere', 'Mozilla/5.0 (Windows NT 10.0)', 1],
+    ])('starts edges on a port press: %s', async (_case, userAgent, edges) => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+      adapter.initialize(container);
+      graph = adapter.getGraph();
+      graph.addNode({
+        width: 80,
+        height: 40,
+        ports: {
+          groups: { out: { attrs: { circle: { r: 4, magnet: true } } } },
+          items: [{ id: 'p', group: 'out' }],
+        },
+      });
+      await vi.waitFor(() => expect(container.querySelector('.x6-port [magnet]')).not.toBeNull());
+
+      container
+        .querySelector('.x6-port [magnet]')!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, ctrlKey: true }));
+
+      expect(graph.getEdges()).toHaveLength(edges);
+      vi.restoreAllMocks();
     });
   });
 

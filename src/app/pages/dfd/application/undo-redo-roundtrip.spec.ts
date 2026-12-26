@@ -106,7 +106,7 @@ describe('undo/redo round trip', () => {
       getCurrentState: () => flags as ReturnType<AppStateService['getCurrentState']>,
       setApplyingRemoteChange: (value: boolean) => void (flags.isApplyingRemoteChange = value),
       setApplyingUndoRedo: (value: boolean) => void (flags.isApplyingUndoRedo = value),
-      setReadOnly: vi.fn(),
+      setReadOnly: (value: boolean) => void Object.assign(flags, { readOnly: value }),
       initialize: vi.fn(),
       applyBatchedOperationsEvents$: remote$,
       triggerResyncEvents$: new Subject<void>(),
@@ -744,12 +744,41 @@ describe('undo/redo round trip', () => {
       history.clear();
       orchestrator.setReadOnly(true);
       press();
-      expect(history.isGestureActive).toBe(false);
       move();
       release();
       manager.execute(updateNode(), context).subscribe();
       await settle();
       expect(history.getUndoStack()).toHaveLength(0);
+    });
+
+    it('closes a gesture when the user becomes read-only in the middle of it', () => {
+      press();
+      orchestrator.setReadOnly(true);
+      release();
+      expect(history.isGestureActive).toBe(false);
+    });
+
+    it('ends the gesture when the window loses focus, which can swallow the release', () => {
+      press();
+      window.dispatchEvent(new Event('blur'));
+      expect(history.isGestureActive).toBe(false);
+    });
+
+    it('opens no native menu in the middle of a drag, only outside one', () => {
+      const menuPrevented = (): boolean =>
+        !mouse(document.body, 'contextmenu', { button: 2, cancelable: true });
+      press();
+      expect(menuPrevented()).toBe(true);
+      release();
+      expect(menuPrevented()).toBe(false);
+    });
+
+    it('keeps the gesture when focus moves within the page', () => {
+      const field = container.appendChild(document.createElement('input'));
+      field.focus();
+      press();
+      field.blur();
+      expect(history.isGestureActive).toBe(true);
     });
 
     it('stops listening once destroyed', async () => {

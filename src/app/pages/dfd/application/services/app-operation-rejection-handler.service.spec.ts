@@ -266,6 +266,19 @@ describe('AppOperationRejectionHandler', () => {
       expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
     });
 
+    it('should not count operations that changed nothing', () => {
+      for (let i = 0; i < 5; i++) {
+        mockWebsocketAdapter.operationRejected$.next({
+          operation_id: `op-${i}`,
+          reason: 'no_state_change',
+          message: 'No changes',
+        });
+      }
+      mockResyncService.resyncCompleted$.next({ success: true });
+
+      expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
+    });
+
     it('should reload for the rejection over the limit, then leave the session', () => {
       reject(4);
 

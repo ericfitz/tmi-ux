@@ -82,6 +82,19 @@ describe('AppDiagramLoadingService', () => {
     const load = (): void =>
       service.loadCellsIntoGraph(mockCells, mockGraph, 'diagram-1', mockX6GraphAdapter);
 
+    it('reports whether each load put the cells in the graph (#1130)', () => {
+      const reports: boolean[] = [];
+      service.cellsLoaded$.subscribe(loaded => reports.push(loaded));
+      mockDiagramService.loadDiagramCellsBatch.mockImplementationOnce(() => {
+        throw new Error('bad cell');
+      });
+
+      expect(load).toThrow('bad cell');
+      load();
+
+      expect(reports).toEqual([false, true]);
+    });
+
     it('is true once the cells are in the graph', () => {
       expect(service.isDiagramLoaded).toBe(false);
       load();

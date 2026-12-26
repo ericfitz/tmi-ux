@@ -126,7 +126,8 @@ export class AppOperationRejectionHandler implements OnDestroy {
       requires_resync: event.requires_resync,
     });
 
-    this._recentRejections.push(Date.now());
+    // An operation that changed nothing is not a sign that this client is out of step
+    if (event.reason !== 'no_state_change') this._recentRejections.push(Date.now());
     this._cleanupOldRejections();
 
     // Add to pending notifications (will be batched)

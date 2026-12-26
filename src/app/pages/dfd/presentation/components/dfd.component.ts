@@ -582,24 +582,16 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.appDfdOrchestrator.getState().hasUnsavedChanges && !this.isReadOnlyMode) {
       this.logger.info('Saving diagram with SVG thumbnail on component destroy');
 
-      this._captureDiagramSvgThumbnail()
-        .then(base64Svg => {
-          const imageData = {
-            svg: base64Svg || undefined,
-          };
-
-          // Fire-and-forget save (component is already being destroyed)
-          this.appDfdOrchestrator.saveManuallyWithImage(imageData).subscribe({
-            next: () => {
-              this.logger.info('Diagram and thumbnail saved on destroy');
-            },
-            error: (error: unknown) => {
-              this.logger.error('Failed to save diagram with thumbnail on destroy', { error });
-            },
-          });
-        })
-        .catch((error: unknown) => {
-          this.logger.error('Error capturing SVG thumbnail on destroy', error);
+      // Fire-and-forget save (component is already being destroyed)
+      this.appDfdOrchestrator
+        .saveOnLeaving(() => this._captureDiagramSvgThumbnail())
+        .subscribe({
+          next: () => {
+            this.logger.info('Diagram and thumbnail saved on destroy');
+          },
+          error: (error: unknown) => {
+            this.logger.error('Failed to save diagram with thumbnail on destroy', { error });
+          },
         });
     }
 
@@ -642,6 +634,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private setupOrchestratorSubscriptions(): void {
+    // Covers reloads too: a resync or a session's state sync that could not load the cells
+    this._subscriptions.add(
+      this.appDfdOrchestrator.cellsLoaded$.subscribe(loaded => {
+        if (loaded) this._handleLoadRecovery();
+        else this._handleLoadFailure();
+      }),
+    );
+
     // Subscribe to collaboration state changes to initialize services when collaboration starts
     this._subscriptions.add(
       this.collaborationService.isCollaborating$
@@ -960,12 +960,24 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** The canvas does not show the stored diagram, so it must not be edited or saved. */
   private _handleLoadFailure(): void {
+    // Each retry of a reload reports again
+    if (this._loadFailed) return;
     this.logger.error('The diagram did not load; editing is disabled');
     this._loadFailed = true;
     this.isReadOnlyMode = true;
     this.appDfdOrchestrator.setReadOnlyMode(true);
     this.appDfdOrchestrator.disableAutoSave();
     this.notificationService.showDiagramLoadFailed().subscribe();
+    this.cdr.detectChanges();
+  }
+
+  /** A later load succeeded, so the canvas shows the stored diagram again. */
+  private _handleLoadRecovery(): void {
+    if (!this._loadFailed) return;
+    this._loadFailed = false;
+    this.isReadOnlyMode = this.threatModelPermission === 'reader';
+    this.appDfdOrchestrator.setReadOnlyMode(this.isReadOnlyMode);
+    this.configureAutoSave();
     this.cdr.detectChanges();
   }
 
