@@ -151,15 +151,21 @@ export class AppDfdOrchestrator implements OnDestroy {
   private readonly _onGestureStart = (event: Event): void => {
     // Only the primary button drags; a touch has no button.
     if (event.type === 'mousedown' && (event as MouseEvent).button !== 0) return;
-    if (!this._state$.value.readOnly) this.appHistoryService.beginGesture();
+    this.appHistoryService.beginGesture();
   };
   private readonly _onGestureEnd = (event: Event): void => {
     // Another button or finger is still down.
     if (event.type === 'mouseup' && (event as MouseEvent).buttons !== 0) return;
     if ((event as Partial<TouchEvent>).touches?.length) return;
-    // A right press or a long press mid-drag opens a menu too; the drag goes on.
-    if (event.type === 'contextmenu' && !(event as MouseEvent).ctrlKey) return;
-    if (!this._state$.value.readOnly) this.appHistoryService.endGesture();
+    if (event.type === 'contextmenu' && !(event as MouseEvent).ctrlKey) {
+      // A right or long press mid-drag. A native menu would swallow the release, and X6
+      // stops suppressing it while it drags; the drag goes on without the menu.
+      if (this.appHistoryService.isGestureActive) event.preventDefault();
+      return;
+    }
+    // Focus moving within the page also reaches a capture listener on the window
+    if (event.type === 'blur' && event.target !== event.currentTarget) return;
+    this.appHistoryService.endGesture();
   };
 
   constructor(
@@ -216,7 +222,6 @@ export class AppDfdOrchestrator implements OnDestroy {
         this._updateState({
           initialized: true,
           loading: false,
-          readOnly: params.readOnly,
           diagramId: params.diagramId,
           threatModelId: params.threatModelId,
         });
@@ -912,6 +917,30 @@ export class AppDfdOrchestrator implements OnDestroy {
     return this._requestSave('manual-with-image', { imageData });
   }
 
+  /**
+   * Save with a thumbnail as the editor is left. The save counts as pending before the
+   * capture starts, so a diagram reopened meanwhile waits for it.
+   */
+  saveOnLeaving(captureThumbnail: () => Promise<string | null>): Observable<boolean> {
+    const result$ = new AsyncSubject<boolean>();
+    if (this._initParams) this.appPendingSaves.track(this._initParams.diagramId, result$);
+    defer(captureThumbnail)
+      .pipe(
+        catchError((error: unknown) => {
+          this.logger.error('Error capturing SVG thumbnail, saving without it', error);
+          return of(null);
+        }),
+        switchMap(svg => this.saveManuallyWithImage({ svg: svg || undefined })),
+      )
+      .subscribe(result$);
+    return result$.asObservable();
+  }
+
+  /** Whether the canvas holds the diagram, after each attempt to load cells into it. */
+  get cellsLoaded$(): Observable<boolean> {
+    return this.appDiagramLoadingService.cellsLoaded$;
+  }
+
   loadDiagram(forceLoad?: boolean): Observable<LoadResult>;
   loadDiagram(diagramId?: string, forceLoad?: boolean): Observable<LoadResult>;
   loadDiagram(diagramIdOrForceLoad?: string | boolean, forceLoad = false): Observable<LoadResult> {
@@ -1124,9 +1153,9 @@ export class AppDfdOrchestrator implements OnDestroy {
    */
 
   /**
-   * A gesture runs from a press in the diagram to the release anywhere, or to the
-   * context menu of a Control-click (macOS), which can swallow the release. The
-   * listeners are capture-phase because X6's vertex handles stop these events.
+   * A gesture runs from a press in the diagram to the release anywhere, or to what
+   * can swallow the release: the menu of a Control-click (macOS) or the window losing
+   * focus. The listeners are capture-phase because X6's vertex handles stop these events.
    */
   private _gestureListeners(
     container: HTMLElement,
@@ -1135,7 +1164,8 @@ export class AppDfdOrchestrator implements OnDestroy {
       [container, 'mousedown', this._onGestureStart],
       [container, 'touchstart', this._onGestureStart],
       [container, 'dblclick', this._onGestureEnd],
-      [container, 'contextmenu', this._onGestureEnd],
+      [document, 'contextmenu', this._onGestureEnd],
+      [window, 'blur', this._onGestureEnd],
       [document, 'mouseup', this._onGestureEnd],
       [document, 'touchend', this._onGestureEnd],
       [document, 'touchcancel', this._onGestureEnd],
@@ -1145,7 +1175,7 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _performInitialization(params: DfdInitializationParams): Observable<boolean> {
     // Initialize the graph through the infrastructure facade instead of creating our own
     this.dfdInfrastructure.initializeGraph(params.containerElement);
-    if (params.readOnly) this.dfdInfrastructure.setReadOnlyMode(true);
+    if (params.readOnly) this.setReadOnlyMode(true);
 
     // Initialize WebSocket message handlers for collaboration
     // this.logger.info('Initializing WebSocket message handlers');
@@ -1204,7 +1234,8 @@ export class AppDfdOrchestrator implements OnDestroy {
     );
 
     this._gestureListeners(params.containerElement).forEach(([target, type, listener]) =>
-      target.addEventListener(type, listener, { capture: true, passive: true }),
+      // Not passive for `contextmenu`, which a drag cancels
+      target.addEventListener(type, listener, { capture: true, passive: type !== 'contextmenu' }),
     );
 
     // Initialize operation rejection handler
@@ -1289,7 +1320,6 @@ export class AppDfdOrchestrator implements OnDestroy {
     const state = this.appStateService.getCurrentState();
     if (
       operation.source !== 'user-interaction' ||
-      this._state$.value.readOnly ||
       state.isApplyingUndoRedo ||
       state.isApplyingRemoteChange
     ) {

@@ -9,6 +9,7 @@
 
 import { Injectable } from '@angular/core';
 import { Graph } from '@antv/x6';
+import { Observable, Subject } from 'rxjs';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
@@ -38,6 +39,7 @@ export interface CellLoadingOptions {
 @Injectable()
 export class AppDiagramLoadingService {
   private _isDiagramLoaded = false;
+  private readonly _cellsLoaded$ = new Subject<boolean>();
 
   constructor(
     private logger: LoggerService,
@@ -55,6 +57,11 @@ export class AppDiagramLoadingService {
   /** Whether the graph holds a diagram that loaded. If not, saving it would erase the stored one. */
   get isDiagramLoaded(): boolean {
     return this._isDiagramLoaded;
+  }
+
+  /** Emits after each load: whether the cells are in the graph. */
+  get cellsLoaded$(): Observable<boolean> {
+    return this._cellsLoaded$.asObservable();
   }
 
   /**
@@ -197,7 +204,9 @@ export class AppDiagramLoadingService {
       }
     } catch (error) {
       this.logger.error('Error loading diagram cells', error);
+      this._cellsLoaded$.next(false);
       throw error;
     }
+    this._cellsLoaded$.next(true);
   }
 }

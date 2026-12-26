@@ -1060,6 +1060,58 @@ describe('AppDfdOrchestrator', () => {
       expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      [
+        'in a collaboration session',
+        () => {
+          mockCollaborationService.isCollaborating.mockReturnValue(true);
+          mockWebsocketCollaborationAdapter.requestUndo = vi.fn(() => of(undefined));
+        },
+      ],
+      ['with autosave off', () => service.disableAutoSave()],
+      [
+        'when the undo fails',
+        () =>
+          mockAppHistoryService.undo.mockReturnValue(throwError(() => new Error('undo failed'))),
+      ],
+    ])('should send no save after an undo %s', async (_case, arrange) => {
+      arrange();
+
+      await firstValueFrom(service.undo()).catch(() => undefined);
+
+      expect(mockPersistenceCoordinator.save).not.toHaveBeenCalled();
+    });
+
+    describe('saving as the editor is left (#1130)', () => {
+      const whenSaved = (): ReturnType<typeof vi.fn> => {
+        const loadable = vi.fn();
+        pendingSaves.whenSaved('test-diagram').subscribe(loadable);
+        return loadable;
+      };
+
+      it('counts as pending while the thumbnail is captured', async () => {
+        let captured!: (svg: string) => void;
+        const saved = firstValueFrom(
+          service.saveOnLeaving(() => new Promise<string>(resolve => (captured = resolve))),
+        );
+        const loadable = whenSaved();
+        expect(loadable).not.toHaveBeenCalled();
+
+        captured('svg');
+        await saved;
+
+        expect(mockPersistenceCoordinator.save.mock.calls[0][0].imageData).toEqual({ svg: 'svg' });
+        expect(loadable).toHaveBeenCalled();
+      });
+
+      it('saves without a thumbnail when the capture fails', async () => {
+        await firstValueFrom(service.saveOnLeaving(() => Promise.reject(new Error('no svg'))));
+
+        expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
+        expect(whenSaved()).toHaveBeenCalled();
+      });
+    });
+
     describe('while another save is in flight (#1130)', () => {
       let responses: Subject<Partial<SaveResult>>[];
 

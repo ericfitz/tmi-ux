@@ -525,7 +525,8 @@ export class AppHistoryService implements OnDestroy {
     this._recordRequest = null;
     // Commits even when history is disabled, so re-enabling records no old changes.
     const difference = this._committed?.commit();
-    if (!difference) return;
+    // The one place that keeps a read-only user's changes out of history, saves and broadcasts
+    if (!difference || this.appStateService.getCurrentState().readOnly) return;
 
     const timestamp = Date.now();
     const affected = [...difference.cells, ...difference.previousCells];
