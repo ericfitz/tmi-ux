@@ -1849,7 +1849,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Run a layout cycle on the now-unlocked cell. Re-uses the existing
     // applyAutoLayout + cascadeContainerLayout path.
-    this._runInlineLayoutCycle(cell);
+    // By position: the user may have arranged the nodes while it was locked.
+    this._runInlineLayoutCycle(cell, 'position');
     this.appDfdOrchestrator.getHistoryService().record('change-properties', 'Update Node');
 
     this.rightClickedCellIsLocked = false;
@@ -2795,12 +2796,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
    * re-enter `_runLayoutCycle`. The caller records the edit; this helper
    * performs only the cell mutations.
    */
-  private _runInlineLayoutCycle(cell: any): void {
+  private _runInlineLayoutCycle(cell: any, sortBy: 'ports' | 'position' = 'ports'): void {
     const graph = this.appDfdOrchestrator.getGraph;
     if (!graph) return;
     this._inLayoutCycle = true;
     try {
-      const changed = this.dfdLayout.applyAutoLayout(cell, graph);
+      const changed = this.dfdLayout.applyAutoLayout(cell, graph, sortBy);
       if (changed) {
         this.dfdLayout.cascadeContainerLayout(cell, graph);
       }

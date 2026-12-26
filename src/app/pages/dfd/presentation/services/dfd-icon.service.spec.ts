@@ -521,10 +521,11 @@ describe('DfdIconService', () => {
     });
 
     it.each([
-      ['at', 0, true],
-      ['no longer at', 1, false],
-    ])('places the icon of a container %s its fitted size', (_name, grown, placed) => {
-      setPrefs({ autoLayoutEnabled: true });
+      ['at its fitted size', 0, 'horizontal', true],
+      ['no longer at its fitted size', 1, 'horizontal', false],
+      ['fitted in another orientation', 0, 'vertical', false],
+    ] as const)('places the icon of a container %s', (_name, grown, orientation, placed) => {
+      setPrefs({ autoLayoutEnabled: true, autoLayoutOrientation: 'horizontal' });
       const preferences = partialMock<UserPreferencesService>(userPrefs);
       const layout = new RealDfdLayoutService(preferences);
       const arch = { placement: { horizontal: 'left', vertical: 'top' } };
@@ -542,6 +543,7 @@ describe('DfdIconService', () => {
       const fitted = build();
       layout.applyAutoLayout(fitted.box, fitted.graph);
 
+      setPrefs({ autoLayoutEnabled: true, autoLayoutOrientation: orientation });
       const loaded = build();
       loaded.box.setData(JSON.parse(JSON.stringify(fitted.box.__data)));
       loaded.box.resize(fitted.box.__size.width + grown, fitted.box.__size.height);

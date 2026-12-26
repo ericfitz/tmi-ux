@@ -258,6 +258,21 @@ describe('DfdComponent history', () => {
     expect(box.getSize()).not.toEqual({ width: 200, height: 150 });
   });
 
+  it('moves the nodes of a container that is dropped into another one along with it', async () => {
+    const inner = graph.addNode({ id: 'inner', shape: 'security-boundary', x: 400, y: 400 });
+    await given(() => {
+      a.setPosition(420, 420);
+      inner.addChild(a);
+      comp.subscribeToAutoLayoutTriggers();
+    });
+
+    drop(inner, box);
+
+    const [from, to] = [inner.getPosition(), a.getPosition()];
+    expect(from).not.toEqual({ x: 400, y: 400 });
+    expect({ x: to.x - from.x, y: to.y - from.y }).toEqual({ x: 20, y: 20 });
+  });
+
   it('records a node dropped into an auto-fit container, with the rearranged children', async () => {
     await given(() => {
       box.addChild(b);

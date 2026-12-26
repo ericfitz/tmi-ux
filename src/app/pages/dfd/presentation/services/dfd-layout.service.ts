@@ -181,7 +181,8 @@ export class DfdLayoutService {
       const absY = cellPos.y + pos.y;
       const cur = child.getPosition();
       if (cur.x !== absX || cur.y !== absY) {
-        child.setPosition(absX, absY);
+        // deep: a nested container takes its own nodes along
+        child.setPosition(absX, absY, { deep: true });
       }
     }
 
@@ -203,7 +204,8 @@ export class DfdLayoutService {
   /**
    * Put the icon and label of a fitted container where its fit put them, which
    * is not saved with the diagram. Moves no node and does not resize. Does
-   * nothing to a container that no longer has its recorded fitted size.
+   * nothing if this user's layout gives another size than the recorded fit: the
+   * container was resized since, or fitted in the other orientation.
    */
   placeContainerDecorations(cell: LayoutCell, graph: LayoutGraph): void {
     const fit = cell.getData<{
@@ -213,6 +215,7 @@ export class DfdLayoutService {
     if (fit?.kind !== 'container' || width !== fit.width || height !== fit.height) return;
     // By position: the order that reproduces the saved arrangement
     const layout = this.computeContainerLayout(cell, getLayoutChildren(cell), graph, 'position');
+    if (layout.containerWidth !== width || layout.containerHeight !== height) return;
     this.setContainerDecorationAttrs(cell, layout);
   }
 
