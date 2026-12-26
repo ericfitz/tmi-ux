@@ -2169,14 +2169,13 @@ describe('ThreatModelService', () => {
       },
     );
 
-    it('passes ifMatch on from each diagram PATCH method', () => {
+    it('passes ifMatch on from the cell PATCH methods', () => {
       vi.mocked(apiService.patch).mockReturnValue(of({ id: diagramId } as unknown as Diagram));
 
       service.patchDiagramCells(tmId, diagramId, [], 5).subscribe();
       service.patchDiagramWithImage(tmId, diagramId, [], { svg: '<svg/>' }, '*').subscribe();
-      service.patchDiagramProperties(tmId, diagramId, { name: 'x' }, 7).subscribe();
 
-      expect(vi.mocked(apiService.patch).mock.calls.map(call => call[3])).toEqual([5, '*', 7]);
+      expect(vi.mocked(apiService.patch).mock.calls.map(call => call[3])).toEqual([5, '*']);
     });
 
     it('updateDiagram omits an image whose svg exceeds the server limit', () => {
@@ -2206,7 +2205,7 @@ describe('ThreatModelService', () => {
                     { op: 'replace', path: '/timmy_enabled', value: false },
                   ],
                   undefined,
-                  undefined,
+                  '*',
                 );
                 resolve();
               } catch (e) {

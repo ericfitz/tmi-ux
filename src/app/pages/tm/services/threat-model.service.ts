@@ -1512,6 +1512,7 @@ export class ThreatModelService implements OnDestroy {
   /**
    * Patch diagram properties (name, description) using JSON Patch operations.
    * Used to update diagram metadata from the DFD editor header.
+   * Matches any version: it replaces only these fields, so it loses nobody's work.
    */
   patchDiagramProperties(
     threatModelId: string,
@@ -1522,7 +1523,6 @@ export class ThreatModelService implements OnDestroy {
       include_in_report?: boolean;
       timmy_enabled?: boolean;
     },
-    ifMatch?: IfMatch | null,
   ): Observable<Diagram> {
     const operations: { op: 'replace'; path: string; value: string | boolean }[] = [];
 
@@ -1567,7 +1567,7 @@ export class ThreatModelService implements OnDestroy {
         `threat_models/${threatModelId}/diagrams/${diagramId}`,
         operations,
         undefined,
-        ifMatch,
+        '*',
       )
       .pipe(
         catchError(error => {

@@ -1235,7 +1235,7 @@ describe('AppDfdOrchestrator', () => {
         let refused = 0;
         service.saveRefused$.subscribe(() => refused++);
         edit();
-        respond(0, { success: false, errorStatus: 409 });
+        respond(0, { success: false, errorStatus: 409, errorCode: 'conflict' });
         vi.advanceTimersByTime(60000);
 
         expect(responses).toHaveLength(1);
@@ -1382,7 +1382,6 @@ describe('AppDfdOrchestrator', () => {
           'test-tm',
           'test-diagram',
           { name: 'a' },
-          '*',
         );
         expect(sent(0).ifMatch).toBe(6);
       });
@@ -1391,6 +1390,7 @@ describe('AppDfdOrchestrator', () => {
         edit();
         edit();
         service.saveProperties({ name: 'a' }).subscribe();
+        expect(patches).toHaveLength(0);
         respond(0, { success: true, version: 6 });
 
         expect(patches).toHaveLength(1);
@@ -1405,15 +1405,6 @@ describe('AppDfdOrchestrator', () => {
         edit();
 
         expect(sent(0).ifMatch).toBe(5);
-      });
-
-      it('sends a property edit after the cell save in flight', () => {
-        edit();
-        service.saveProperties({ name: 'a' }).subscribe();
-        expect(patches).toHaveLength(0);
-        respond(0, { success: true, version: 6 });
-
-        expect(patches).toHaveLength(1);
       });
 
       it('finishes a property edit nobody waits for, even one that throws', () => {
@@ -1461,19 +1452,6 @@ describe('AppDfdOrchestrator', () => {
         service.saveManually().subscribe({ error: onError });
         expect(onError).toHaveBeenCalled();
         expect(saves).toHaveLength(1);
-      });
-
-      it('reports another 409 as an active session', () => {
-        const onConflict = vi.fn();
-        const onRefused = vi.fn();
-        service.saveConflict$.subscribe(onConflict);
-        service.saveRefused$.subscribe(onRefused);
-        edit();
-
-        respond(0, { success: false, errorStatus: 409, errorCode: 'conflict' });
-
-        expect(onRefused).toHaveBeenCalledTimes(1);
-        expect(onConflict).not.toHaveBeenCalled();
       });
 
       it('reports nothing when a refused save had no changes to lose', () => {

@@ -1576,7 +1576,7 @@ export class AppDfdOrchestrator implements OnDestroy {
 
   private _patchProperties(edit: QueuedPropertyEdit): Observable<Diagram> {
     return this.threatModelService
-      .patchDiagramProperties(edit.threatModelId, edit.diagramId, edit.properties, '*')
+      .patchDiagramProperties(edit.threatModelId, edit.diagramId, edit.properties)
       .pipe(
         tap(diagram => {
           // A bigger step means someone else also wrote, which the next cell save must find out
@@ -1620,7 +1620,11 @@ export class AppDfdOrchestrator implements OnDestroy {
     );
   }
 
-  /** Stop saving and ask, if the refused save would lose changes. */
+  /**
+   * Stop saving and ask, if the refused save would lose changes.
+   * shortcut: a save stored without its answer arriving is reported as someone else's change;
+   * upgrade if users report it.
+   */
   private _handleConflict(refused: QueuedSave): void {
     if (!this._state$.value.hasUnsavedChanges) {
       return;
