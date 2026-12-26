@@ -771,6 +771,26 @@ describe('DfdCollaborationService', () => {
       expect(error).toHaveBeenCalled();
     });
 
+    it('does not stay in a session it could not connect to (#1138)', () => {
+      const svc = service as unknown as ServiceInternals;
+      svc._threatModelId = 'tm-1';
+      svc._diagramId = 'dg-1';
+      svc._collaborationState$.next({
+        ...svc._collaborationState$.value,
+        existingSessionAvailable: makeParticipantSession(),
+      });
+      mockHttpClient.get.mockReturnValue(throwError(() => new Error('no ticket')));
+      let left = 0;
+      service.leftActiveSession$.subscribe(() => left++);
+      const error = vi.fn();
+
+      service.joinCollaboration().subscribe({ error });
+
+      expect(error).toHaveBeenCalled();
+      expect(left).toBe(1);
+      expect(svc._collaborationState$.value['isActive']).toBe(false);
+    });
+
     it('leaveSession stays on the page and shows the left message', () => {
       arrangeParticipantSession();
       service.leaveSession().subscribe();

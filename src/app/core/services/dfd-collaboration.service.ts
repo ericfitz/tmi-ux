@@ -1633,6 +1633,14 @@ export class DfdCollaborationService implements OnDestroy {
             )
             .subscribe();
 
+          // A socket error has cleaned up already; without a ticket there was no socket.
+          if (this._collaborationState$.value.isActive) {
+            this._intentionalDisconnection = true;
+            this._cleanupSessionState();
+            this._intentionalDisconnection = false;
+            this._leftActiveSession$.next();
+          }
+
           return throwError(() => error);
         }),
       );
