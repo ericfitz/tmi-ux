@@ -27,7 +27,6 @@ import {
   tap,
   retryWhen,
   mergeMap,
-  take,
   expand,
   reduce,
 } from 'rxjs/operators';
@@ -2269,7 +2268,6 @@ export class ThreatModelService implements OnDestroy {
 
         return timer(delayMs);
       }),
-      take(3), // Maximum 3 retry attempts
     );
   }
 

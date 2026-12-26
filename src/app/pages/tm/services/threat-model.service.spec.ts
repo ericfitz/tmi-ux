@@ -18,7 +18,8 @@ import { AuthService } from '../../../auth/services/auth.service';
 import { ThreatModelAuthorizationService } from './threat-model-authorization.service';
 import { ReadonlyFieldFilterService } from './import/readonly-field-filter.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, throwError, timer } from 'rxjs';
+import { mergeMap } from 'rxjs/operators';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createMockLoggerService } from '../../../../testing/mocks';
 import { Diagram } from '../models/diagram.model';
@@ -3494,12 +3495,38 @@ describe('ThreatModelService', () => {
   //
   // patchThreatModel is the only method wired through retryWhen. The retry
   // strategy retries transient errors (5xx, status 0, 408) with exponential
-  // backoff and gives up immediately on client errors (4xx). Only the
-  // deterministic no-retry branch is asserted here — the backoff-timed retry
-  // path needs the RxJS TestScheduler and is left for a follow-up.
+  // backoff and gives up immediately on client errors (4xx).
   // ---------------------------------------------------------------------------
   describe('patchThreatModel retry strategy', () => {
     const tmId = '550e8400-e29b-41d4-a716-446655440000';
+
+    it('reports an outage that outlasts the retries as an error', async () => {
+      vi.useFakeTimers();
+      try {
+        const outage = new HttpErrorResponse({ status: 503 });
+        let attempts = 0;
+        // Like HttpClient, answer later rather than during subscribe
+        vi.mocked(apiService.patch).mockReturnValue(
+          timer(1).pipe(
+            mergeMap(() => {
+              attempts++;
+              return throwError(() => outage);
+            }),
+          ),
+        );
+        const error = vi.fn();
+        const complete = vi.fn();
+
+        service.patchThreatModel(tmId, { name: 'x' }).subscribe({ error, complete });
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(attempts).toBe(4);
+        expect(error).toHaveBeenCalledWith(outage);
+        expect(complete).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     it('does not retry a 400 client error and propagates it immediately', () =>
       new Promise<void>((resolve, reject) => {

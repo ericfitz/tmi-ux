@@ -56,7 +56,7 @@ export class NotificationService {
     }
     this.snackBar.open(
       this.transloco.translate(`common.requestFailed.${operation}`, {
-        item: this.transloco.translate(itemKey),
+        item: this.transloco.translate<string>(itemKey),
       }),
       this.transloco.translate('common.close'),
       { duration: 5000 },
