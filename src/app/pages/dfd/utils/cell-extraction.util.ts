@@ -26,13 +26,12 @@ import { CANONICAL_EDGE_SHAPE, isEdgeShape } from './cell-property-filter.util';
  * @returns Array of cells in X6 v2 nested format
  */
 export function extractCellsFromGraph(graph: Graph): Cell[] {
-  const graphCells = graph.getCells();
   const cells: Cell[] = [];
 
-  for (const cell of graphCells) {
+  for (const cell of graph.getCells()) {
     try {
       if (cell.isNode()) {
-        cells.push(extractNode(cell, graphCells));
+        cells.push(extractNode(cell));
       } else if (cell.isEdge()) {
         cells.push(extractEdge(cell));
       }
@@ -89,7 +88,7 @@ function detach(cell: Cell): Cell {
 /**
  * Extract a node cell with complete attrs and nested position/size format.
  */
-function extractNode(cell: any, allCells: any[]): Cell {
+function extractNode(cell: any): Cell {
   const attrs = cell.getAttrs() || {};
   const pos = cell.position();
   const sz = cell.size();
@@ -109,16 +108,10 @@ function extractNode(cell: any, allCells: any[]): Cell {
     data: convertCellData(cell.getData()),
   };
 
-  // Parent reference for embedded nodes
+  // No `children`: a session updates only the moved node, so a saved list would go stale
   const parent = cell.getParent();
   if (parent && parent.isNode()) {
     nodeCell['parent'] = parent.id;
-  }
-
-  // Children references
-  const children = allCells.filter(c => c.isNode() && c.getParent()?.id === cell.id);
-  if (children.length > 0) {
-    nodeCell['children'] = children.map((c: any) => c.id);
   }
 
   return nodeCell;

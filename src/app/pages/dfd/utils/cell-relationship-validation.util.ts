@@ -226,20 +226,26 @@ function validateChildReferences(cells: Cell[], context: ValidationContext): voi
         return;
       }
 
-      // Check if child references this parent
       const childParent = childCell['parent'] as string | null | undefined;
-      if (childParent !== cell.id) {
-        addIssueAndFix(
-          context,
-          {
-            type: 'missing-child',
-            childId: childId,
-            parentId: cell.id,
-            message: `Cell ${cell.id} lists ${childId} as child, but ${childId} doesn't reference ${cell.id} as parent (has parent: ${childParent || 'null'})`,
-            action: 'Added parent reference to child',
-          },
-          { childCurrentParent: childParent || null },
-        );
+      if (childParent && childParent !== cell.id) {
+        // The list can be out of date: moving a node in a session updates only the node
+        addIssueAndFix(context, {
+          type: 'missing-child',
+          childId: childId,
+          parentId: cell.id,
+          message: `Cell ${cell.id} lists ${childId} as child, but its parent is ${childParent}`,
+          action: 'Removed child from children array',
+        });
+        return;
+      }
+      if (!childParent) {
+        addIssueAndFix(context, {
+          type: 'missing-child',
+          childId: childId,
+          parentId: cell.id,
+          message: `Cell ${cell.id} lists ${childId} as child, but ${childId} has no parent`,
+          action: 'Added parent reference to child',
+        });
         childCell['parent'] = cell.id;
       }
 

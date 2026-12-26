@@ -275,11 +275,11 @@ describe('Cell Relationship Validation', () => {
       expect(result.cells[1]['parent']).toBe('parent1'); // Fixed
     });
 
-    it('should fix when parent.children contains child but child.parent points elsewhere', () => {
+    it('believes the parent of a cell over an outdated children list', () => {
       const cells: Cell[] = [
         { id: 'parent1', shape: 'security-boundary', parent: null, children: ['child1'] },
         { id: 'parent2', shape: 'security-boundary', parent: null },
-        { id: 'child1', shape: 'process', parent: 'parent2' }, // Points to wrong parent
+        { id: 'child1', shape: 'process', parent: 'parent2' },
       ];
 
       const result = validateAndFixParentChildRelationships(cells, mockLogger);
@@ -287,7 +287,8 @@ describe('Cell Relationship Validation', () => {
       expect(result.hadIssues).toBe(true);
       expect(result.fixCount).toBe(1);
       expect(result.issues[0].type).toBe('missing-child');
-      expect(result.cells[2]['parent']).toBe('parent1'); // Fixed to match children array
+      expect(result.cells[2]['parent']).toBe('parent2');
+      expect(result.cells[0]['children']).toEqual([]);
     });
 
     it('should remove non-existent children from parent.children array', () => {
