@@ -60,9 +60,9 @@ reads of the diagram do not touch it. With `null` (the server sent none) no head
 **On a conflict** the orchestrator:
 
 - does nothing more if there are no unsaved changes: a refused thumbnail loses nothing;
-- otherwise keeps the refused save, or the newer one that is waiting, completes both results with
-  `false` (a reopened diagram waits for them), refuses further saves until the user has chosen, and
-  emits `saveConflict$`.
+- otherwise completes the refused save and the one that is waiting with `false` (a reopened diagram
+  waits for them), marks its state read-only, so that no further save is sent, and emits
+  `saveConflict$`.
 
 The component makes the diagram read-only through `_mayEdit()` and opens the shared confirm dialog,
 once, with `disableClose` and `closeOnNavigation: false` (browser Back must not discard the choice):
@@ -75,8 +75,9 @@ once, with `disableClose` and `closeOnNavigation: false` (browser Back must not 
   returns when it succeeds. If it fails, the dialog opens again.
 - *Overwrite*: `_baseVersion` becomes `*`, editing returns and the canvas is saved. A retry or a newer
   save then overwrites too, until one succeeds and gives the number again.
-- *After leaving the editor* the canvas is gone. The first button says *Discard my changes* and does
-  nothing more; *Overwrite* sends the kept save again.
+- *After leaving the editor* the first button says *Discard my changes* and does nothing more.
+  *Overwrite* works the same way: the canvas data outlives the editor. If it fails, the dialog opens
+  again, because nothing else would tell the user.
 
 **When this user ends a session**, the version held is older than the session's edits.
 `endCollaboration` emits `leftActiveSession$` on success as well, so the existing lock, check and
