@@ -73,7 +73,7 @@ export interface ICollaborationNotificationService {
   ): Observable<'approve' | 'deny' | null>;
 
   /**
-   * Notify the user that the session ended and they are now working solo.
+   * Notify the user that they are no longer in the collaboration session.
    * Unlike showSessionEvent('ended') (suppressed by design), this is always shown:
    * it carries the REASON, which the collaboration icon state cannot.
    * @param reason Why the session ended

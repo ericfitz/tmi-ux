@@ -20,7 +20,7 @@ import {
   of,
   throwError,
 } from 'rxjs';
-import { map, catchError, tap, switchMap, filter, finalize, timeout } from 'rxjs/operators';
+import { map, catchError, tap, switchMap, filter, finalize, take, timeout } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AuthService } from '../../../../auth/services/auth.service';
@@ -134,6 +134,7 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _pendingSave: QueuedSave | null = null;
   private _autoSaveRetryTimer: ReturnType<typeof setTimeout> | undefined;
   private _destroyed = false;
+  private readonly _saveRefused$ = new Subject<void>();
 
   // Statistics tracking
   private _stats: DfdStats = {
@@ -939,6 +940,27 @@ export class AppDfdOrchestrator implements OnDestroy {
     return result$.asObservable();
   }
 
+  /** Emits when the server refuses a save with 409: a collaboration session is active. */
+  get saveRefused$(): Observable<void> {
+    return this._saveRefused$.asObservable();
+  }
+
+  /** Reload the diagram from the server through the resync; emits whether it succeeded. */
+  reload(): Observable<boolean> {
+    return new Observable<boolean>(subscriber => {
+      const subscription = this.appDiagramResyncService.resyncCompleted$
+        .pipe(
+          take(1),
+          map(result => result.success),
+          // The canvas is the stored diagram again
+          tap(success => success && this._updateState({ hasUnsavedChanges: false })),
+        )
+        .subscribe(subscriber);
+      this.appDiagramResyncService.triggerResync();
+      return subscription;
+    });
+  }
+
   /** What the canvas holds, after each attempt to load cells into it. */
   get cellsLoaded$(): Observable<CellLoadOutcome> {
     return this.appDiagramLoadingService.cellsLoaded$;
@@ -1500,6 +1522,10 @@ export class AppDfdOrchestrator implements OnDestroy {
     if (!this.appDiagramLoadingService.isDiagramLoaded) {
       return throwError(() => new Error('The diagram did not load, so it is not saved'));
     }
+    // A stale canvas must not be saved by a shortcut or a retry
+    if (this._state$.value.readOnly) {
+      return throwError(() => new Error('The diagram is read-only, so it is not saved'));
+    }
 
     clearTimeout(this._autoSaveRetryTimer);
 
@@ -1549,6 +1575,7 @@ export class AppDfdOrchestrator implements OnDestroy {
               lastSaved: new Date(),
             });
           } else {
+            if (result.errorStatus === 409) this._saveRefused$.next();
             this._scheduleAutoSaveRetry(save, result);
           }
           return result.success;

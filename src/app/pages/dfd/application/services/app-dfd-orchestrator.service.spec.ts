@@ -1247,12 +1247,22 @@ describe('AppDfdOrchestrator', () => {
         expect(service.getState().hasUnsavedChanges).toBe(true);
       });
 
-      it('should not retry a save the server refused', () => {
+      it('should report, and not retry, a save refused for an active session (#1138)', () => {
+        let refused = 0;
+        service.saveRefused$.subscribe(() => refused++);
         edit();
         respond(0, { success: false, errorStatus: 409 });
         vi.advanceTimersByTime(60000);
 
         expect(responses).toHaveLength(1);
+        expect(refused).toBe(1);
+      });
+
+      it('should not save a read-only canvas, which may be stale (#1138)', () => {
+        service.setReadOnlyMode(true);
+        service.saveManually().subscribe({ error: () => undefined });
+
+        expect(responses).toHaveLength(0);
       });
 
       it('should not retry a manual save', () => {

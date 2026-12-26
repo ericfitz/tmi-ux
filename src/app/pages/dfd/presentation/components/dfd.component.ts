@@ -32,8 +32,16 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslocoModule } from '@jsverse/transloco';
 import { ActivatedRoute } from '@angular/router';
-import { forkJoin, Observable, of, Subject, Subscription } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { EMPTY, forkJoin, Observable, of, Subject, Subscription, timer } from 'rxjs';
+import {
+  catchError,
+  exhaustMap,
+  filter,
+  finalize,
+  switchMap,
+  take,
+  takeUntil,
+} from 'rxjs/operators';
 import { Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
@@ -141,6 +149,9 @@ import { getCellLabel } from '../../utils/x6-cell-extensions';
 
 type ExportFormat = 'png' | 'jpeg' | 'svg';
 
+/** How often to check whether a session this user is not in has ended. */
+const SESSION_CHECK_INTERVAL_MS = 15000;
+
 @Component({
   selector: 'app-dfd',
   standalone: true,
@@ -239,6 +250,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedCellIsLockEligible = false;
   rightClickedCellIsLocked = false;
   isSystemInitialized = false;
+  /**
+   * Set while a collaboration session this user is not in may be editing the diagram.
+   * `changesLost` when the server has refused to save some of this user's changes.
+   */
+  sessionElsewhere: { changesLost: boolean } | null = null;
+  private _sessionWatch: Subscription | null = null;
+  private _rejoin: Subscription | null = null;
   /** Set while the canvas does not show the whole stored diagram. */
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
 
@@ -587,8 +605,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this.logger.info('Saving diagram with SVG thumbnail on component destroy');
 
       // Fire-and-forget save (component is already being destroyed)
+      const refused = this.appDfdOrchestrator.saveRefused$.subscribe(() =>
+        this.notificationService.showSaveRefused().subscribe(),
+      );
       this.appDfdOrchestrator
         .saveOnLeaving(() => this._captureDiagramSvgThumbnail())
+        .pipe(finalize(() => refused.unsubscribe()))
         .subscribe({
           next: () => {
             this.logger.info('Diagram and thumbnail saved on destroy');
@@ -643,12 +665,22 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this.appDfdOrchestrator.cellsLoaded$.subscribe(outcome => this._handleCellsLoaded(outcome)),
     );
 
+    this._subscriptions.add(
+      this.collaborationService.leftActiveSession$.subscribe(() =>
+        this._enterSessionElsewhere(false),
+      ),
+    );
+    this._subscriptions.add(
+      this.appDfdOrchestrator.saveRefused$.subscribe(() => this._handleSaveRefused()),
+    );
+
     // Subscribe to collaboration state changes to initialize services when collaboration starts
     this._subscriptions.add(
       this.collaborationService.isCollaborating$
         .pipe(takeUntil(this._destroy$))
         .subscribe(isCollaborating => {
           this.isCollaborating = isCollaborating;
+          if (isCollaborating) this._leaveSessionElsewhere();
           this.cdr.detectChanges(); // Update UI when collaboration state changes
 
           if (isCollaborating) {
@@ -961,7 +993,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** The one place that decides whether the diagram may be edited. */
   private _mayEdit(): boolean {
-    return this.threatModelPermission !== 'reader' && this._loadProblem === null;
+    return (
+      this.threatModelPermission !== 'reader' &&
+      this._loadProblem === null &&
+      this.sessionElsewhere === null
+    );
   }
 
   private _applyMayEdit(): void {
@@ -987,6 +1023,77 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     } else if (problem === 'incomplete') {
       this.notificationService.showDiagramCellsNotLoaded().subscribe();
     }
+  }
+
+  /**
+   * The server refuses saves while a session is active, so the diagram is read-only
+   * until this user joins it or it ends. After it ends the canvas is reloaded first.
+   */
+  private _enterSessionElsewhere(changesLost: boolean): void {
+    if (this.sessionElsewhere) {
+      if (changesLost) this.sessionElsewhere = { changesLost };
+      this.cdr.detectChanges();
+      return;
+    }
+    this.sessionElsewhere = { changesLost };
+    this._applyMayEdit();
+
+    this._sessionWatch = timer(0, SESSION_CHECK_INTERVAL_MS)
+      .pipe(
+        filter(() => document.visibilityState === 'visible'),
+        // One check or reload at a time
+        exhaustMap(() =>
+          this.collaborationService.checkForExistingSession().pipe(
+            // Not knowing is not the same as ended
+            catchError(() => EMPTY),
+            switchMap(session => (session ? EMPTY : this.appDfdOrchestrator.reload())),
+          ),
+        ),
+        filter(reloaded => reloaded),
+        take(1),
+        takeUntil(this._destroy$),
+      )
+      .subscribe(() => this._leaveSessionElsewhere());
+  }
+
+  private _leaveSessionElsewhere(): void {
+    if (!this.sessionElsewhere) return;
+    this._sessionWatch?.unsubscribe();
+    this.sessionElsewhere = null;
+    this._applyMayEdit();
+  }
+
+  /** Join the running session again. If it has ended, the watch for that takes over. */
+  rejoinSession(): void {
+    if (this._rejoin && !this._rejoin.closed) return;
+    this._rejoin = this.collaborationService
+      .checkForExistingSession()
+      .pipe(
+        switchMap(session => (session ? this.collaborationService.joinCollaboration() : EMPTY)),
+        takeUntil(this._destroy$),
+      )
+      .subscribe({
+        error: (error: unknown) => {
+          this.logger.error('Failed to rejoin the collaboration session', { error });
+          this.notificationService.showRejoinFailed().subscribe();
+        },
+      });
+  }
+
+  private _handleMetadataSaveError(itemKey: string, logMessage: string, error: unknown): void {
+    if ((error as { status?: number })?.status === 409) {
+      this.logger.error(logMessage, error);
+      this._handleSaveRefused();
+    } else {
+      this.requestErrors.showRequestFailed('save', itemKey, logMessage, error);
+    }
+  }
+
+  /** A save the server refused because of an active session must not go unnoticed. */
+  private _handleSaveRefused(): void {
+    this.notificationService.showSaveRefused().subscribe();
+    // In the session, edits are shared over the WebSocket instead
+    if (!this.isCollaborating) this._enterSessionElsewhere(true);
   }
 
   private loadDiagramData(dfdId: string): void {
@@ -1333,12 +1440,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           this.logger.info('Diagram name updated successfully', { name: updatedDiagram.name });
         },
         error: error => {
-          this.requestErrors.showRequestFailed(
-            'save',
-            'common.name',
-            'Failed to update diagram name',
-            error,
-          );
+          this._handleMetadataSaveError('common.name', 'Failed to update diagram name', error);
         },
       });
   }
@@ -1373,8 +1475,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         },
         error: error => {
-          this.requestErrors.showRequestFailed(
-            'save',
+          this._handleMetadataSaveError(
             'common.description',
             'Failed to update diagram description',
             error,
@@ -1409,8 +1510,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         },
         error: error => {
-          this.requestErrors.showRequestFailed(
-            'save',
+          this._handleMetadataSaveError(
             'common.includeInReport',
             'Failed to update diagram include_in_report',
             error,
@@ -1447,8 +1547,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           });
         },
         error: error => {
-          this.requestErrors.showRequestFailed(
-            'save',
+          this._handleMetadataSaveError(
             'common.includeInTimmyChat',
             'Failed to update diagram timmy_enabled',
             error,

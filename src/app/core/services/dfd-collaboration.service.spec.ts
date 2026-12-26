@@ -44,6 +44,7 @@ describe('DfdCollaborationService', () => {
   };
   let mockThreatModelService: {
     endDiagramCollaborationSession: ReturnType<typeof vi.fn>;
+    getDiagramCollaborationSession: ReturnType<typeof vi.fn>;
   };
   let mockWebSocketAdapter: {
     connect: ReturnType<typeof vi.fn>;
@@ -105,6 +106,7 @@ describe('DfdCollaborationService', () => {
 
     mockThreatModelService = {
       endDiagramCollaborationSession: vi.fn().mockReturnValue(of(undefined)),
+      getDiagramCollaborationSession: vi.fn().mockReturnValue(of(null)),
     };
 
     mockWebSocketAdapter = {
@@ -739,6 +741,35 @@ describe('DfdCollaborationService', () => {
       svc._collaborationState$.next({ ...svc._collaborationState$.value, isActive: true });
       svc._setupWebSocketListeners();
     }
+
+    it.each([
+      ['a participant leaving', 1, false],
+      ['a host ending the session', 0, true],
+    ])('reports a session left running for %s (#1138)', (_, times, isHost) => {
+      if (isHost) arrangeHostSession();
+      else arrangeParticipantSession();
+      let left = 0;
+      service.leftActiveSession$.subscribe(() => left++);
+
+      (isHost ? service.endCollaboration() : service.leaveSession()).subscribe();
+
+      expect(left).toBe(times);
+    });
+
+    it('fails the check for a session rather than answer that there is none (#1138)', () => {
+      arrangeParticipantSession();
+      service.leaveSession().subscribe();
+      mockThreatModelService.getDiagramCollaborationSession.mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+      const next = vi.fn();
+      const error = vi.fn();
+
+      service.checkForExistingSession().subscribe({ next, error });
+
+      expect(next).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalled();
+    });
 
     it('leaveSession stays on the page and shows the left message', () => {
       arrangeParticipantSession();

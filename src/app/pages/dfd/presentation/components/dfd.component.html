@@ -93,6 +93,26 @@
     </div>
   </div>
 
+  @if (sessionElsewhere) {
+    <div class="session-elsewhere-banner" role="status">
+      <mat-icon aria-hidden="true">group</mat-icon>
+      <span>{{
+        (sessionElsewhere.changesLost
+          ? 'collaboration.sessionElsewhere.bannerUnsaved'
+          : 'collaboration.sessionElsewhere.banner'
+        ) | transloco
+      }}</span>
+      <button
+        mat-flat-button
+        color="primary"
+        data-testid="rejoin-session-button"
+        (click)="rejoinSession()"
+      >
+        {{ 'collaboration.sessionElsewhere.rejoin' | transloco }}
+      </button>
+    </div>
+  }
+
   <div class="graph-toolbar">
     <div class="toolbar-group">
       <button
