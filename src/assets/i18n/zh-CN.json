@@ -1399,6 +1399,13 @@
       "textbox": "文本"
     },
     "pageTitle": "数据流图编辑器",
+    "saveConflict": {
+      "discard": "放弃我的更改",
+      "loadLatest": "加载最新版本",
+      "message": "在您编辑期间，其他人保存了更新的版本，因此您的最新更改未保存。",
+      "overwrite": "用我的版本覆盖",
+      "title": "此图表已更改"
+    },
     "showDiagramDetails": "显示图表详细信息",
     "toolbar": {
       "tooltips": {

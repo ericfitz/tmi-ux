@@ -18,7 +18,7 @@ describe('DfdComponent failed requests', () => {
       includeInReport: false,
       cdr: { detectChanges: vi.fn() },
       logger: { error: vi.fn() },
-      threatModelService: { patchDiagramProperties: () => throwError(() => error) },
+      appDfdOrchestrator: { saveProperties: () => throwError(() => error) },
       requestErrors: { showRequestFailed },
       notificationService: { showSaveRefused },
       _enterSessionElsewhere: vi.fn(),

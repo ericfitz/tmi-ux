@@ -1405,6 +1405,13 @@
       "textbox": "Texto"
     },
     "pageTitle": "Editor de diagrama de fluxo de dados",
+    "saveConflict": {
+      "discard": "Descartar minhas alterações",
+      "loadLatest": "Carregar a versão mais recente",
+      "message": "Outra pessoa salvou uma versão mais recente enquanto você editava, por isso suas últimas alterações não foram salvas.",
+      "overwrite": "Substituir pela minha",
+      "title": "Este diagrama foi alterado"
+    },
     "showDiagramDetails": "Mostrar detalhes do diagrama",
     "toolbar": {
       "tooltips": {

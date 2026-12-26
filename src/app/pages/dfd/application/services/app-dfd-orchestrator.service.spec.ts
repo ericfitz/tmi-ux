@@ -1387,6 +1387,18 @@ describe('AppDfdOrchestrator', () => {
         expect(sent(0).ifMatch).toBe(6);
       });
 
+      it('sends a waiting property edit before a waiting cell save', () => {
+        edit();
+        edit();
+        service.saveProperties({ name: 'a' }).subscribe();
+        respond(0, { success: true, version: 6 });
+
+        expect(patches).toHaveLength(1);
+        expect(saves).toHaveLength(1);
+        respondPatch(0, 7);
+        expect(sent(1).ifMatch).toBe(7);
+      });
+
       it('keeps the held version when someone else also wrote', () => {
         service.saveProperties({ name: 'a' }).subscribe();
         respondPatch(0, 8);
@@ -1494,6 +1506,18 @@ describe('AppDfdOrchestrator', () => {
         respond(1, { success: true, version: 12 });
         edit();
         expect(sent(2).ifMatch).toBe(12);
+      });
+
+      it('overwrites with the thumbnail of the refused save', () => {
+        edit();
+        respond(0, { success: false, errorStatus: 0 });
+        service.saveManuallyWithImage({ svg: 'thumbnail' }).subscribe();
+        respond(1, conflict);
+        service.setReadOnlyMode(false);
+
+        service.overwriteStoredDiagram().subscribe();
+
+        expect(sent(2).imageData).toEqual({ svg: 'thumbnail' });
       });
 
       it('retries a failed overwrite with any version', () => {

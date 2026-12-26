@@ -16066,35 +16066,35 @@
         "classes": [],
         "context": "title: 'collaboration.endConfirm.title',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1192,
+        "line": 1193,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "message: 'collaboration.endConfirm.message',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1193,
+        "line": 1194,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "confirmLabel: 'collaboration.endConfirm.confirm',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1194,
+        "line": 1195,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.diagram'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1932,
+        "line": 1941,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.threatModel'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1939,
+        "line": 1948,
         "partial_match": "medium"
       },
       {
@@ -16215,7 +16215,7 @@
         "classes": [],
         "context": "confirmLabel: 'collaboration.endConfirm.confirm',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1194
+        "line": 1195
       }
     ]
   },
@@ -16233,7 +16233,7 @@
         "classes": [],
         "context": "message: 'collaboration.endConfirm.message',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1193
+        "line": 1194
       }
     ]
   },
@@ -16251,7 +16251,7 @@
         "classes": [],
         "context": "title: 'collaboration.endConfirm.title',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1192
+        "line": 1193
       }
     ]
   },
@@ -16446,35 +16446,35 @@
         "classes": [],
         "context": "title: 'collaboration.endConfirm.title',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1192,
+        "line": 1193,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "message: 'collaboration.endConfirm.message',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1193,
+        "line": 1194,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "confirmLabel: 'collaboration.endConfirm.confirm',",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1194,
+        "line": 1195,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.diagram'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1932,
+        "line": 1941,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.threatModel'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1939,
+        "line": 1948,
         "partial_match": "medium"
       },
       {
@@ -16664,7 +16664,7 @@
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.diagram'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1932
+        "line": 1941
       }
     ]
   },
@@ -16682,7 +16682,7 @@
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.threatModel'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1939
+        "line": 1948
       }
     ]
   },
@@ -20130,7 +20130,7 @@
         "classes": [],
         "context": "'common.description',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1483
+        "line": 1553
       },
       {
         "classes": [],
@@ -20940,13 +20940,13 @@
         "classes": [],
         "context": "'common.includeInReport',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.request-errors.spec.ts",
-        "line": 29
+        "line": 37
       },
       {
         "classes": [],
         "context": "'common.includeInReport',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1518
+        "line": 1586
       },
       {
         "classes": [],
@@ -21006,7 +21006,7 @@
         "classes": [],
         "context": "'common.includeInTimmyChat',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1555
+        "line": 1621
       },
       {
         "classes": [],
@@ -21477,13 +21477,13 @@
         "classes": [],
         "context": "'common.metadata',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 2604
+        "line": 2670
       },
       {
         "classes": [],
         "context": "'common.metadata',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 2613
+        "line": 2679
       },
       {
         "classes": [],
@@ -21787,9 +21787,9 @@
       },
       {
         "classes": [],
-        "context": "'common.name',",
+        "context": "this._handleMetadataSaveError('common.name', 'Failed to update diagram name', error);",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1444
+        "line": 1517
       },
       {
         "classes": [
@@ -23700,13 +23700,13 @@
         "classes": [],
         "context": "'common.objectTypes.threatModel',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1719
+        "line": 1785
       },
       {
         "classes": [],
         "context": "'common.objectTypes.threatModel',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1763
+        "line": 1829
       },
       {
         "classes": [],
@@ -31719,7 +31719,7 @@
         "classes": [],
         "context": "{{ 'dfd.portLabel.position.bottom' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 61
+        "line": 62
       }
     ]
   },
@@ -31737,7 +31737,7 @@
         "classes": [],
         "context": "{{ 'dfd.portLabel.position.inside' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 40
+        "line": 41
       }
     ]
   },
@@ -31755,7 +31755,7 @@
         "classes": [],
         "context": "{{ 'dfd.portLabel.position.left' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 53
+        "line": 54
       }
     ]
   },
@@ -31773,7 +31773,7 @@
         "classes": [],
         "context": "{{ 'dfd.portLabel.position.outside' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 37
+        "line": 38
       }
     ]
   },
@@ -31791,7 +31791,7 @@
         "classes": [],
         "context": "{{ 'dfd.portLabel.position.right' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 56
+        "line": 57
       }
     ]
   },
@@ -31809,7 +31809,7 @@
         "classes": [],
         "context": "{{ 'dfd.portLabel.position.top' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 48
+        "line": 49
       }
     ]
   },
@@ -31829,7 +31829,7 @@
         ],
         "context": "<div class=\"position-label\">{{ 'dfd.portLabel.positionLabel' | transloco }}</div>",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 27
+        "line": 28
       }
     ]
   },
@@ -31865,7 +31865,7 @@
         "classes": [],
         "context": "[placeholder]=\"'dfd.portLabel.textPlaceholder' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/port-label-popover/port-label-popover.component.html",
-        "line": 21
+        "line": 22
       }
     ]
   },
@@ -35501,7 +35501,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.cannotEmbedIntoTextBox';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1363
+        "line": 1318
       }
     ]
   },
@@ -35519,7 +35519,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.circularEmbeddingPrevented';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1365
+        "line": 1320
       }
     ]
   },
@@ -35537,7 +35537,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.securityBoundaryRestriction';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1367
+        "line": 1322
       }
     ]
   },
@@ -35773,6 +35773,138 @@
         "context": "<span class=\"cdk-visually-hidden\">{{ 'editor.pageTitle' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
         "line": 23
+      }
+    ]
+  },
+  "editor.saveConflict.discard": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "expect(cancelLabel()).toBe('editor.saveConflict.discard');",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.save-conflict.spec.ts",
+        "line": 151
+      },
+      {
+        "classes": [],
+        "context": "expect(cancelLabel()).toBe('editor.saveConflict.discard');",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.save-conflict.spec.ts",
+        "line": 183
+      },
+      {
+        "classes": [],
+        "context": "if (this._saveConflict) this._saveConflict.cancelLabel = 'editor.saveConflict.discard';",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
+        "line": 637
+      },
+      {
+        "classes": [],
+        "context": "cancelLabel: left ? 'editor.saveConflict.discard' : 'editor.saveConflict.loadLatest',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
+        "line": 1119
+      }
+    ]
+  },
+  "editor.saveConflict.loadLatest": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "cancelLabel: 'editor.saveConflict.loadLatest',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.save-conflict.spec.ts",
+        "line": 92
+      },
+      {
+        "classes": [],
+        "context": "cancelLabel: left ? 'editor.saveConflict.discard' : 'editor.saveConflict.loadLatest',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
+        "line": 1119
+      }
+    ]
+  },
+  "editor.saveConflict.message": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "message: 'editor.saveConflict.message',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.save-conflict.spec.ts",
+        "line": 90
+      },
+      {
+        "classes": [],
+        "context": "message: 'editor.saveConflict.message',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
+        "line": 1117
+      }
+    ]
+  },
+  "editor.saveConflict.overwrite": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "confirmLabel: 'editor.saveConflict.overwrite',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.save-conflict.spec.ts",
+        "line": 91
+      },
+      {
+        "classes": [],
+        "context": "confirmLabel: 'editor.saveConflict.overwrite',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
+        "line": 1118
+      }
+    ]
+  },
+  "editor.saveConflict.title": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "title: 'editor.saveConflict.title',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.save-conflict.spec.ts",
+        "line": 89
+      },
+      {
+        "classes": [],
+        "context": "title: 'editor.saveConflict.title',",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
+        "line": 1116
       }
     ]
   },
@@ -38897,7 +39029,7 @@
         "classes": [],
         "context": "message.message || this._transloco.translate('notifications.operationFailed'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1909
+        "line": 1918
       }
     ]
   },
@@ -38915,7 +39047,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.collaboration'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1908
+        "line": 1917
       }
     ]
   },
@@ -38933,7 +39065,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.denyPresenterRequest'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1340
+        "line": 1341
       }
     ]
   },
@@ -38951,7 +39083,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.sendPresenterRequest'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1261
+        "line": 1262
       }
     ]
   },
@@ -38969,7 +39101,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.startCollaboration'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1946
+        "line": 1955
       }
     ]
   },
@@ -38987,7 +39119,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.updatePresenter'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1411
+        "line": 1412
       }
     ]
   },
@@ -39323,25 +39455,25 @@
         "classes": [],
         "context": ": this._transloco.translate('notifications.unknownError');",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1258
+        "line": 1259
       },
       {
         "classes": [],
         "context": ": this._transloco.translate('notifications.unknownError');",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1337
+        "line": 1338
       },
       {
         "classes": [],
         "context": ": this._transloco.translate('notifications.unknownError');",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1408
+        "line": 1409
       },
       {
         "classes": [],
         "context": "message.message || this._transloco.translate('notifications.unknownError'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1947
+        "line": 1956
       }
     ]
   },
