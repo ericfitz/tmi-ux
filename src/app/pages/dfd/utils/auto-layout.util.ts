@@ -200,23 +200,29 @@ export function sortChildrenByPorts(children: ChildBox[], orientation: Orientati
  * Sort children by current position (used after a drag), in the row-major order
  * that `layoutContainer` places them back in, for both orientations.
  *
- * By centers, because a row centers nodes of unequal height: a new row starts
- * when a center is more than half the height of the row's first node below that
- * node's center, so a small vertical drift does not change the order.
+ * A new row starts at the first node whose top is below the center of a node in
+ * the current row. A row centers nodes of unequal height, so this keeps a placed
+ * row together, also when one of its nodes grew or drifted a little.
  *
  * Children missing x/y fall to the end (stable).
  */
 export function sortChildrenByPosition(children: ChildBox[]): ChildBox[] {
+  const top = (c: ChildBox): number => c.y as number;
   const centerX = (c: ChildBox): number => (c.x as number) + c.width / 2;
-  const centerY = (c: ChildBox): number => (c.y as number) + c.height / 2;
   const positioned = children.filter(c => c.x !== undefined && c.y !== undefined);
-  positioned.sort((a, b) => centerY(a) - centerY(b));
+  positioned.sort((a, b) => top(a) - top(b));
 
   const rows: ChildBox[][] = [];
+  let rowCenter = -Infinity;
   for (const child of positioned) {
-    const first = rows[rows.length - 1]?.[0];
-    if (!first || centerY(child) - centerY(first) > first.height / 2) rows.push([child]);
-    else rows[rows.length - 1].push(child);
+    const center = top(child) + child.height / 2;
+    if (top(child) > rowCenter) {
+      rows.push([child]);
+      rowCenter = center;
+    } else {
+      rows[rows.length - 1].push(child);
+      rowCenter = Math.min(rowCenter, center);
+    }
   }
 
   return [

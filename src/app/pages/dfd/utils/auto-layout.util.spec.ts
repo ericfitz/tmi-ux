@@ -183,6 +183,15 @@ describe('sortChildrenByPosition', () => {
     expect(result.map(c => c.id)).toEqual(['a', 'b']);
   });
 
+  it('keeps the order of a row when one of its nodes grew', () => {
+    const result = sortChildrenByPosition([
+      child('a', 50, 200, noPorts, 0, 0),
+      child('b', 50, 60, noPorts, 60, 0),
+      child('c', 50, 60, noPorts, 0, 212),
+    ]);
+    expect(result.map(c => c.id)).toEqual(['a', 'b', 'c']);
+  });
+
   it.each(['horizontal', 'vertical'] as const)(
     'returns the order that %s placement turns back into the same arrangement',
     orientation => {
