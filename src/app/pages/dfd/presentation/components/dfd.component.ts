@@ -266,6 +266,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
   /** The dialog of a save conflict the user has not resolved yet. */
   private _saveConflict: ConfirmActionDialogData | null = null;
+  private _destroyed = false;
 
   // Undo/redo state properties
   canUndo = false;
@@ -633,6 +634,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       delete window.__e2e.dfd;
     }
 
+    this._destroyed = true;
     // An open conflict dialog stays, and there is no editor left to load into
     if (this._saveConflict) this._saveConflict.cancelLabel = 'editor.saveConflict.discard';
 
@@ -1109,9 +1111,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.isCollaborating) this._enterSessionElsewhere(true);
   }
 
+  /** The stored diagram is newer than the canvas: stop editing and ask what to keep. */
   private _handleSaveConflict(): void {
     if (this._saveConflict) return;
-    const left = this._destroy$.isStopped;
+    const left = this._destroyed;
     this._saveConflict = {
       title: 'editor.saveConflict.title',
       message: 'editor.saveConflict.message',
@@ -1122,6 +1125,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._askAboutSaveConflict(this._saveConflict);
   }
 
+  /** Open the dialog and act on the choice; after the editor closed, only an overwrite is left to do. */
   private _askAboutSaveConflict(data: ConfirmActionDialogData): void {
     this.dialog
       .open<ConfirmActionDialogComponent, ConfirmActionDialogData, ConfirmActionDialogResult>(
@@ -1132,12 +1136,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       .subscribe(result => {
         if (result?.confirmed) {
           this._overwriteStoredDiagram();
-        } else if (!this._destroy$.isStopped) {
+        } else if (!this._destroyed) {
           this._loadLatestDiagram(data);
         }
       });
   }
 
+  /** Replace the canvas with the stored diagram; ask again if it does not load. */
   private _loadLatestDiagram(data: ConfirmActionDialogData): void {
     this.appDfdOrchestrator
       .reload()
@@ -1152,12 +1157,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       });
   }
 
+  /** Store the canvas over the newer diagram. */
   private _overwriteStoredDiagram(): void {
     this._saveConflict = null;
-    if (!this._destroy$.isStopped) this._applyMayEdit();
+    if (!this._destroyed) this._applyMayEdit();
     // Without the editor, nothing but the dialog would tell the user of a failure
     const askAgain = (): void => {
-      if (this._destroy$.isStopped) this._handleSaveConflict();
+      if (this._destroyed) this._handleSaveConflict();
     };
     this.appDfdOrchestrator.overwriteStoredDiagram().subscribe({
       next: saved => {
