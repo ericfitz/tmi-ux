@@ -572,7 +572,7 @@ describe('AppDiagramService', () => {
       expect(mockInfraEdgeService.createEdge).toHaveBeenCalledTimes(1);
     });
 
-    it('returns the cells that did not load and their edges, but not duplicates', () => {
+    it('returns the cells that did not load and their edges, and dropped duplicates', () => {
       mockInfraNodeService.createNodeFromInfo.mockImplementation((_, info) => {
         if (info.id === 'unaddable') throw new Error('no');
         return { setZIndex: vi.fn() };
@@ -594,7 +594,7 @@ describe('AppDiagramService', () => {
       ]);
 
       expect(failed.sort()).toEqual(
-        ['bad-edge', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
+        ['n', 'bad-edge', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
       );
     });
   });

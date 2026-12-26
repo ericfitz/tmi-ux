@@ -160,7 +160,7 @@ export class AppDiagramService {
   /**
    * Load multiple diagram cells with proper history suppression and port visibility management
    * @returns Whether relationship fixes were applied, and the ids of the cells that are
-   * not in the graph. Dropped duplicate ids are not among them.
+   * not in the graph. A dropped duplicate counts, as the next save would delete it.
    */
   loadDiagramCellsBatch(
     cells: any[],
@@ -181,12 +181,14 @@ export class AppDiagramService {
     try {
       // Deduplicate cells by ID before validation, which looks cells up by ID
       const seenIds = new Set<string>();
+      const duplicateIds = new Set<string>();
       const deduplicatedCells = cells.filter(cell => {
         if (seenIds.has(cell.id)) {
           this.logger.warn('Duplicate cell ID detected in server data, skipping duplicate', {
             cellId: cell.id,
             shape: cell.shape,
           });
+          duplicateIds.add(cell.id);
           return false;
         }
         seenIds.add(cell.id);
@@ -425,7 +427,7 @@ export class AppDiagramService {
       // Return validation result
       return {
         relationshipFixesApplied: validationResult.hadIssues,
-        failedCellIds: [...failedCellIds],
+        failedCellIds: [...new Set([...failedCellIds, ...duplicateIds])],
       };
     } catch (error) {
       this.logger.error('Error in batch loading diagram cells', error);
