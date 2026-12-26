@@ -403,7 +403,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
               line: {
                 stroke: DFD_STYLING.EDGES.DEFAULT_STROKE,
                 strokeWidth: DFD_STYLING.EDGES.DEFAULT_STROKE_WIDTH,
-                targetMarker: 'block',
+                // As an object, so it is saved: a string marker is dropped on save
+                targetMarker: {
+                  name: DFD_STYLING.EDGES.TARGET_MARKER.NAME,
+                  size: DFD_STYLING.EDGES.TARGET_MARKER.SIZE,
+                },
               },
             },
             labels: [
