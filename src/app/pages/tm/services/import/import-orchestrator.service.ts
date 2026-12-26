@@ -158,7 +158,7 @@ export class ImportOrchestratorService {
     };
 
     // Step 1: Create threat model
-    return this._createThreatModel(importedData, deps).pipe(
+    return this._createThreatModel(importedData, deps, summary).pipe(
       switchMap(tmResult => {
         if (!tmResult.success || !tmResult.data) {
           summary.errors.push(tmResult.error || 'Failed to create threat model');
@@ -196,26 +196,23 @@ export class ImportOrchestratorService {
   private _createThreatModel(
     importedData: Record<string, unknown>,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<ThreatModel>> {
     const { filtered, metadata } = this._fieldFilter.filterThreatModel(importedData);
 
     return deps.createThreatModel(filtered).pipe(
       switchMap(threatModel => {
-        // Update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateThreatModelMetadata(threatModel.id, metadata).pipe(
-            map(() => ({
-              success: true,
-              data: { ...threatModel, metadata },
-            })),
-            catchError(error => {
-              this._logger.warn('Failed to update threat model metadata', error);
-              // Continue with import even if metadata fails
-              return of({ success: true, data: threatModel });
-            }),
-          );
-        }
-        return of({ success: true, data: threatModel });
+        return this._saveMetadata(
+          'Threat model',
+          metadata,
+          m => deps.updateThreatModelMetadata(threatModel.id, m),
+          summary,
+        ).pipe(
+          map(saved => ({
+            success: true,
+            data: saved ? { ...threatModel, metadata } : threatModel,
+          })),
+        );
       }),
       catchError(error => {
         this._logger.error('Failed to create threat model', error);
@@ -223,6 +220,29 @@ export class ImportOrchestratorService {
           success: false,
           error: `Failed to create threat model: ${getErrorMessage(error)}`,
         });
+      }),
+    );
+  }
+
+  /**
+   * Saves the metadata of an imported object. A failure does not stop the import,
+   * but is reported in the summary. Emits whether metadata was saved.
+   */
+  private _saveMetadata(
+    label: string,
+    metadata: Metadata[] | undefined,
+    save: (metadata: Metadata[]) => Observable<Metadata[]>,
+    summary: ImportSummary,
+  ): Observable<boolean> {
+    if (!metadata?.length) {
+      return of(false);
+    }
+    return save(metadata).pipe(
+      map(() => true),
+      catchError(error => {
+        this._logger.warn(`Failed to import ${label} metadata`, error);
+        summary.errors.push(`${label} metadata import failed: ${getErrorMessage(error)}`);
+        return of(false);
       }),
     );
   }
@@ -280,7 +300,7 @@ export class ImportOrchestratorService {
       return of(undefined);
     }
 
-    const imports$ = assets.map(asset => this._importAsset(asset, threatModelId, deps));
+    const imports$ = assets.map(asset => this._importAsset(asset, threatModelId, deps, summary));
 
     return forkJoin(imports$).pipe(
       map(results => {
@@ -307,6 +327,7 @@ export class ImportOrchestratorService {
     asset: Record<string, unknown>,
     threatModelId: string,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<Asset>> {
     const originalId = asset['id'] as string | undefined;
     const { filtered, metadata } = this._fieldFilter.filterAsset(asset);
@@ -319,18 +340,12 @@ export class ImportOrchestratorService {
           this._idTranslation.setAssetId(originalId, created.id);
         }
 
-        // Update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateAssetMetadata(threatModelId, created.id, metadata).pipe(
-            map(() => ({ success: true, data: created, originalId })),
-            catchError(error => {
-              this._logger.warn(`Failed to update asset metadata for ${created.id}`, error);
-              return of({ success: true, data: created, originalId });
-            }),
-          );
-        }
-
-        return of({ success: true, data: created, originalId });
+        return this._saveMetadata(
+          'Asset',
+          metadata,
+          m => deps.updateAssetMetadata(threatModelId, created.id, m),
+          summary,
+        ).pipe(map(() => ({ success: true, data: created, originalId })));
       }),
       catchError(error => {
         this._logger.warn(`Failed to import asset ${originalId || 'unknown'}`, error);
@@ -357,7 +372,7 @@ export class ImportOrchestratorService {
       return of(undefined);
     }
 
-    const imports$ = notes.map(note => this._importNote(note, threatModelId, deps));
+    const imports$ = notes.map(note => this._importNote(note, threatModelId, deps, summary));
 
     return forkJoin(imports$).pipe(
       map(results => {
@@ -384,6 +399,7 @@ export class ImportOrchestratorService {
     note: Record<string, unknown>,
     threatModelId: string,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<Note>> {
     const originalId = note['id'] as string | undefined;
     const { filtered, metadata } = this._fieldFilter.filterNote(note);
@@ -401,18 +417,12 @@ export class ImportOrchestratorService {
           this._idTranslation.setNoteId(originalId, created.id);
         }
 
-        // Update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateNoteMetadata(threatModelId, created.id, metadata).pipe(
-            map(() => ({ success: true, data: created, originalId })),
-            catchError(error => {
-              this._logger.warn(`Failed to update note metadata for ${created.id}`, error);
-              return of({ success: true, data: created, originalId });
-            }),
-          );
-        }
-
-        return of({ success: true, data: created, originalId });
+        return this._saveMetadata(
+          'Note',
+          metadata,
+          m => deps.updateNoteMetadata(threatModelId, created.id, m),
+          summary,
+        ).pipe(map(() => ({ success: true, data: created, originalId })));
       }),
       catchError(error => {
         this._logger.warn(`Failed to import note ${originalId || 'unknown'}`, error);
@@ -439,7 +449,9 @@ export class ImportOrchestratorService {
       return of(undefined);
     }
 
-    const imports$ = documents.map(document => this._importDocument(document, threatModelId, deps));
+    const imports$ = documents.map(document =>
+      this._importDocument(document, threatModelId, deps, summary),
+    );
 
     return forkJoin(imports$).pipe(
       map(results => {
@@ -466,6 +478,7 @@ export class ImportOrchestratorService {
     document: Record<string, unknown>,
     threatModelId: string,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<TMDocument>> {
     const originalId = document['id'] as string | undefined;
     const { filtered, metadata } = this._fieldFilter.filterDocument(document);
@@ -478,18 +491,12 @@ export class ImportOrchestratorService {
           this._idTranslation.setDocumentId(originalId, created.id);
         }
 
-        // Update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateDocumentMetadata(threatModelId, created.id, metadata).pipe(
-            map(() => ({ success: true, data: created, originalId })),
-            catchError(error => {
-              this._logger.warn(`Failed to update document metadata for ${created.id}`, error);
-              return of({ success: true, data: created, originalId });
-            }),
-          );
-        }
-
-        return of({ success: true, data: created, originalId });
+        return this._saveMetadata(
+          'Document',
+          metadata,
+          m => deps.updateDocumentMetadata(threatModelId, created.id, m),
+          summary,
+        ).pipe(map(() => ({ success: true, data: created, originalId })));
       }),
       catchError(error => {
         this._logger.warn(`Failed to import document ${originalId || 'unknown'}`, error);
@@ -517,7 +524,7 @@ export class ImportOrchestratorService {
     }
 
     const imports$ = repositories.map(repository =>
-      this._importRepository(repository, threatModelId, deps),
+      this._importRepository(repository, threatModelId, deps, summary),
     );
 
     return forkJoin(imports$).pipe(
@@ -545,6 +552,7 @@ export class ImportOrchestratorService {
     repository: Record<string, unknown>,
     threatModelId: string,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<Repository>> {
     const originalId = repository['id'] as string | undefined;
     const { filtered, metadata } = this._fieldFilter.filterRepository(repository);
@@ -557,18 +565,12 @@ export class ImportOrchestratorService {
           this._idTranslation.setRepositoryId(originalId, created.id);
         }
 
-        // Update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateRepositoryMetadata(threatModelId, created.id, metadata).pipe(
-            map(() => ({ success: true, data: created, originalId })),
-            catchError(error => {
-              this._logger.warn(`Failed to update repository metadata for ${created.id}`, error);
-              return of({ success: true, data: created, originalId });
-            }),
-          );
-        }
-
-        return of({ success: true, data: created, originalId });
+        return this._saveMetadata(
+          'Repository',
+          metadata,
+          m => deps.updateRepositoryMetadata(threatModelId, created.id, m),
+          summary,
+        ).pipe(map(() => ({ success: true, data: created, originalId })));
       }),
       catchError(error => {
         this._logger.warn(`Failed to import repository ${originalId || 'unknown'}`, error);
@@ -595,7 +597,9 @@ export class ImportOrchestratorService {
       return of(undefined);
     }
 
-    const imports$ = diagrams.map(diagram => this._importDiagram(diagram, threatModelId, deps));
+    const imports$ = diagrams.map(diagram =>
+      this._importDiagram(diagram, threatModelId, deps, summary),
+    );
 
     return forkJoin(imports$).pipe(
       map(results => {
@@ -622,6 +626,7 @@ export class ImportOrchestratorService {
     diagram: Record<string, unknown>,
     threatModelId: string,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<Diagram>> {
     const originalId = diagram['id'] as string | undefined;
     const {
@@ -712,33 +717,22 @@ export class ImportOrchestratorService {
               );
             }),
             switchMap(updatedDiagram => {
-              // Update metadata if present
-              if (metadata && metadata.length > 0) {
-                return deps.updateDiagramMetadata(threatModelId, created.id, metadata).pipe(
-                  map(() => ({ success: true, data: updatedDiagram, originalId })),
-                  catchError(error => {
-                    this._logger.warn(`Failed to update diagram metadata for ${created.id}`, error);
-                    return of({ success: true, data: updatedDiagram, originalId });
-                  }),
-                );
-              }
-              return of({ success: true, data: updatedDiagram, originalId });
+              return this._saveMetadata(
+                'Diagram',
+                metadata,
+                m => deps.updateDiagramMetadata(threatModelId, created.id, m),
+                summary,
+              ).pipe(map(() => ({ success: true, data: updatedDiagram, originalId })));
             }),
           );
         }
 
-        // No additional fields to add, just update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateDiagramMetadata(threatModelId, created.id, metadata).pipe(
-            map(() => ({ success: true, data: created, originalId })),
-            catchError(error => {
-              this._logger.warn(`Failed to update diagram metadata for ${created.id}`, error);
-              return of({ success: true, data: created, originalId });
-            }),
-          );
-        }
-
-        return of({ success: true, data: created, originalId });
+        return this._saveMetadata(
+          'Diagram',
+          metadata,
+          m => deps.updateDiagramMetadata(threatModelId, created.id, m),
+          summary,
+        ).pipe(map(() => ({ success: true, data: created, originalId })));
       }),
       // Only imported diagrams are mapped, so threats never point at a removed one
       tap(result => {
@@ -771,7 +765,9 @@ export class ImportOrchestratorService {
       return of(undefined);
     }
 
-    const imports$ = threats.map(threat => this._importThreat(threat, threatModelId, deps));
+    const imports$ = threats.map(threat =>
+      this._importThreat(threat, threatModelId, deps, summary),
+    );
 
     return forkJoin(imports$).pipe(
       map(results => {
@@ -798,6 +794,7 @@ export class ImportOrchestratorService {
     threat: Record<string, unknown>,
     threatModelId: string,
     deps: ImportDependencies,
+    summary: ImportSummary,
   ): Observable<ImportResult<Threat>> {
     const originalId = threat['id'] as string | undefined;
     const { filtered, metadata } = this._fieldFilter.filterThreat(threat);
@@ -811,18 +808,12 @@ export class ImportOrchestratorService {
           this._idTranslation.setThreatId(originalId, created.id);
         }
 
-        // Update metadata if present
-        if (metadata && metadata.length > 0) {
-          return deps.updateThreatMetadata(threatModelId, created.id, metadata).pipe(
-            map(() => ({ success: true, data: created, originalId })),
-            catchError(error => {
-              this._logger.warn(`Failed to update threat metadata for ${created.id}`, error);
-              return of({ success: true, data: created, originalId });
-            }),
-          );
-        }
-
-        return of({ success: true, data: created, originalId });
+        return this._saveMetadata(
+          'Threat',
+          metadata,
+          m => deps.updateThreatMetadata(threatModelId, created.id, m),
+          summary,
+        ).pipe(map(() => ({ success: true, data: created, originalId })));
       }),
       catchError(error => {
         this._logger.warn(`Failed to import threat ${originalId || 'unknown'}`, error);
