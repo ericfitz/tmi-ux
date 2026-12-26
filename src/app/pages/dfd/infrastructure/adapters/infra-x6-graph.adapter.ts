@@ -34,7 +34,11 @@ import {
 } from '@antv/x6';
 
 import { IGraphAdapter } from '../interfaces/graph-adapter.interface';
-import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
+import {
+  DFD_STYLING,
+  DFD_STYLING_HELPERS,
+  MAX_LABEL_LENGTH,
+} from '../../constants/styling-constants';
 import { DiagramNode } from '../../domain/value-objects/diagram-node';
 import { DiagramEdge } from '../../domain/value-objects/diagram-edge';
 import { Point } from '../../domain/value-objects/point';
@@ -1452,6 +1456,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Create a custom textarea element to support multiline text
     const textarea = document.createElement('textarea');
     textarea.value = this.getCellLabel(cell);
+    textarea.maxLength = MAX_LABEL_LENGTH;
     textarea.className = 'x6-custom-label-editor';
     textarea.setAttribute('data-testid', 'dfd-label-editor');
     textarea.style.cssText = `

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Graph, Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
-import { DFD_STYLING, MAX_LABEL_LENGTH } from '../../constants/styling-constants';
+import { DFD_STYLING } from '../../constants/styling-constants';
 import { getCellLabel, getNodeTypeInfo, setCellLabel } from '../../utils/x6-cell-extensions';
 
 /**
@@ -189,7 +189,6 @@ export class X6LabelEditorAdapter {
     input.type = 'text';
     input.setAttribute('data-testid', 'dfd-label-editor');
     input.value = currentText;
-    input.maxLength = MAX_LABEL_LENGTH;
     input.style.position = 'absolute';
     input.style.left = `${bounds.x}px`;
     input.style.top = `${bounds.y}px`;

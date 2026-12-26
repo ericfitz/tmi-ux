@@ -123,6 +123,16 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     expect(edge.getAttrByPath('line/targetMarker')).toEqual({ name: 'classic', size: 8 });
   });
 
+  it('limits the node and edge label to the length the API accepts', () => {
+    const node = graph.addNode({ shape: 'rect', x: 0, y: 0, width: 80, height: 40 });
+
+    adapter.startLabelEditing(node, new MouseEvent('dblclick'));
+
+    const editor = document.querySelector('textarea');
+    expect(editor?.maxLength).toBe(256);
+    editor?.remove();
+  });
+
   describe('setReadOnlyMode()', () => {
     it('should disable all interactions when set to read-only', () => {
       adapter.setReadOnlyMode(true);
