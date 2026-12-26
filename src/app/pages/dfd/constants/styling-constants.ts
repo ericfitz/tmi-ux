@@ -396,7 +396,8 @@ export const DFD_STYLING_HELPERS = {
     return !!(
       filter &&
       typeof filter === 'string' &&
-      filter.includes(DFD_STYLING.SELECTION.GLOW_COLOR_PREFIX) &&
+      // The whole color: the hover glow is the same red at another opacity
+      filter.includes(DFD_STYLING.SELECTION.GLOW_COLOR) &&
       filter.includes('drop-shadow')
     );
   },

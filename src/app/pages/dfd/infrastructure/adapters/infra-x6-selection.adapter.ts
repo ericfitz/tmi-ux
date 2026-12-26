@@ -28,6 +28,7 @@ export class InfraX6SelectionAdapter {
   private selectedCells = new Set<string>();
   private portStateManager: any = null;
   private infraNodeService: any = null; // Set via setNodeService to avoid circular dependency
+  private _onCellDeletion?: (cell: Cell) => void;
 
   constructor(
     private logger: LoggerService,
@@ -95,6 +96,8 @@ export class InfraX6SelectionAdapter {
    * Setup selection event handlers for visual feedback
    */
   setupSelectionEvents(graph: Graph, onCellDeletion?: (cell: Cell) => void): void {
+    this._onCellDeletion = onCellDeletion;
+
     // Clear selection on blank click and update port visibility
     graph.on('blank:click', () => {
       if (graph && typeof graph.cleanSelection === 'function') {
@@ -469,6 +472,14 @@ export class InfraX6SelectionAdapter {
     this.logger.debugComponent('InfraX6SelectionAdapter', 'Distributed nodes', {
       direction,
       count: selectedNodes.length,
+    });
+  }
+
+  /** Show the editing tools of the selected cells again */
+  restoreCellTools(graph: Graph): void {
+    this.getSelectedCells(graph).forEach(cell => {
+      cell.removeTools();
+      this.addCellTools(cell, this._onCellDeletion);
     });
   }
 

@@ -1029,9 +1029,25 @@ describe('InfraX6SelectionAdapter', () => {
     });
   });
 
+  describe('restoreCellTools()', () => {
+    it('gives the selected cells their editing tools again', () => {
+      adapter.setupSelectionEvents(graph);
+      const node = graph.addNode({ shape: 'process', x: 10, y: 10, width: 80, height: 60 });
+      graph.trigger('selection:changed', { added: [node], removed: [] });
+      const tools = node.getTools();
+      // As going read-only does
+      node.removeTools();
+
+      adapter.restoreCellTools(graph);
+      adapter.restoreCellTools(graph);
+
+      expect(node.getTools()?.items).toHaveLength(tools!.items.length);
+    });
+  });
+
   describe('effects leave saved properties alone', () => {
     let effects: InfraVisualEffectsService;
-    let cells: { edge: Edge; node: Node; textBox: Node };
+    let cells: { edge: Edge; node: Node; textBox: Node; boundary: Node };
 
     const saved = (cell: any) => normalizeCell(captureCellForHistory(cell));
     const select = (cell: any) =>
@@ -1044,7 +1060,14 @@ describe('InfraX6SelectionAdapter', () => {
       const node = graph.addNode({ shape: 'process', x: 10, y: 10, width: 80, height: 60 });
       const textBox = graph.addNode({ shape: 'text-box', x: 300, y: 10, width: 100, height: 40 });
       const edge = graph.addEdge({ shape: 'flow', source: { x: 0, y: 200 }, target: textBox });
-      cells = { edge, node, textBox };
+      const boundary = graph.addNode({
+        shape: 'security-boundary',
+        x: 500,
+        y: 10,
+        width: 200,
+        height: 150,
+      });
+      cells = { edge, node, textBox, boundary };
       effects = new InfraVisualEffectsService(
         mockLogger,
         partialMock<UserPreferencesService>({
@@ -1087,8 +1110,20 @@ describe('InfraX6SelectionAdapter', () => {
         () => vi.advanceTimersByTime(1000),
       ],
       [
-        'invalid drop',
+        'invalid drop on the node',
         'node',
+        c => effects.applyInvalidEmbeddingFeedback(c),
+        c => effects.removeInvalidEmbeddingFeedback(c),
+      ],
+      [
+        'invalid drop on the edge',
+        'edge',
+        c => effects.applyInvalidEmbeddingFeedback(c),
+        c => effects.removeInvalidEmbeddingFeedback(c),
+      ],
+      [
+        'invalid drop on the boundary',
+        'boundary',
         c => effects.applyInvalidEmbeddingFeedback(c),
         c => effects.removeInvalidEmbeddingFeedback(c),
       ],
@@ -1133,6 +1168,15 @@ describe('InfraX6SelectionAdapter', () => {
         );
       },
     );
+
+    it('gives a hovered new cell its creation highlight', () => {
+      const { node } = cells;
+      graph.trigger('cell:mouseenter', { cell: node });
+
+      effects.applyCreationHighlight(node, graph);
+
+      expect(node.attr('body/filter')).not.toBe(DFD_STYLING_HELPERS.getHoverFilter('process'));
+    });
 
     it('puts the hover glow back after an invalid drop on a hovered node', () => {
       const { node } = cells;

@@ -171,6 +171,37 @@ describe('InfraX6KeyboardAdapter', () => {
     });
   });
 
+  describe('listeners', () => {
+    const press = (): void => {
+      const node = graph.addNode({ x: 0, y: 0, width: 80, height: 40 });
+      graph.trigger('node:mousedown', { node });
+    };
+    const pressesHandled = (): number =>
+      vi
+        .mocked(mockLogger.debugComponent)
+        .mock.calls.filter(call => call[1] === 'Node drag started (handleNodeMouseDown)').length;
+
+    it('attaches each graph listener once however often it is set up', () => {
+      handler.setupKeyboardHandling(graph);
+      handler.cleanup();
+      handler.setupKeyboardHandling(graph);
+      handler.setupKeyboardHandling(graph);
+
+      press();
+
+      expect(pressesHandled()).toBe(1);
+    });
+
+    it('removes the graph listeners on cleanup', () => {
+      handler.setupKeyboardHandling(graph);
+      handler.cleanup();
+
+      press();
+
+      expect(pressesHandled()).toBe(0);
+    });
+  });
+
   describe('Shift Key Handling', () => {
     beforeEach(() => {
       handler.setupKeyboardHandling(graph);

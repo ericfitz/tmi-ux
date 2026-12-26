@@ -257,6 +257,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     if (this._graph) {
       this.dispose();
     }
+    // A new graph is editable until it is told otherwise
+    this._readOnly = false;
 
     // this.logger.info('[DFD] Initializing X6 graph adapter');
 
@@ -265,6 +267,13 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       container,
       width: container.clientWidth,
       height: container.clientHeight,
+      // A Control-click on macOS is a right click. X6 would start an edge on the press,
+      // and the context menu would record it before the release removes it.
+      guard: event =>
+        event.type === 'mousedown' &&
+        event.ctrlKey === true &&
+        navigator.userAgent.includes('Macintosh') &&
+        !!(event.target as Element).closest('[magnet]:not([magnet="false"])'),
       // Enable grid for visual guidance
       grid: {
         size: DFD_STYLING.GRID.SIZE,
@@ -1695,6 +1704,9 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         vertexDeletable: true,
         magnetConnectable: true,
       };
+
+      // Cells selected while read-only have no editing tools yet
+      this._selectionAdapter.restoreCellTools(graph);
 
       this.logger.info('Graph set to edit mode');
     }
