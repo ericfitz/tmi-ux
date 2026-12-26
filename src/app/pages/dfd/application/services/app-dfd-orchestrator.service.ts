@@ -1475,8 +1475,10 @@ export class AppDfdOrchestrator implements OnDestroy {
         diagramId: this._initParams.diagramId,
         threatModelId: this._initParams.threatModelId,
         data,
-        // Keep the thumbnail of the save this one replaces
-        imageData: options.imageData ?? this._pendingSave?.operation.imageData,
+        // Without a thumbnail, keep that of the save this one replaces
+        imageData: options.imageData?.svg
+          ? options.imageData
+          : this._pendingSave?.operation.imageData,
         metadata: {
           saveType,
           providerId: this.authService.providerId,

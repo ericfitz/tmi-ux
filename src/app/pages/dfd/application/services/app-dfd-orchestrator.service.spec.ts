@@ -1104,6 +1104,15 @@ describe('AppDfdOrchestrator', () => {
         expect(service.getState().hasUnsavedChanges).toBe(false);
       });
 
+      it('should keep a waiting thumbnail when the next capture fails', () => {
+        edit();
+        service.saveManuallyWithImage({ svg: 'kept' }).subscribe();
+        service.saveManuallyWithImage({ svg: undefined }).subscribe();
+
+        respond(0, { success: true });
+        expect(sentImage(1)).toEqual({ svg: 'kept' });
+      });
+
       it('should send the waiting save after the one in flight throws', () => {
         edit();
         edit();
