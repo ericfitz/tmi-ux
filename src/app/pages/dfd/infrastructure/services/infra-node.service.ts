@@ -336,14 +336,6 @@ export class InfraNodeService {
     // Add hybrid data (metadata + custom data) if present
     nodeConfig.data = nodeInfo.data;
 
-    // Add X6-specific properties if present
-    if (nodeInfo.markup) {
-      nodeConfig.markup = nodeInfo.markup;
-    }
-    if (nodeInfo.tools) {
-      nodeConfig.tools = nodeInfo.tools;
-    }
-
     return nodeConfig;
   }
 

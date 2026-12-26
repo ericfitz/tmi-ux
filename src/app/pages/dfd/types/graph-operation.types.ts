@@ -6,10 +6,7 @@ import { Graph } from '@antv/x6';
 import { Observable } from 'rxjs';
 import { Cell } from '../../../core/types/websocket-message.types';
 import { EdgeInfo } from '../domain/value-objects/edge-info';
-import { EdgeLabel } from '../domain/value-objects/edge-label';
 import { EdgeTerminal } from '../domain/value-objects/edge-terminal';
-import { EdgeAttrs } from '../domain/value-objects/edge-attrs';
-import { Point } from '../domain/value-objects/point';
 
 /**
  * Types of operations that can be performed on the graph
@@ -22,7 +19,6 @@ export type GraphOperationType =
   | 'update-edge'
   | 'delete-edge'
   | 'batch-operation'
-  | 'load-diagram'
   | 'restore-cells';
 
 /**
@@ -109,54 +105,20 @@ export interface CreateEdgeOperation extends GraphOperation {
 }
 
 /**
- * Update payload accepted by an {@link UpdateEdgeOperation}.
- *
- * This is intentionally NOT `Partial<EdgeInfo>`. The real contract is a flat,
- * facade-shaped payload spanning three consumers:
- *
- *  - `EdgeOperationExecutor._applyEdgeUpdates` applies every field below to
- *    the live X6 edge.
- *  - `EdgeOperationValidator.validateUpdateEdge` validates `source`, `target`,
- *    `labels`, and `attrs`.
- *  - `AppDfdOrchestratorService` inspects `labels`, `vertices`, `source`, and
- *    `target` to derive a history description / operation type.
- *
- * Endpoint reassignment accepts two mutually-exclusive forms: the flat
- * `sourceNodeId`/`sourcePort` (+ `targetNodeId`/`targetPort`) facade form, and
- * the `EdgeInfo`-shaped `source`/`target` terminal form. When both are present
- * the flat form wins.
+ * Update payload accepted by an {@link UpdateEdgeOperation}: a flat,
+ * facade-shaped payload, intentionally not `Partial<EdgeInfo>`.
  */
 export interface EdgeUpdates {
   /** Singular label string (facade label changes). Replaces all edge labels. */
   readonly label?: string;
-  /** Labels array (remote operations / history replay). */
-  readonly labels?: EdgeLabel[];
   /** Line styling applied via `setAttrByPath`. */
-  readonly style?: {
-    readonly stroke?: string;
-    readonly strokeWidth?: number;
-    readonly strokeDasharray?: string;
-  };
-  /** New source node id (flat endpoint reassignment). */
-  readonly sourceNodeId?: string;
-  /** New source port id; falls back to the edge's current source port. */
-  readonly sourcePort?: string;
-  /** New target node id (flat endpoint reassignment). */
-  readonly targetNodeId?: string;
-  /** New target port id; falls back to the edge's current target port. */
-  readonly targetPort?: string;
-  /** Whole edge `data` (remote operations / history replay). Replaces the existing data. */
-  readonly data?: Record<string, unknown>;
+  readonly style?: { readonly stroke?: string };
   /** Edge `data` properties to shallow-merge onto the existing data. */
   readonly properties?: Record<string, unknown>;
-  /** New edge path vertices, applied via `setVertices`. */
-  readonly vertices?: Array<Point | { x: number; y: number }>;
-  /** Source terminal (`EdgeInfo`-shaped endpoint reassignment). */
+  /** Source terminal (endpoint reassignment). */
   readonly source?: EdgeTerminal;
-  /** Target terminal (`EdgeInfo`-shaped endpoint reassignment). */
+  /** Target terminal (endpoint reassignment). */
   readonly target?: EdgeTerminal;
-  /** Edge attributes (X6 native), shallow-merged onto the existing attrs. */
-  readonly attrs?: EdgeAttrs;
 }
 
 /**
@@ -187,16 +149,6 @@ export interface BatchOperation extends GraphOperation {
 }
 
 /**
- * Diagram loading operation
- */
-export interface LoadDiagramOperation extends GraphOperation {
-  readonly type: 'load-diagram';
-  readonly diagramId: string;
-  readonly diagramData: any;
-  readonly clearExisting: boolean;
-}
-
-/**
  * Move the graph from one set of cell snapshots to another (undo, redo, remote
  * changes). Cells only in `replacedCells` are removed; for cells in both, only
  * the properties that differ are written.
@@ -219,7 +171,6 @@ export interface OperationResult {
   readonly error?: string;
   readonly warnings?: string[];
   readonly metadata?: Record<string, any>;
-  readonly undoOperation?: GraphOperation;
 }
 
 /**

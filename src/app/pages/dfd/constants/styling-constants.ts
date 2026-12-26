@@ -379,13 +379,6 @@ export const DFD_STYLING_HELPERS = {
   },
 
   /**
-   * Get the appropriate stroke width attribute path for a node type
-   */
-  getStrokeWidthAttribute(nodeType: string): string {
-    return nodeType === 'text-box' ? 'text/strokeWidth' : 'body/strokeWidth';
-  },
-
-  /**
    * Check if an opacity value should use 'none' filter
    */
   shouldUseNoneFilter(opacity: number): boolean {

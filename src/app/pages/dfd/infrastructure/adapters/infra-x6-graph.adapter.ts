@@ -79,11 +79,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   // Event subjects
   private readonly _nodeAdded$ = new Subject<Node>();
   private readonly _nodeRemoved$ = new Subject<{ nodeId: string; node: Node }>();
-  private readonly _nodeInfoChanged$ = new Subject<{
-    nodeId: string;
-    newData: Record<string, unknown>;
-    oldData: Record<string, unknown>;
-  }>();
   private readonly _edgeAdded$ = new Subject<Edge>();
   private readonly _edgeRemoved$ = new Subject<{ edgeId: string; edge: Edge }>();
   private readonly _selectionChanged$ = new Subject<{ selected: string[]; deselected: string[] }>();
@@ -150,17 +145,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
   get nodeRemoved$(): Observable<{ nodeId: string; node: Node }> {
     return this._nodeRemoved$.asObservable();
-  }
-
-  /**
-   * Observable for node data change events (immediate, non-debounced)
-   */
-  get nodeInfoChanged$(): Observable<{
-    nodeId: string;
-    newData: Record<string, unknown>;
-    oldData: Record<string, unknown>;
-  }> {
-    return this._nodeInfoChanged$.asObservable();
   }
 
   /**
@@ -1031,13 +1015,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Get the initial position of a node when drag started
-   */
-  getInitialNodePosition(nodeId: string): Point | null {
-    return this._keyboardHandler.getInitialNodePosition(nodeId);
-  }
-
-  /**
    * Public method to validate and correct z-order - can be called externally
    */
   validateAndCorrectZOrder(): void {
@@ -1086,29 +1063,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           oldParentId,
           newParentId,
         });
-      },
-    );
-
-    // Node data changes (for label edits, etc.)
-    this._graph.on(
-      'cell:change:data',
-      ({
-        cell,
-        current,
-        previous,
-      }: {
-        cell: Cell;
-        current?: Record<string, unknown>;
-        previous?: Record<string, unknown>;
-      }) => {
-        if (cell.isNode() && current && previous) {
-          // Emit immediate event for UI responsiveness
-          this._nodeInfoChanged$.next({
-            nodeId: cell.id,
-            newData: current,
-            oldData: previous,
-          });
-        }
       },
     );
 
@@ -1323,13 +1277,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Setup selection event handlers
     this._setupSelectionEvents();
-  }
-
-  /**
-   * Inject node service into selection adapter (called externally to avoid circular dependency)
-   */
-  injectNodeService(nodeService: any): void {
-    this._selectionAdapter.setNodeService(nodeService);
   }
 
   /**

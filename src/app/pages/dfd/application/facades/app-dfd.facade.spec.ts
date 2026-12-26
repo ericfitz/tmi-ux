@@ -54,7 +54,6 @@ describe('AppDfdFacade', () => {
 
     infraX6GraphAdapter = {
       initialize: vi.fn(),
-      injectNodeService: vi.fn(),
       setGraph: vi.fn(),
       getGraph: vi.fn(() => mockGraph),
       setReadOnlyMode: vi.fn(),
@@ -108,13 +107,12 @@ describe('AppDfdFacade', () => {
   // Infrastructure management
   // -------------------------------------------------------------------------
   describe('infrastructure management', () => {
-    it('initializeGraphAdapter initializes the adapter and injects the node service', () => {
+    it('initializeGraphAdapter initializes the adapter', () => {
       const container = {} as HTMLElement;
 
       facade.initializeGraphAdapter(container);
 
       expect(infraX6GraphAdapter['initialize']).toHaveBeenCalledWith(container);
-      expect(infraX6GraphAdapter['injectNodeService']).toHaveBeenCalledWith(infraNodeService);
     });
 
     it('setGraphOnAdapter forwards the graph to the adapter', () => {

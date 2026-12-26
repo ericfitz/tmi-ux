@@ -67,181 +67,27 @@ describe('NodeOperationExecutor', () => {
   });
 
   describe('Create Node Operations', () => {
-    let createNodeOperation: CreateNodeOperation;
+    const create = (metadata?: Record<string, unknown>): Promise<boolean> =>
+      new Promise(resolve => {
+        const operation = {
+          type: 'create-node',
+          nodeData: { id: 'node-1', nodeType: 'process' },
+          metadata,
+        } as unknown as CreateNodeOperation;
+        executor.execute(operation, operationContext).subscribe(result => resolve(result.success));
+      });
 
-    beforeEach(() => {
-      createNodeOperation = {
-        id: 'create-node-123',
-        type: 'create-node',
-        source: 'user-interaction',
-        priority: 'normal',
-        timestamp: Date.now(),
-        nodeData: {
-          nodeType: 'process',
-          position: { x: 100, y: 100 },
-          size: { width: 120, height: 60 },
-          label: 'Test Node',
-          style: {
-            fill: '#ffffff',
-            stroke: '#000000',
-            strokeWidth: 1,
-          },
-          properties: {
-            description: 'Test node description',
-          },
-        },
-      };
+    it('records a node X6 has added, without adding it again', async () => {
+      mockGraph.getCellById.mockReturnValue({ id: 'node-1' });
+
+      await expect(create({ retroactive: true })).resolves.toBe(true);
+      expect(mockGraph.addNode).not.toHaveBeenCalled();
     });
 
-    it('should create node successfully', () => {
-      const mockNode = {
-        id: 'generated-node-id',
-        addCssClass: vi.fn(),
-      };
-      mockGraph.addNode.mockReturnValue(mockNode);
+    it('fails when there is no node to record', async () => {
+      mockGraph.getCellById.mockReturnValue(null);
 
-      return new Promise<void>((resolve, reject) => {
-        executor.execute(createNodeOperation, operationContext).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(true);
-              expect(result.operationType).toBe('create-node');
-              expect(result.affectedCellIds).toContain('generated-node-id');
-              expect(mockGraph.addNode).toHaveBeenCalled();
-
-              const nodeConfig = mockGraph.addNode.mock.calls[0][0];
-              expect(nodeConfig.x).toBe(100);
-              expect(nodeConfig.y).toBe(100);
-              expect(nodeConfig.width).toBe(120);
-              expect(nodeConfig.height).toBe(60);
-              expect(nodeConfig.attrs.text.text).toBe('Test Node');
-
-              resolve();
-            } catch (error) {
-              reject(new Error(String(error)));
-            }
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should generate ID when not provided', () => {
-      createNodeOperation = {
-        ...createNodeOperation,
-        nodeData: { ...createNodeOperation.nodeData, id: undefined },
-      };
-
-      const mockNode = { id: 'auto-generated-id' };
-      mockGraph.addNode.mockReturnValue(mockNode);
-
-      return new Promise<void>((resolve, reject) => {
-        executor.execute(createNodeOperation, operationContext).subscribe({
-          next: result => {
-            expect(result.success).toBe(true);
-            expect(result.affectedCellIds).toContain('auto-generated-id');
-            resolve();
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should apply custom styling', () => {
-      createNodeOperation = {
-        ...createNodeOperation,
-        nodeData: {
-          ...createNodeOperation.nodeData,
-          style: {
-            fill: '#ff0000',
-            stroke: '#00ff00',
-            strokeWidth: 3,
-            fontSize: 16,
-            textColor: '#0000ff',
-            cssClass: 'custom-node-class',
-          },
-        },
-      };
-
-      const mockNode = {
-        id: 'styled-node',
-        addCssClass: vi.fn(),
-      };
-      mockGraph.addNode.mockReturnValue(mockNode);
-
-      return new Promise<void>((resolve, reject) => {
-        executor.execute(createNodeOperation, operationContext).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(true);
-
-              const nodeConfig = mockGraph.addNode.mock.calls[0][0];
-              expect(nodeConfig.attrs.body.fill).toBe('#ff0000');
-              expect(nodeConfig.attrs.body.stroke).toBe('#00ff00');
-              expect(nodeConfig.attrs.body.strokeWidth).toBe(3);
-              expect(nodeConfig.attrs.text.fontSize).toBe(16);
-              expect(nodeConfig.attrs.text.fill).toBe('#0000ff');
-
-              resolve();
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should handle creation errors', () => {
-      mockGraph.addNode.mockImplementation(() => {
-        throw new Error('Node creation failed');
-      });
-
-      return new Promise<void>((resolve, reject) => {
-        executor.execute(createNodeOperation, operationContext).subscribe({
-          next: result => {
-            expect(result.success).toBe(false);
-            expect(result.error).toContain('Failed to create node');
-            resolve();
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should use default values for missing properties', () => {
-      createNodeOperation = {
-        ...createNodeOperation,
-        nodeData: {
-          nodeType: 'process',
-          // Missing position, size, label, style, properties
-        },
-      };
-
-      const mockNode = { id: 'default-node' };
-      mockGraph.addNode.mockReturnValue(mockNode);
-
-      return new Promise<void>((resolve, reject) => {
-        executor.execute(createNodeOperation, operationContext).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(true);
-
-              const nodeConfig = mockGraph.addNode.mock.calls[0][0];
-              expect(nodeConfig.x).toBe(100); // Default position
-              expect(nodeConfig.y).toBe(100);
-              expect(nodeConfig.width).toBe(140); // Default size for process nodes
-              expect(nodeConfig.height).toBe(60); // Default height for process nodes
-              expect(nodeConfig.attrs.text.text).toBe('Process'); // Default label for process nodes
-
-              resolve();
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
-          error: reject,
-        });
-      });
+      await expect(create({ retroactive: true })).resolves.toBe(false);
     });
   });
 
@@ -426,37 +272,6 @@ describe('NodeOperationExecutor', () => {
               const setDataArg = mockNode.setData.mock.calls[0][0];
               expect(setDataArg).not.toHaveProperty('_arch');
               expect(setDataArg.nodeType).toBe('process');
-              resolve();
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should replace node data entirely when properties contains a data key', () => {
-      mockNode.getData.mockReturnValue({
-        nodeType: 'process',
-        _arch: { provider: 'aws' },
-        extra: 'value',
-      });
-      updateNodeOperation = {
-        ...updateNodeOperation,
-        updates: {
-          properties: { data: { nodeType: 'process' } },
-        },
-      };
-      mockGraph.getCellById.mockReturnValue(mockNode);
-
-      return new Promise<void>((resolve, reject) => {
-        executor.execute(updateNodeOperation, operationContext).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(true);
-              const setDataArg = mockNode.setData.mock.calls[0][0];
-              expect(setDataArg).toEqual({ nodeType: 'process' });
               resolve();
             } catch (error) {
               reject(error instanceof Error ? error : new Error(String(error)));

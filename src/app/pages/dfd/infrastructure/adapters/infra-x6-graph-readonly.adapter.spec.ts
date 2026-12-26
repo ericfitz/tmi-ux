@@ -59,7 +59,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       setResizingEnabled: vi.fn(),
       restoreCellTools: vi.fn(),
       initializePlugins: vi.fn(),
-      setNodeService: vi.fn(),
       setPortStateManager: vi.fn(),
     };
     mockKeyboardHandler = {
@@ -208,7 +207,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         mockLogger,
         partialMock({}),
         partialMock<AppOperationStateManager>({ executeVisualEffect: vi.fn() }),
-        partialMock({}),
         partialMock({}),
       );
       for (const name of ['initializePlugins', 'setResizingEnabled'] as const) {

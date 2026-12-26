@@ -17,6 +17,8 @@ import { AppOperationStateManager } from './app-operation-state-manager.service'
 import { InfraPortStateService } from '../../infrastructure/services/infra-port-state.service';
 import { InfraNodeService } from '../../infrastructure/services/infra-node.service';
 import { InfraEdgeService } from '../../infrastructure/services/infra-edge.service';
+import { partialMock } from '@testing/partial-mock';
+import { InfraX6CoreOperationsService } from '../../infrastructure/services/infra-x6-core-operations.service';
 import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 
 describe('AppDiagramService', () => {
@@ -437,18 +439,20 @@ describe('AppDiagramService', () => {
     it('keeps stored port labels on the default port groups, and nothing else', () => {
       const addNode = vi.fn((_graph: unknown, _config: unknown) => ({ setZIndex: vi.fn() }));
       const nodeConfiguration = new InfraNodeConfigurationService();
+      // Only the port configuration, history and core operations are used
+      const unused = <T extends object>(): T => partialMock<T>({});
       const nodeService = new InfraNodeService(
         mockLogger as unknown as LoggerService,
-        {} as any,
-        {} as any,
-        {} as any,
-        {} as any,
+        unused(),
+        unused(),
+        unused(),
+        unused(),
         nodeConfiguration,
-        {} as any,
-        {} as any,
-        {} as any,
+        unused(),
+        unused(),
+        unused(),
         mockHistoryCoordinator as unknown as AppOperationStateManager,
-        { addNode } as any,
+        partialMock<InfraX6CoreOperationsService>({ addNode }),
       );
       mockInfraNodeService.createNodeFromInfo.mockImplementation((graph, info, options) =>
         nodeService.createNodeFromInfo(graph, info, options),
@@ -479,7 +483,7 @@ describe('AppDiagramService', () => {
         nodeConfiguration,
       );
 
-      expect((addNode.mock.calls[0][1] as any).ports).toEqual({
+      expect((addNode.mock.calls[0][1] as { ports: unknown }).ports).toEqual({
         groups: nodeConfiguration.getNodePorts('process').groups,
         items: [
           { id: 'top', group: 'top', label: { text: 'HTTPS', position: { name: 'inside' } } },

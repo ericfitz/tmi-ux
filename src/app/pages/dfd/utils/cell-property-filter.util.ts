@@ -112,13 +112,6 @@ function removePropertyRecursive(
   }
 }
 
-/**
- * Sanitize an array of cells
- */
-export function sanitizeCells(cells: Cell[]): Cell[] {
-  return cells.map(cell => sanitizeCell(cell));
-}
-
 // =============================================================================
 // API Schema Compliance Filtering
 // =============================================================================

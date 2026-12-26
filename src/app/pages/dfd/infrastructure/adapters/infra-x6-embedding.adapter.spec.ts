@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Graph, Node } from '@antv/x6';
+import { setCellParent } from '../../utils/cell-restore.util';
 import { InfraX6EmbeddingAdapter } from './infra-x6-embedding.adapter';
 import { InfraEmbeddingService } from '../services/infra-embedding.service';
 import { InfraX6ZOrderAdapter } from './infra-x6-z-order.adapter';
@@ -130,6 +131,16 @@ describe('InfraX6EmbeddingAdapter', () => {
     }
   });
 
+  /** Parent a node the way an X6 drag does: set the parent, then report it. */
+  const embed = (node: Node, parent: Node): void => {
+    node.setParent(parent);
+    graph.trigger('node:embedded', { node, parent });
+  };
+  const unembed = (node: Node): void => {
+    setCellParent(graph, node.id, null);
+    graph.trigger('node:unembedded', { node });
+  };
+
   describe('Initialization', () => {
     it('should initialize embedding functionality', () => {
       // Initialization logging is disabled for reduced noise
@@ -155,7 +166,7 @@ describe('InfraX6EmbeddingAdapter', () => {
     });
   });
 
-  describe('Manual Node Embedding', () => {
+  describe('Node Embedding', () => {
     let parentNode: Node;
     let childNode: Node;
 
@@ -179,47 +190,6 @@ describe('InfraX6EmbeddingAdapter', () => {
       });
     });
 
-    it('should successfully embed a valid child into parent', () => {
-      const result = adapter.embedNode(graph, childNode, parentNode);
-
-      expect(result).toBe(true);
-      expect(childNode.getParent()).toBe(parentNode);
-      expect(mockLogger.info).toHaveBeenCalledWith('Manually embedded node', {
-        childId: childNode.id,
-        parentId: parentNode.id,
-      });
-    });
-
-    it('should fail to embed when validation fails (embedding into text-box)', () => {
-      // Create text-box parent node which cannot contain other nodes
-      const textBoxNode = graph.addNode({
-        x: 100,
-        y: 100,
-        width: 100,
-        height: 40,
-        shape: 'text-box',
-        label: 'Text Box',
-      });
-
-      const processNode = graph.addNode({
-        x: 110,
-        y: 110,
-        width: 50,
-        height: 50,
-        shape: 'process',
-      });
-
-      const result = adapter.embedNode(graph, processNode, textBoxNode);
-
-      expect(result).toBe(false);
-      expect(processNode.getParent()).toBeNull();
-      expect(mockLogger.warn).toHaveBeenCalledWith('Embedding validation failed', {
-        childId: processNode.id,
-        parentId: textBoxNode.id,
-        reason: 'Other shapes cannot be embedded into text-box shapes',
-      });
-    });
-
     it('should update visual appearance on embedding', () => {
       // Mock node attributes
       childNode.getAttrs = vi.fn().mockReturnValue({
@@ -227,7 +197,7 @@ describe('InfraX6EmbeddingAdapter', () => {
       });
       childNode.setAttrs = vi.fn();
 
-      adapter.embedNode(graph, childNode, parentNode);
+      embed(childNode, parentNode);
 
       // Verify visual effects were applied
       expect(childNode.setAttrs).toHaveBeenCalled();
@@ -243,7 +213,7 @@ describe('InfraX6EmbeddingAdapter', () => {
       childNode.setZIndex = vi.fn();
       parentNode.setZIndex = vi.fn();
 
-      adapter.embedNode(graph, childNode, parentNode);
+      embed(childNode, parentNode);
 
       // Verify z-order was updated
       expect(parentNode.setZIndex).toHaveBeenCalledWith(1); // Security boundary z-index
@@ -251,7 +221,7 @@ describe('InfraX6EmbeddingAdapter', () => {
     });
   });
 
-  describe('Manual Node Unembedding', () => {
+  describe('Node Unembedding', () => {
     let parentNode: Node;
     let childNode: Node;
 
@@ -278,36 +248,6 @@ describe('InfraX6EmbeddingAdapter', () => {
       parentNode.addChild(childNode);
     });
 
-    it('should successfully unembed a node', () => {
-      const result = adapter.unembedNode(graph, childNode);
-
-      expect(result).toBe(true);
-      expect(childNode.getParent()).toBeNull();
-      expect(graph.getCellById(childNode.id)).toBe(childNode);
-      expect(mockLogger.info).toHaveBeenCalledWith('Manually unembedded node', {
-        nodeId: childNode.id,
-        formerParentId: parentNode.id,
-      });
-    });
-
-    it('should fail to unembed node with no parent', () => {
-      const standaloneNode = graph.addNode({
-        x: 300,
-        y: 300,
-        width: 80,
-        height: 60,
-        shape: 'process',
-        label: 'Standalone',
-      });
-
-      const result = adapter.unembedNode(graph, standaloneNode);
-
-      expect(result).toBe(false);
-      expect(mockLogger.warn).toHaveBeenCalledWith('Cannot unembed node: no parent found', {
-        nodeId: standaloneNode.id,
-      });
-    });
-
     it('should reset visual appearance on unembedding', () => {
       // Mock node attributes and methods
       childNode.getAttrs = vi.fn().mockReturnValue({
@@ -315,7 +255,7 @@ describe('InfraX6EmbeddingAdapter', () => {
       });
       childNode.setAttrs = vi.fn();
 
-      adapter.unembedNode(graph, childNode);
+      unembed(childNode);
 
       // Verify visual effects were reset to original color (depth 0)
       expect(childNode.setAttrs).toHaveBeenCalled();
@@ -331,7 +271,7 @@ describe('InfraX6EmbeddingAdapter', () => {
       // Mock z-order methods
       childNode.setZIndex = vi.fn();
 
-      adapter.unembedNode(graph, childNode);
+      unembed(childNode);
 
       // Verify z-order was reset
       expect(childNode.setZIndex).toHaveBeenCalledWith(10); // Default process z-index
@@ -472,12 +412,10 @@ describe('InfraX6EmbeddingAdapter', () => {
 
     it('should apply progressive bluish tints by depth', () => {
       // Embed child (depth 1)
-      childNode.setParent(parentNode);
-      adapter.embedNode(graph, childNode, parentNode);
+      embed(childNode, parentNode);
 
       // Embed grandchild (depth 2)
-      grandchildNode.setParent(childNode);
-      adapter.embedNode(graph, grandchildNode, childNode);
+      embed(grandchildNode, childNode);
 
       // Verify depth 1 color (light bluish) - actual InfraEmbeddingService calculation
       const childSetAttrsCall = vi.mocked(childNode.setAttrs).mock.calls[0][0] as Record<
@@ -672,111 +610,6 @@ describe('InfraX6EmbeddingAdapter', () => {
         'Node unembedding event received with undefined node',
       );
       expect(mockLogger.warn).toHaveBeenCalledWith('Node moved event received with undefined node');
-    });
-  });
-
-  describe('Embedding Validation', () => {
-    let securityBoundary: Node;
-    let processNode: Node;
-    let textBoxNode: Node;
-
-    beforeEach(() => {
-      securityBoundary = graph.addNode({
-        x: 50,
-        y: 50,
-        width: 200,
-        height: 150,
-        shape: 'security-boundary',
-        label: 'Security Boundary',
-      });
-
-      processNode = graph.addNode({
-        x: 100,
-        y: 100,
-        width: 80,
-        height: 60,
-        shape: 'process',
-        label: 'Process',
-      });
-
-      textBoxNode = graph.addNode({
-        x: 300,
-        y: 300,
-        width: 100,
-        height: 40,
-        shape: 'text-box',
-        label: 'Text Box',
-      });
-    });
-
-    it('should allow valid embedding combinations', () => {
-      // Mock setParent methods and getParent
-      processNode.setParent = vi.fn().mockImplementation(() => {
-        processNode.getParent = vi.fn().mockReturnValue(securityBoundary);
-      });
-      processNode.getParent = vi.fn().mockReturnValue(null);
-      securityBoundary.setParent = vi.fn();
-
-      // Process into security boundary - should be valid
-      const result1 = adapter.embedNode(graph, processNode, securityBoundary);
-      expect(result1).toBe(true);
-
-      // Security boundary into security boundary - should be valid
-      const anotherBoundary = graph.addNode({
-        x: 400,
-        y: 400,
-        width: 150,
-        height: 100,
-        shape: 'security-boundary',
-        label: 'Another Boundary',
-      });
-      anotherBoundary.setParent = vi.fn().mockImplementation(() => {
-        anotherBoundary.getParent = vi.fn().mockReturnValue(securityBoundary);
-      });
-      anotherBoundary.getParent = vi.fn().mockReturnValue(null);
-
-      const result2 = adapter.embedNode(graph, anotherBoundary, securityBoundary);
-      expect(result2).toBe(true);
-    });
-
-    it('should allow text-box embedding into other nodes', () => {
-      // Text-box can now be embedded into regular nodes and security boundaries
-      textBoxNode.setParent = vi.fn();
-      textBoxNode.getParent = vi.fn().mockReturnValue(null);
-      textBoxNode.getAttrs = vi.fn().mockReturnValue({ body: { fill: 'transparent' } });
-      textBoxNode.setAttrs = vi.fn();
-
-      const result1 = adapter.embedNode(graph, textBoxNode, securityBoundary);
-      expect(result1).toBe(true);
-
-      const result2 = adapter.embedNode(graph, textBoxNode, processNode);
-      expect(result2).toBe(true);
-    });
-
-    it('should reject embedding into text-box', () => {
-      // Nothing can be embedded into text-box
-      const result1 = adapter.embedNode(graph, processNode, textBoxNode);
-      expect(result1).toBe(false);
-
-      const result2 = adapter.embedNode(graph, securityBoundary, textBoxNode);
-      expect(result2).toBe(false);
-    });
-
-    it('should reject security boundary into non-security boundary', () => {
-      // Mock setParent method and getParent
-      securityBoundary.setParent = vi.fn();
-      securityBoundary.getParent = vi.fn().mockReturnValue(null);
-
-      // Security boundary can only be embedded into other security boundaries
-      const result = adapter.embedNode(graph, securityBoundary, processNode);
-      expect(result).toBe(false);
-
-      expect(securityBoundary.setParent).not.toHaveBeenCalled();
-      expect(mockLogger.warn).toHaveBeenCalledWith('Embedding validation failed', {
-        childId: securityBoundary.id,
-        parentId: processNode.id,
-        reason: 'Security boundaries can only be embedded into other security boundaries',
-      });
     });
   });
 

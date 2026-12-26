@@ -616,10 +616,7 @@ export class AppDiagramService {
     );
     const { attrs, labels, vertices, router, connector } = filtered;
     const mockCell = { ...storedCell, attrs, labels, vertices, router, connector };
-    // An end stored as an object is filtered; the legacy string form stays
-    for (const end of ['source', 'target'] as const) {
-      if (typeof storedCell[end] === 'object') mockCell[end] = filtered[end];
-    }
+    this.useFilteredEnds(mockCell, filtered);
 
     // Handle different source/target formats
     let source: any;
@@ -709,6 +706,13 @@ export class AppDiagramService {
     return edgeConfig;
   }
 
+  /** An edge end stored as an object is filtered; the legacy string form stays. */
+  private useFilteredEnds(mockCell: any, filtered: any): void {
+    for (const end of ['source', 'target']) {
+      if (typeof mockCell[end] === 'object') mockCell[end] = filtered[end];
+    }
+  }
+
   /**
    * Get default label for node type
    */
@@ -748,8 +752,6 @@ export class AppDiagramService {
       ports: nodeConfig.ports,
       data: hybridData,
       parent: nodeConfig.parent,
-      markup: nodeConfig.markup,
-      tools: nodeConfig.tools,
     });
   }
 
@@ -796,11 +798,8 @@ export class AppDiagramService {
       labels, // Pass the full labels array instead of a simple string
       vertices: edgeConfig.vertices || [],
       data: hybridData,
-      markup: edgeConfig.markup,
-      tools: edgeConfig.tools,
       router: edgeConfig.router,
       connector: edgeConfig.connector,
-      defaultLabel: edgeConfig.defaultLabel,
     });
   }
 }

@@ -10,7 +10,6 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { Graph, Node } from '@antv/x6';
 import { InfraX6KeyboardAdapter } from './infra-x6-keyboard.adapter';
 import { LoggerService } from '../../../../core/services/logger.service';
-import { Point } from '../../domain/value-objects/point';
 import { createMockLoggerService } from '../../../../../testing/mocks/mock-logger.service';
 
 // Mock SVG methods for X6 compatibility
@@ -247,18 +246,7 @@ describe('InfraX6KeyboardAdapter', () => {
         'Node drag started (handleNodeMouseDown)',
         { nodeId: node.id },
       );
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith('X6Keyboard', 'Node drag started', {
-        nodeId: node.id,
-        initialPosition: { x: 100, y: 100 },
-      });
       // Grid is only redrawn when grid size changes, not on every drag start
-    });
-
-    it('should store initial node position on drag start', () => {
-      graph.trigger('node:mousedown', { node });
-
-      const initialPosition = handler.getInitialNodePosition(node.id);
-      expect(initialPosition).toEqual(new Point(100, 100));
     });
 
     it('should not update grid on mouse move when not dragging', () => {
@@ -281,16 +269,6 @@ describe('InfraX6KeyboardAdapter', () => {
         { nodeId: node.id },
       );
       // Grid is only redrawn when grid size changes, not on every drag end
-    });
-
-    it('should clear initial position on drag end', () => {
-      // Start dragging
-      graph.trigger('node:mousedown', { node });
-      expect(handler.getInitialNodePosition(node.id)).toBeTruthy();
-
-      // End dragging
-      graph.trigger('node:mouseup', { node });
-      expect(handler.getInitialNodePosition(node.id)).toBeNull();
     });
 
     it('should handle node drag end when not dragging', () => {
@@ -388,38 +366,14 @@ describe('InfraX6KeyboardAdapter', () => {
     it('should reset drag state on document mouse up', () => {
       // Start dragging
       graph.trigger('node:mousedown', { node });
-      expect(handler.getInitialNodePosition(node.id)).toBeTruthy();
+      expect(handler['_isDragging']).toBe(true);
 
       // Mouse up on document (outside graph)
       const mouseUpEvent = new MouseEvent('mouseup');
       document.dispatchEvent(mouseUpEvent);
 
       // Grid is only redrawn when grid size changes
-      expect(handler.getInitialNodePosition(node.id)).toBeNull();
-    });
-
-    it('should clear all initial positions on document mouse up', () => {
-      const node2 = graph.addNode({
-        shape: 'rect',
-        x: 200,
-        y: 200,
-        width: 100,
-        height: 50,
-      });
-
-      // Start dragging multiple nodes
-      graph.trigger('node:mousedown', { node });
-      graph.trigger('node:mousedown', { node: node2 });
-
-      expect(handler.getInitialNodePosition(node.id)).toBeTruthy();
-      expect(handler.getInitialNodePosition(node2.id)).toBeTruthy();
-
-      // Document mouse up should clear all positions
-      const mouseUpEvent = new MouseEvent('mouseup');
-      document.dispatchEvent(mouseUpEvent);
-
-      expect(handler.getInitialNodePosition(node.id)).toBeNull();
-      expect(handler.getInitialNodePosition(node2.id)).toBeNull();
+      expect(handler['_isDragging']).toBe(false);
     });
 
     it('should not affect state when document mouse up occurs without dragging', () => {
@@ -452,7 +406,7 @@ describe('InfraX6KeyboardAdapter', () => {
       document.dispatchEvent(shiftDownEvent);
       graph.trigger('node:mousedown', { node });
 
-      expect(handler.getInitialNodePosition(node.id)).toBeTruthy();
+      expect(handler['_isDragging']).toBe(true);
 
       // Trigger window blur
       const blurEvent = new Event('blur');
@@ -460,55 +414,11 @@ describe('InfraX6KeyboardAdapter', () => {
 
       // All state should be reset
       expect(graph.drawGrid).toHaveBeenCalled();
-      expect(handler.getInitialNodePosition(node.id)).toBeNull();
+      expect(handler['_isDragging']).toBe(false);
 
       // Grid should be restored to original size
       const graphOptions = graph.options;
       expect(graphOptions.grid.size).toBe(10);
-    });
-  });
-
-  describe('Initial Position Management', () => {
-    let node: Node;
-
-    beforeEach(() => {
-      handler.setupKeyboardHandling(graph);
-
-      node = graph.addNode({
-        shape: 'rect',
-        x: 150,
-        y: 200,
-        width: 100,
-        height: 50,
-      });
-    });
-
-    it('should return null for non-existent node position', () => {
-      const position = handler.getInitialNodePosition('non-existent-id');
-      expect(position).toBeNull();
-    });
-
-    it('should store and retrieve initial positions correctly', () => {
-      graph.trigger('node:mousedown', { node });
-
-      const position = handler.getInitialNodePosition(node.id);
-      expect(position).toEqual(new Point(150, 200));
-    });
-
-    it('should handle multiple nodes with different positions', () => {
-      const node2 = graph.addNode({
-        shape: 'rect',
-        x: 300,
-        y: 400,
-        width: 100,
-        height: 50,
-      });
-
-      graph.trigger('node:mousedown', { node });
-      graph.trigger('node:mousedown', { node: node2 });
-
-      expect(handler.getInitialNodePosition(node.id)).toEqual(new Point(150, 200));
-      expect(handler.getInitialNodePosition(node2.id)).toEqual(new Point(300, 400));
     });
   });
 

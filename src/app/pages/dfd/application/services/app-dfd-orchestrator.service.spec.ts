@@ -671,30 +671,6 @@ describe('AppDfdOrchestrator', () => {
       await service.initialize(initParams).toPromise();
     });
 
-    it('should add nodes', () => {
-      const mockResult: OperationResult = {
-        success: true,
-        operationId: 'add-node-123',
-        operationType: 'create-node',
-        affectedCellIds: ['node-123'],
-        timestamp: Date.now(),
-        metadata: {},
-      };
-
-      mockGraphOperationManager.execute.mockReturnValue(of(mockResult));
-
-      return new Promise<void>((resolve, reject) => {
-        service.addNode('process', { x: 200, y: 200 }).subscribe({
-          next: (result: OperationResult) => {
-            expect(result.success).toBe(true);
-            expect(result.operationType).toBe('create-node');
-            resolve();
-          },
-          error: reject,
-        });
-      });
-    });
-
     it('should delete selected cells when cells are selected', () => {
       // Mock graph with selected cells
       const mockGraph = {
