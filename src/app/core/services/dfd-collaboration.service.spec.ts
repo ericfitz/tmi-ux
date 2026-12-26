@@ -791,6 +791,20 @@ describe('DfdCollaborationService', () => {
       expect(svc._collaborationState$.value['isActive']).toBe(false);
     });
 
+    it('shows one message for leaving after rejoining (#1138)', () => {
+      mockWebSocketAdapter.disconnect.mockImplementation(() =>
+        mockWebSocketAdapter.connectionState$.next(WebSocketState.DISCONNECTED),
+      );
+      for (let i = 0; i < 2; i++) {
+        arrangeParticipantSession();
+        mockWebSocketAdapter.connectionState$.next(WebSocketState.CONNECTED);
+        mockNotificationService.showSoloTransition.mockClear();
+        service.leaveSession().subscribe();
+      }
+
+      expect(mockNotificationService.showSoloTransition.mock.calls).toEqual([['left']]);
+    });
+
     it('leaveSession stays on the page and shows the left message', () => {
       arrangeParticipantSession();
       service.leaveSession().subscribe();

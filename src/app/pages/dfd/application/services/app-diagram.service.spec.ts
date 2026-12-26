@@ -7,7 +7,8 @@
  */
 
 import '@angular/compiler';
-import { Model, Node } from '@antv/x6';
+import { Graph, Model, Node } from '@antv/x6';
+import '@testing/x6-jsdom';
 import { vi, expect, beforeEach, describe, it } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { AppDiagramService } from './app-diagram.service';
@@ -82,6 +83,7 @@ describe('AppDiagramService', () => {
 
     mockGraph = {
       clearCells: vi.fn(),
+      resetCells: vi.fn(),
       getCells: vi.fn(() => []),
       getCellById: vi.fn(),
       centerContent: vi.fn(),
@@ -359,6 +361,29 @@ describe('AppDiagramService', () => {
       expect(child.position()).toEqual({ x: 60, y: 10 });
       box.unembed(child);
       expect(child.getParent()).toBeNull();
+    });
+
+    it('leaves no old drawing behind when the diagram is loaded again', async () => {
+      const container = document.createElement('div');
+      const graph = new Graph({ container, width: 800, height: 600 });
+      mockInfraNodeService.createNodeFromInfo.mockImplementation((_graph, info) =>
+        graph.addNode({ id: info.id, shape: 'rect', width: 80, height: 40 }),
+      );
+      const frame = (): Promise<unknown> => new Promise(resolve => requestAnimationFrame(resolve));
+
+      for (let i = 0; i < 2; i++) {
+        service.loadDiagramCellsBatch(
+          [{ id: 'node-1', shape: 'process', x: 0, y: 0 }],
+          graph,
+          'diagram-1',
+          { getNodePorts: vi.fn(() => ({ items: [] })) },
+        );
+        await frame();
+        await frame();
+      }
+
+      expect(container.querySelectorAll('.x6-node')).toHaveLength(1);
+      graph.dispose();
     });
 
     describe('stored attributes', () => {

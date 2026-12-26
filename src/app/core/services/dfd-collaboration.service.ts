@@ -1697,8 +1697,7 @@ export class DfdCollaborationService implements OnDestroy {
 
     try {
       this._webSocketAdapter.disconnect();
-      this._webSocketListenersSetup = false; // Reset flag for next collaboration session
-      this._logger.info('WebSocket disconnected and listeners reset');
+      this._logger.info('WebSocket disconnected');
     } catch (error) {
       this._logger.error('Error disconnecting from WebSocket', error);
     }
@@ -1706,7 +1705,8 @@ export class DfdCollaborationService implements OnDestroy {
 
   /**
    * Setup WebSocket listeners for connection state and collaboration events
-   * Only sets up listeners once and only when collaboration is actually starting
+   * Only sets up listeners once and only when collaboration is actually starting. They
+   * stay for later sessions; between sessions they do nothing.
    */
   private _setupWebSocketListeners(): void {
     if (this._webSocketListenersSetup) {

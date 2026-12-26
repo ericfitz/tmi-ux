@@ -11,7 +11,7 @@ import { Subject, Subscription } from 'rxjs';
 import { filter, map, takeUntil } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
-import { WebSocketAdapter } from '../../../../core/services/websocket.adapter';
+import { WebSocketAdapter, WebSocketState } from '../../../../core/services/websocket.adapter';
 import {
   ICollaborationNotificationService,
   COLLABORATION_NOTIFICATION_SERVICE,
@@ -157,10 +157,11 @@ export type WebSocketDomainEvent =
 })
 export class InfraDfdWebsocketAdapter implements OnDestroy {
   private readonly _destroy$ = new Subject<void>();
-  private readonly _subscriptions = new Subscription();
+  private _subscriptions = new Subscription();
 
   // Participant list tracking for join/leave detection
-  private _previousParticipants: Participant[] = [];
+  /** Null until this connection has sent its first list. */
+  private _previousParticipants: Participant[] | null = null;
 
   // Domain event streams
   private readonly _domainEvents$ = new Subject<WebSocketDomainEvent>();
@@ -238,7 +239,18 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
    * Initialize WebSocket subscriptions for DFD-related messages
    */
   initialize(): void {
-    // this._logger.info('Initializing DFD WebSocket subscriptions');
+    // Called for each diagram that is opened, on this one instance
+    this._subscriptions.unsubscribe();
+    this._subscriptions = new Subscription();
+
+    this._subscriptions.add(
+      this._webSocketAdapter.connectionState$
+        .pipe(
+          filter(state => state !== WebSocketState.CONNECTED),
+          takeUntil(this._destroy$),
+        )
+        .subscribe(() => (this._previousParticipants = null)),
+    );
 
     // Subscribe to diagram operation events (server broadcasts)
     this._subscriptions.add(
@@ -463,18 +475,18 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
 
     // Compare with previous participant list to detect changes
     const currentUserIds = new Set(message.participants.map(p => p.user.provider_id));
-    const previousUserIds = new Set(this._previousParticipants.map(p => p.user.provider_id));
+    // The first list names who is there already, this user included
+    const previousParticipants = this._previousParticipants ?? message.participants;
+    const previousUserIds = new Set(previousParticipants.map(p => p.user.provider_id));
 
     // Detect newly joined users
     const joinedUsers = message.participants.filter(p => !previousUserIds.has(p.user.provider_id));
 
     // Detect users who left
-    const leftUsers = this._previousParticipants.filter(
-      p => !currentUserIds.has(p.user.provider_id),
-    );
+    const leftUsers = previousParticipants.filter(p => !currentUserIds.has(p.user.provider_id));
 
-    // Handle based on initiating_user field
-    if (message.initiating_user === null) {
+    // The server sends no initiating user today, so a removal by the host reads as a leave
+    if (!message.initiating_user) {
       this._handleSystemParticipantEvent(joinedUsers, leftUsers);
     } else {
       this._handleUserInitiatedRemoval(leftUsers, message.initiating_user);
