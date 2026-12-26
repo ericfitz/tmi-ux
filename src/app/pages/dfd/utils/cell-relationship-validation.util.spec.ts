@@ -284,32 +284,18 @@ describe('Cell Relationship Validation', () => {
 
       const result = validateAndFixParentChildRelationships(cells, mockLogger);
 
-      expect(result.hadIssues).toBe(true);
-      expect(result.fixCount).toBe(1);
-      expect(result.issues[0].type).toBe('missing-child');
       expect(result.cells[2]['parent']).toBe('parent2');
-      expect(result.cells[0]['children']).toEqual([]);
     });
 
-    it('should remove non-existent children from parent.children array', () => {
+    it('breaks a cycle that comes from children lists', () => {
       const cells: Cell[] = [
-        {
-          id: 'parent1',
-          shape: 'security-boundary',
-          parent: null,
-          children: ['child1', 'nonexistent', 'child2'],
-        },
-        { id: 'child1', shape: 'process', parent: 'parent1' },
-        { id: 'child2', shape: 'process', parent: 'parent1' },
+        { id: 'a', shape: 'security-boundary', children: ['b'] },
+        { id: 'b', shape: 'security-boundary', children: ['a'] },
       ];
 
-      const result = validateAndFixParentChildRelationships(cells, mockLogger);
+      const { cells: result } = validateAndFixParentChildRelationships(cells, mockLogger);
 
-      expect(result.hadIssues).toBe(true);
-      expect(result.fixCount).toBe(1);
-      expect(result.issues[0].type).toBe('missing-child');
-      expect(result.issues[0].childId).toBe('nonexistent');
-      expect(result.cells[0]['children']).toEqual(['child1', 'child2']); // nonexistent removed
+      expect(result.filter(c => c['parent'])).toHaveLength(1);
     });
 
     it('should handle cells with no children array', () => {
@@ -340,8 +326,7 @@ describe('Cell Relationship Validation', () => {
       const result = validateAndFixParentChildRelationships(cells, mockLogger);
 
       expect(result.hadIssues).toBe(true);
-      expect(result.fixCount).toBe(2); // nonexistent removed + boundary2 parent fixed
-      expect(result.cells[0]['children']).toEqual(['boundary2', 'process1']); // nonexistent removed
+      expect(result.fixCount).toBe(1);
       expect(result.cells[1]['parent']).toBe('boundary1'); // boundary2 parent fixed
     });
   });

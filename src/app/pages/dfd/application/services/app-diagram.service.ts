@@ -311,7 +311,8 @@ export class AppDiagramService {
             const parentNode = graph.getCellById(parentId);
 
             if (childNode && parentNode && childNode.isNode() && parentNode.isNode()) {
-              childNode.setParent(parentNode);
+              // Not `setParent`: the container must know its nodes to move or release them
+              parentNode.embed(childNode);
               this.logger.debugComponent('DfdDiagram', 'Established embedding relationship', {
                 childId: nodeId,
                 parentId: parentId,
@@ -465,7 +466,6 @@ export class AppDiagramService {
       attrs: nodeAttrs,
       ...this.normalizeMockNodeData(mockCell),
       ...(mockCell.parent ? { parent: mockCell.parent } : {}),
-      ...(Array.isArray(mockCell.children) ? { children: mockCell.children } : {}),
     };
   }
 
