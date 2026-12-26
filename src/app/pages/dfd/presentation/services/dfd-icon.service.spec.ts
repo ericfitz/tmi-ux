@@ -461,7 +461,8 @@ describe('DfdIconService', () => {
       expect(cell.__data['_archAutoFit']).toBeUndefined();
     });
 
-    it('ends a real container with children in the load-path state', () => {
+    it('ends a real container with children in the state of the sender', () => {
+      const layout = new RealDfdLayoutService(partialMock<UserPreferencesService>(userPrefs));
       const real = realService();
       const build = (id: string): { container: FakeCell; graph: LayoutGraph; kids: FakeCell[] } => {
         const kids = [
@@ -479,6 +480,7 @@ describe('DfdIconService', () => {
       };
       const loaded = build('a');
       real.applyIconsOnLoad(loaded.graph);
+      layout.applyAutoLayout(loaded.container, loaded.graph);
       const fit = loaded.container.__data['_archAutoFit'] as { kind: string };
       expect(fit.kind).toBe('container');
 
@@ -496,6 +498,28 @@ describe('DfdIconService', () => {
   });
 
   describe('applyIconsOnLoad', () => {
+    it.each([
+      ['hand-placed', {}],
+      ['fitted', { _archAutoFit: { kind: 'container', width: 200, height: 150 } }],
+    ])('keeps the saved arrangement of a %s container', (_name, data) => {
+      setPrefs({ autoLayoutEnabled: true });
+      const first = fakeCell({ id: 'first', position: { x: 90, y: 5 } });
+      const second = fakeCell({ id: 'second', position: { x: 5, y: 5 } });
+      const size = { width: 200, height: 150 };
+      const children = [first, second];
+      const box = fakeCell({ id: 'box', shape: 'security-boundary', data, size, children });
+
+      new DfdIconService(
+        partialMock<UserPreferencesService>(userPrefs),
+        partialMock<ArchitectureIconService>(architectureIcon),
+        new RealDfdLayoutService(partialMock<UserPreferencesService>(userPrefs)),
+      ).applyIconsOnLoad(fakeGraph([box, first, second]));
+
+      expect(first.__pos).toEqual({ x: 90, y: 5 });
+      expect(second.__pos).toEqual({ x: 5, y: 5 });
+      expect(box.__size).toEqual(size);
+    });
+
     it('applies icons, runs auto-layout, and syncs lock badges across every node', () => {
       const iconned = fakeCell({
         id: 'a',

@@ -174,20 +174,9 @@ export class AppDiagramService {
     );
 
     try {
-      // Normalize cells from flat format (X6 v1 legacy) to nested format (X6 v2 native)
-      // and validate parent-child relationships
-      // This ensures backward compatibility with old exports while using X6 v2 native format
-      const { cells: normalizedCells, validationResult } =
-        normalizeCellsFormatAndValidateRelationships(cells, this.logger);
-
-      this.logger.debugComponent('DfdDiagram', 'Normalized cells to X6 v2 nested format', {
-        cellCount: normalizedCells.length,
-        relationshipIssuesFixed: validationResult.fixCount,
-      });
-
-      // Deduplicate cells by ID before processing
+      // Deduplicate cells by ID before validation, which looks cells up by ID
       const seenIds = new Set<string>();
-      const deduplicatedCells = normalizedCells.filter(cell => {
+      const deduplicatedCells = cells.filter(cell => {
         if (seenIds.has(cell.id)) {
           this.logger.warn('Duplicate cell ID detected in server data, skipping duplicate', {
             cellId: cell.id,
@@ -207,9 +196,20 @@ export class AppDiagramService {
         });
       }
 
+      // Normalize cells from flat format (X6 v1 legacy) to nested format (X6 v2 native)
+      // and validate parent-child relationships
+      // This ensures backward compatibility with old exports while using X6 v2 native format
+      const { cells: normalizedCells, validationResult } =
+        normalizeCellsFormatAndValidateRelationships(deduplicatedCells, this.logger);
+
+      this.logger.debugComponent('DfdDiagram', 'Normalized cells to X6 v2 nested format', {
+        cellCount: normalizedCells.length,
+        relationshipIssuesFixed: validationResult.fixCount,
+      });
+
       // Sanitize cells from server to handle known data corruption issues
       // (e.g., nodes returned with spurious source/target, empty attrs)
-      const sanitizedCells = deduplicatedCells.map(cell => this.sanitizeCellFromServer(cell));
+      const sanitizedCells = normalizedCells.map(cell => this.sanitizeCellFromServer(cell));
 
       // Convert all cells to X6 format
       const convertedCells: any[] = [];
