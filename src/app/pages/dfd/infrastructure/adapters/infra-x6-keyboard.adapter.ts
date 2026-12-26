@@ -1,7 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, OnDestroy } from '@angular/core';
 import { Graph, Node } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
-import { Point } from '../../domain/value-objects/point';
 import { DFD_STYLING } from '../../constants/styling-constants';
 
 /**
@@ -9,7 +8,7 @@ import { DFD_STYLING } from '../../constants/styling-constants';
  * Handles keyboard events for snap to grid control, cursor changes, and other keyboard interactions
  */
 @Injectable()
-export class InfraX6KeyboardAdapter {
+export class InfraX6KeyboardAdapter implements OnDestroy {
   // Shift key and drag state tracking for snap to grid control
   private _isShiftPressed = false;
   private _isDragging = false;
@@ -18,9 +17,6 @@ export class InfraX6KeyboardAdapter {
 
   // Track if we're in pan mode to avoid interfering with X6's pan/zoom
   private _isPanningBackground = false;
-
-  // Store initial position of node when drag starts
-  private _initialNodePositions = new Map<string, Point>();
 
   // Graph reference for grid updates and cursor management
   private _graph: Graph | null = null;
@@ -59,6 +55,11 @@ export class InfraX6KeyboardAdapter {
     // this.logger.info('Shift key handling for snap to grid control and cursor changes initialized');
   }
 
+  /** The editor provides this adapter, so its document listeners go with the editor. */
+  ngOnDestroy(): void {
+    this.cleanup();
+  }
+
   /**
    * Clean up keyboard event listeners
    */
@@ -91,13 +92,6 @@ export class InfraX6KeyboardAdapter {
   private _handleBlankMouseUp = (): void => {
     this._isPanningBackground = false;
   };
-
-  /**
-   * Get the initial position of a node when drag started
-   */
-  getInitialNodePosition(nodeId: string): Point | null {
-    return this._initialNodePositions.get(nodeId) || null;
-  }
 
   /**
    * Set the graph reference for grid updates
@@ -145,7 +139,7 @@ export class InfraX6KeyboardAdapter {
   };
 
   /**
-   * Handle node mouse down to track drag start and store initial position
+   * Handle node mouse down to track drag start
    */
   private _handleNodeMouseDown = ({ node }: { node: Node }): void => {
     if (!node) {
@@ -161,17 +155,6 @@ export class InfraX6KeyboardAdapter {
 
     // Add global mouseup listener only when dragging starts
     document.addEventListener('mouseup', this._handleDocumentMouseUp);
-
-    // Get the initial position of the node when the drag starts
-    const initialPosition = new Point(node.position().x, node.position().y);
-
-    // Store the initial position of the drag
-    this._initialNodePositions.set(node.id, initialPosition);
-
-    this.logger.debugComponent('X6Keyboard', 'Node drag started', {
-      nodeId: node.id,
-      initialPosition: { x: initialPosition.x, y: initialPosition.y },
-    });
   };
 
   /**
@@ -202,9 +185,6 @@ export class InfraX6KeyboardAdapter {
 
       // Remove global mouseup listener when dragging ends
       document.removeEventListener('mouseup', this._handleDocumentMouseUp);
-
-      // Clear the initial position for backward compatibility
-      this._initialNodePositions.delete(node.id);
     }
   };
 
@@ -215,8 +195,6 @@ export class InfraX6KeyboardAdapter {
     if (this._isDragging) {
       this._isDragging = false;
       this._updateSnapToGrid();
-      // Clear all initial positions if mouse up happens outside a node
-      this._initialNodePositions.clear();
 
       // Remove global mouseup listener when dragging ends
       document.removeEventListener('mouseup', this._handleDocumentMouseUp);
@@ -236,7 +214,6 @@ export class InfraX6KeyboardAdapter {
     this._isDragging = false;
     this._updateSnapToGrid();
     this._updateCursor();
-    this._initialNodePositions.clear();
   };
 
   /**

@@ -327,20 +327,14 @@ export class InfraNodeService {
       zIndex: nodeInfo.zIndex || this.infraNodeConfigurationService.getNodeZIndex(nodeInfo.type),
     };
 
-    // Use InfraNodeConfigurationService to get the correct port configuration for this node type
-    const portConfig = this.infraNodeConfigurationService.getNodePorts(nodeInfo.type);
-    nodeConfig.ports = portConfig;
+    // Stored ports are used only for their labels
+    const storedItems = nodeInfo.ports?.items;
+    nodeConfig.ports = Array.isArray(storedItems)
+      ? this.infraNodeConfigurationService.getNodePortsWithItems(nodeInfo.type, storedItems)
+      : this.infraNodeConfigurationService.getNodePorts(nodeInfo.type);
 
     // Add hybrid data (metadata + custom data) if present
     nodeConfig.data = nodeInfo.data;
-
-    // Add X6-specific properties if present
-    if (nodeInfo.markup) {
-      nodeConfig.markup = nodeInfo.markup;
-    }
-    if (nodeInfo.tools) {
-      nodeConfig.tools = nodeInfo.tools;
-    }
 
     return nodeConfig;
   }

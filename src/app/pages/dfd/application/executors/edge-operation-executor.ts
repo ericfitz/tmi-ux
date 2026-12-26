@@ -9,7 +9,6 @@ import { Graph } from '@antv/x6';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DFD_STYLING } from '../../constants/styling-constants';
-import { CANONICAL_EDGE_SHAPE } from '../../utils/cell-property-filter.util';
 import { BaseOperationExecutor } from './base-operation-executor';
 import {
   GraphOperation,
@@ -62,139 +61,24 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
     );
   }
 
+  /**
+   * Record an edge that X6 drag-connect has already added: completing the
+   * operation is what puts it in history.
+   */
   private executeCreateEdge(
     operation: CreateEdgeOperation,
     context: OperationContext,
   ): Observable<OperationResult> {
-    try {
-      const graph = context.graph;
-      const { edgeInfo, sourceNodeId, targetNodeId, sourcePortId, targetPortId } = operation;
-
-      // Validate source and target nodes exist
-      const sourceNode = this.getNode(graph, sourceNodeId);
-      if (!sourceNode) {
-        return of(this.createFailureResult(operation, `Source node not found: ${sourceNodeId}`));
-      }
-
-      const targetNode = this.getNode(graph, targetNodeId);
-      if (!targetNode) {
-        return of(this.createFailureResult(operation, `Target node not found: ${targetNodeId}`));
-      }
-
-      const edgeId = edgeInfo.id || this.generateCellId();
-      const existingEdge = this.getEdge(graph, edgeId);
-
-      // Handle retroactive creation (edge already created by X6 drag-connect)
-      if (existingEdge && operation.metadata?.['retroactive'] === true) {
-        return of(this._handleRetroactiveCreation(operation, edgeId));
-      }
-
-      if (existingEdge) {
-        this.logger.warn(`Edge already exists: ${edgeId}`);
-        return of(this.createFailureResult(operation, `Edge already exists: ${edgeId}`));
-      }
-
-      // Build and add the edge
-      const labels = this._buildEdgeLabels(edgeInfo);
-      const edgeConfig = {
-        id: edgeId,
-        shape: edgeInfo.shape || CANONICAL_EDGE_SHAPE,
-        source: { cell: sourceNodeId, port: sourcePortId || undefined },
-        target: { cell: targetNodeId, port: targetPortId || undefined },
-        attrs: {
-          line: {
-            stroke: (edgeInfo as any).style?.stroke || DFD_STYLING.EDGES.STROKE,
-            strokeWidth: (edgeInfo as any).style?.strokeWidth || DFD_STYLING.EDGES.STROKE_WIDTH,
-            strokeDasharray: (edgeInfo as any).style?.strokeDasharray || undefined,
-          },
-        },
-        labels,
-        data: {
-          ...edgeInfo.data,
-          ...(edgeInfo as any).properties,
-          edgeType: (edgeInfo as any).edgeType || 'data-flow',
-        },
-      };
-
-      graph.addEdge(edgeConfig);
-
-      this.logger.debugComponent('EdgeOperationExecutor', 'Edge created successfully', {
-        edgeId,
-        edgeType: (edgeInfo as any).edgeType,
-        sourceNodeId,
-        targetNodeId,
-      });
-
-      return of(
-        this.createSuccessResult(operation, [edgeId], {
-          edgeId,
-          edgeType: (edgeInfo as any).edgeType,
-          sourceNodeId,
-          targetNodeId,
-          hasLabel: !!(edgeInfo as any).label,
-        }),
-      );
-    } catch (error) {
-      const errorMessage = `Failed to create edge: ${String(error)}`;
-      this.logger.error(errorMessage, { operationId: operation.id, error });
-      return of(this.createFailureResult(operation, errorMessage));
-    }
-  }
-
-  /**
-   * Handle retroactive edge creation where the edge was already created by X6 drag-connect.
-   * Reports success without re-creating the edge.
-   */
-  private _handleRetroactiveCreation(
-    operation: CreateEdgeOperation,
-    edgeId: string,
-  ): OperationResult {
     const { edgeInfo, sourceNodeId, targetNodeId } = operation;
+    const edgeId = edgeInfo.id;
 
-    this.logger.debugComponent(
-      'EdgeOperationExecutor',
-      'Retroactive edge creation - edge already exists',
-      { edgeId },
+    if (operation.metadata?.['retroactive'] !== true || !this.getEdge(context.graph, edgeId)) {
+      return of(this.createFailureResult(operation, `No edge to record: ${edgeId}`));
+    }
+
+    return of(
+      this.createSuccessResult(operation, [edgeId], { edgeId, sourceNodeId, targetNodeId }),
     );
-
-    return this.createSuccessResult(operation, [edgeId], {
-      edgeId,
-      edgeType: (edgeInfo as any).edgeType,
-      sourceNodeId,
-      targetNodeId,
-      hasLabel: !!(edgeInfo as any).label,
-      retroactive: true,
-    });
-  }
-
-  /**
-   * Build edge labels from edgeInfo.
-   * Uses labels directly if available, otherwise creates from legacy label string.
-   */
-  private _buildEdgeLabels(edgeInfo: any): any[] {
-    if (edgeInfo.labels && edgeInfo.labels.length > 0) {
-      return edgeInfo.labels;
-    }
-
-    if (edgeInfo.label) {
-      return [
-        {
-          position: 0.5,
-          attrs: {
-            text: {
-              text: edgeInfo.label,
-              fontSize: edgeInfo.style?.fontSize || DFD_STYLING.DEFAULT_FONT_SIZE,
-              fill: edgeInfo.style?.textColor || DFD_STYLING.EDGES.LABEL_TEXT_COLOR,
-              fontFamily: DFD_STYLING.TEXT_FONT_FAMILY,
-              textAnchor: 'middle',
-              dominantBaseline: 'middle',
-            },
-          },
-        },
-      ];
-    }
-
-    return [];
   }
 
   private executeUpdateEdge(
@@ -270,33 +154,8 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       ]);
     }
 
-    // Handle labels array (from remote operations or history)
-    if (updates.labels !== undefined) {
-      edge.setLabels(updates.labels);
-    }
-
-    // Handle style updates
-    if (updates.style) {
-      if (updates.style.stroke) {
-        edge.setAttrByPath('line/stroke', updates.style.stroke);
-      }
-      if (updates.style.strokeWidth !== undefined) {
-        edge.setAttrByPath('line/strokeWidth', updates.style.strokeWidth);
-      }
-      if (updates.style.strokeDasharray !== undefined) {
-        edge.setAttrByPath('line/strokeDasharray', updates.style.strokeDasharray);
-      }
-    }
-
-    // Handle vertices (edge path) updates
-    if (updates.vertices !== undefined) {
-      edge.setVertices(updates.vertices);
-    }
-
-    // Handle attrs updates (X6-native attributes).
-    // X6's setAttrs deep-merges onto the edge's existing attrs by default.
-    if (updates.attrs) {
-      edge.setAttrs(updates.attrs);
+    if (updates.style?.stroke) {
+      edge.setAttrByPath('line/stroke', updates.style.stroke);
     }
 
     // Handle endpoint updates (may fail if a referenced node is not found)
@@ -307,11 +166,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
     const targetError = this._applyEndpointUpdate(graph, edge, operation, 'target', updates);
     if (targetError) {
       return targetError;
-    }
-
-    // A whole cell (remote operation or history replay) replaces the data.
-    if (updates.data !== undefined) {
-      edge.setData(updates.data, { overwrite: true });
     }
 
     // Handle data properties
@@ -335,13 +189,9 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
   }
 
   /**
-   * Apply a single endpoint (source or target) reassignment to an edge.
-   *
-   * Accepts two mutually-exclusive forms: the flat `<endpoint>NodeId` /
-   * `<endpoint>Port` facade form, which takes precedence, and the
-   * `EdgeInfo`-shaped terminal form (`{ cell, port }`). Returns a failure
-   * result if the referenced node is not found, or null otherwise (including
-   * when the endpoint is not being updated).
+   * Apply a single endpoint (source or target) reassignment to an edge. Returns
+   * a failure result if the referenced node is not found, or null otherwise
+   * (including when the endpoint is not being updated).
    */
   private _applyEndpointUpdate(
     graph: Graph,
@@ -350,22 +200,12 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
     endpoint: 'source' | 'target',
     updates: EdgeUpdates,
   ): OperationResult | null {
-    const flatNodeId = endpoint === 'source' ? updates.sourceNodeId : updates.targetNodeId;
-    const flatPort = endpoint === 'source' ? updates.sourcePort : updates.targetPort;
-    const terminal = endpoint === 'source' ? updates.source : updates.target;
-
-    let cell: string;
-    let port: string | undefined;
-    if (flatNodeId) {
-      cell = flatNodeId;
-      port = flatPort;
-    } else if (terminal) {
-      cell = terminal.cell;
-      port = terminal.port;
-    } else {
+    const terminal = updates[endpoint];
+    if (!terminal) {
       return null;
     }
 
+    const { cell, port } = terminal;
     if (!this.getNode(graph, cell)) {
       return this.createFailureResult(operation, `New ${endpoint} node not found: ${cell}`);
     }
@@ -387,15 +227,11 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
   private _collectChangedProperties(updates: EdgeUpdates): string[] {
     const changed: string[] = [];
 
-    if (updates.label !== undefined || updates.labels !== undefined) changed.push('label');
+    if (updates.label !== undefined) changed.push('label');
     if (updates.style?.stroke) changed.push('stroke');
-    if (updates.style?.strokeWidth !== undefined) changed.push('strokeWidth');
-    if (updates.style?.strokeDasharray !== undefined) changed.push('strokeDasharray');
-    if (updates.vertices !== undefined) changed.push('vertices');
-    if (updates.attrs) changed.push('attrs');
-    if (updates.sourceNodeId || updates.source) changed.push('source');
-    if (updates.targetNodeId || updates.target) changed.push('target');
-    if (updates.data !== undefined || updates.properties) changed.push('properties');
+    if (updates.source) changed.push('source');
+    if (updates.target) changed.push('target');
+    if (updates.properties) changed.push('properties');
 
     return changed;
   }

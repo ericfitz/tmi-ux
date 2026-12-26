@@ -17,6 +17,9 @@ import { AppOperationStateManager } from './app-operation-state-manager.service'
 import { InfraPortStateService } from '../../infrastructure/services/infra-port-state.service';
 import { InfraNodeService } from '../../infrastructure/services/infra-node.service';
 import { InfraEdgeService } from '../../infrastructure/services/infra-edge.service';
+import { partialMock } from '@testing/partial-mock';
+import { InfraX6CoreOperationsService } from '../../infrastructure/services/infra-x6-core-operations.service';
+import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
 
 describe('AppDiagramService', () => {
   let service: AppDiagramService;
@@ -307,13 +310,14 @@ describe('AppDiagramService', () => {
 
     it('should handle edges after nodes', () => {
       const mockCells = [
-        { id: 'node-1', shape: 'process', x: 100, y: 200 },
         {
           id: 'edge-1',
           shape: 'flow',
           source: { cell: 'node-1', port: 'right' },
           target: { cell: 'node-2', port: 'left' },
         },
+        { id: 'node-1', shape: 'process', x: 100, y: 200 },
+        { id: 'node-2', shape: 'process', x: 300, y: 200 },
       ];
 
       const mockNodeConfigService = {
@@ -360,7 +364,8 @@ describe('AppDiagramService', () => {
     describe('stored attributes', () => {
       const nodeConfigService = { getNodePorts: vi.fn(() => ({ items: [] })) };
       const load = (cell: Record<string, unknown>): void => {
-        service.loadDiagramCellsBatch([cell], mockGraph, 'diagram-1', nodeConfigService);
+        const ends = ['a', 'b'].map(id => ({ id, shape: 'process', x: 0, y: 0 }));
+        service.loadDiagramCellsBatch([cell, ...ends], mockGraph, 'diagram-1', nodeConfigService);
       };
       const edge = {
         id: 'edge-1',
@@ -397,6 +402,25 @@ describe('AppDiagramService', () => {
         expect(createdEdge().labels).toEqual([{ attrs: { text: { text: 'Flow' } } }]);
       });
 
+      it('loads only the cell and port of a stored edge end', () => {
+        load({ ...edge, source: { cell: 'a', port: 'right', selector: 'body' } });
+
+        expect(createdEdge().source).toEqual({ cell: 'a', port: 'right' });
+      });
+
+      it('draws an edge only with a router and connector X6 knows, without stored args', () => {
+        load({ ...edge, router: 'one_side', connector: { name: 'rounded', args: { radius: 5 } } });
+        expect(createdEdge()).toMatchObject({ router: 'oneSide', connector: 'rounded' });
+
+        mockInfraEdgeService.createEdge.mockClear();
+        load({
+          ...edge,
+          router: { name: 'constructor' },
+          connector: 'wobbly',
+        });
+        expect(createdEdge()).toMatchObject({ router: 'normal', connector: 'smooth' });
+      });
+
       it('loads only the node attributes of the API schema', () => {
         load({
           id: 'node-1',
@@ -408,6 +432,66 @@ describe('AppDiagramService', () => {
 
         const nodeInfo = mockInfraNodeService.createNodeFromInfo.mock.calls[0][1];
         expect(nodeInfo.attrs).toEqual({ text: { text: 'P' }, body: { stroke: '#111' } });
+      });
+    });
+
+    it('keeps stored port labels on the default port groups, and nothing else', () => {
+      const addNode = vi.fn((_graph: unknown, _config: unknown) => ({ setZIndex: vi.fn() }));
+      const nodeConfiguration = new InfraNodeConfigurationService();
+      // Only the port configuration, history and core operations are used
+      const unused = <T extends object>(): T => partialMock<T>({});
+      const nodeService = new InfraNodeService(
+        mockLogger as unknown as LoggerService,
+        unused(),
+        unused(),
+        unused(),
+        unused(),
+        nodeConfiguration,
+        unused(),
+        unused(),
+        unused(),
+        mockHistoryCoordinator as unknown as AppOperationStateManager,
+        partialMock<InfraX6CoreOperationsService>({ addNode }),
+      );
+      mockInfraNodeService.createNodeFromInfo.mockImplementation((graph, info, options) =>
+        nodeService.createNodeFromInfo(graph, info, options),
+      );
+
+      service.loadDiagramCellsBatch(
+        [
+          {
+            id: 'node-1',
+            shape: 'process',
+            x: 0,
+            y: 0,
+            ports: {
+              groups: { top: { markup: [{ tagName: 'script' }] } },
+              items: [
+                {
+                  id: 'top',
+                  group: 'top',
+                  markup: 'x',
+                  label: { text: 'HTTPS', position: { name: 'inside' }, markup: 'x' },
+                },
+                { id: '__proto__', group: 'top', label: { text: 'not a port of ours' } },
+                null,
+              ],
+            },
+          },
+        ],
+        mockGraph,
+        'diagram-1',
+        nodeConfiguration,
+      );
+
+      expect((addNode.mock.calls[0][1] as { ports: unknown }).ports).toEqual({
+        groups: nodeConfiguration.getNodePorts('process').groups,
+        items: [
+          { id: 'top', group: 'top', label: { text: 'HTTPS', position: { name: 'inside' } } },
+          { id: 'right', group: 'right' },
+          { id: 'bottom', group: 'bottom' },
+          { id: 'left', group: 'left' },
+        ],
       });
     });
 
@@ -490,6 +574,7 @@ describe('AppDiagramService', () => {
     });
 
     it('should classify cells with non-nil source/target as edges regardless of shape', () => {
+      mockInfraNodeService.createNodeFromInfo.mockReturnValue({ setZIndex: vi.fn() });
       const mislabeledEdge = {
         id: 'edge-1',
         shape: 'actor',
@@ -503,14 +588,15 @@ describe('AppDiagramService', () => {
       mockInfraEdgeService.createEdge.mockReturnValue(mockEdgeCell);
 
       service.loadDiagramCellsBatch(
-        [mislabeledEdge],
+        [mislabeledEdge, ...['node-a', 'node-b'].map(id => ({ id, shape: 'process' }))],
         mockGraph,
         'diagram-1',
         mockNodeConfigService,
       );
 
       expect(mockInfraEdgeService.createEdge).toHaveBeenCalled();
-      expect(mockInfraNodeService.createNodeFromInfo).not.toHaveBeenCalled();
+      const nodeIds = mockInfraNodeService.createNodeFromInfo.mock.calls.map(call => call[1].id);
+      expect(nodeIds).toEqual(['node-a', 'node-b']);
     });
 
     it('should preserve valid attrs when present', () => {
@@ -591,10 +677,11 @@ describe('AppDiagramService', () => {
         edge('to-unaddable', 'unaddable', 'n'),
         edge('bad-edge', 'n', 'n'),
         edge('good', 'n', 'n'),
+        edge('to-absent', 'n', 'absent'),
       ]);
 
       expect(failed.sort()).toEqual(
-        ['n', 'bad-edge', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
+        ['n', 'bad-edge', 'to-absent', 'to-unaddable', 'to-unknown', 'unaddable', 'unknown'].sort(),
       );
     });
   });

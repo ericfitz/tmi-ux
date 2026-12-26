@@ -34,7 +34,11 @@ import {
 } from '@antv/x6';
 
 import { IGraphAdapter } from '../interfaces/graph-adapter.interface';
-import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
+import {
+  DFD_STYLING,
+  DFD_STYLING_HELPERS,
+  MAX_LABEL_LENGTH,
+} from '../../constants/styling-constants';
 import { DiagramNode } from '../../domain/value-objects/diagram-node';
 import { DiagramEdge } from '../../domain/value-objects/diagram-edge';
 import { Point } from '../../domain/value-objects/point';
@@ -79,11 +83,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   // Event subjects
   private readonly _nodeAdded$ = new Subject<Node>();
   private readonly _nodeRemoved$ = new Subject<{ nodeId: string; node: Node }>();
-  private readonly _nodeInfoChanged$ = new Subject<{
-    nodeId: string;
-    newData: Record<string, unknown>;
-    oldData: Record<string, unknown>;
-  }>();
   private readonly _edgeAdded$ = new Subject<Edge>();
   private readonly _edgeRemoved$ = new Subject<{ edgeId: string; edge: Edge }>();
   private readonly _selectionChanged$ = new Subject<{ selected: string[]; deselected: string[] }>();
@@ -150,17 +149,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    */
   get nodeRemoved$(): Observable<{ nodeId: string; node: Node }> {
     return this._nodeRemoved$.asObservable();
-  }
-
-  /**
-   * Observable for node data change events (immediate, non-debounced)
-   */
-  get nodeInfoChanged$(): Observable<{
-    nodeId: string;
-    newData: Record<string, unknown>;
-    oldData: Record<string, unknown>;
-  }> {
-    return this._nodeInfoChanged$.asObservable();
   }
 
   /**
@@ -403,7 +391,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
               line: {
                 stroke: DFD_STYLING.EDGES.DEFAULT_STROKE,
                 strokeWidth: DFD_STYLING.EDGES.DEFAULT_STROKE_WIDTH,
-                targetMarker: 'block',
+                // As an object, so it is saved: a string marker is dropped on save
+                targetMarker: {
+                  name: DFD_STYLING.EDGES.TARGET_MARKER.NAME,
+                  size: DFD_STYLING.EDGES.TARGET_MARKER.SIZE,
+                },
               },
             },
             labels: [
@@ -1027,13 +1019,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Get the initial position of a node when drag started
-   */
-  getInitialNodePosition(nodeId: string): Point | null {
-    return this._keyboardHandler.getInitialNodePosition(nodeId);
-  }
-
-  /**
    * Public method to validate and correct z-order - can be called externally
    */
   validateAndCorrectZOrder(): void {
@@ -1082,29 +1067,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
           oldParentId,
           newParentId,
         });
-      },
-    );
-
-    // Node data changes (for label edits, etc.)
-    this._graph.on(
-      'cell:change:data',
-      ({
-        cell,
-        current,
-        previous,
-      }: {
-        cell: Cell;
-        current?: Record<string, unknown>;
-        previous?: Record<string, unknown>;
-      }) => {
-        if (cell.isNode() && current && previous) {
-          // Emit immediate event for UI responsiveness
-          this._nodeInfoChanged$.next({
-            nodeId: cell.id,
-            newData: current,
-            oldData: previous,
-          });
-        }
       },
     );
 
@@ -1322,13 +1284,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Inject node service into selection adapter (called externally to avoid circular dependency)
-   */
-  injectNodeService(nodeService: any): void {
-    this._selectionAdapter.setNodeService(nodeService);
-  }
-
-  /**
    * Setup selection event handlers - delegates to InfraX6SelectionAdapter
    */
   private _setupSelectionEvents(): void {
@@ -1501,6 +1456,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Create a custom textarea element to support multiline text
     const textarea = document.createElement('textarea');
     textarea.value = this.getCellLabel(cell);
+    textarea.maxLength = MAX_LABEL_LENGTH;
     textarea.className = 'x6-custom-label-editor';
     textarea.setAttribute('data-testid', 'dfd-label-editor');
     textarea.style.cssText = `

@@ -16,6 +16,7 @@
       <mat-label>{{ 'dfd.portLabel.textLabel' | transloco }}</mat-label>
       <input
         matInput
+        [maxlength]="maxLabelLength"
         [ngModel]="labelText"
         (ngModelChange)="onTextChange($event)"
         [placeholder]="'dfd.portLabel.textPlaceholder' | transloco"

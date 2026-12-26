@@ -77,9 +77,6 @@ export class AppDfdFacade {
   initializeGraphAdapter(containerElement: HTMLElement): void {
     this.logger.debugComponent('AppDfdFacade', 'Initializing graph adapter');
     this.infraX6GraphAdapter.initialize(containerElement);
-
-    // Inject node service into selection adapter to avoid circular dependency
-    this.infraX6GraphAdapter.injectNodeService(this.infraNodeService);
   }
 
   /**
@@ -749,40 +746,10 @@ export class AppDfdFacade {
     },
     diagramId: string,
   ): Observable<void> {
-    const graph = this.infraX6GraphAdapter.getGraph();
-
-    if (reconnection.changeType === 'source') {
-      return this._handleEdgeReconnectionSource(reconnection, graph, diagramId);
-    } else {
-      return this._handleEdgeReconnectionTarget(reconnection, graph, diagramId);
-    }
-  }
-
-  /**
-   * Handle edge source reconnection
-   */
-  private _handleEdgeReconnectionSource(
-    reconnection: {
-      edgeId: string;
-      oldNodeId: string | undefined;
-      oldPortId: string | undefined;
-      newNodeId: string | undefined;
-      newPortId: string | undefined;
-    },
-    graph: any,
-    diagramId: string,
-  ): Observable<void> {
-    this.logger.debugComponent(
-      'AppDfdFacade',
-      'Creating UpdateEdgeOperation for source reconnection',
-      {
-        edgeId: reconnection.edgeId,
-        oldNodeId: reconnection.oldNodeId,
-        oldPortId: reconnection.oldPortId,
-        newNodeId: reconnection.newNodeId,
-        newPortId: reconnection.newPortId,
-      },
-    );
+    const { edgeId, changeType } = reconnection;
+    this.logger.debugComponent('AppDfdFacade', 'Creating UpdateEdgeOperation for reconnection', {
+      ...reconnection,
+    });
 
     const operation: any = {
       id: `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -790,9 +757,9 @@ export class AppDfdFacade {
       source: 'user-interaction',
       timestamp: Date.now(),
       priority: 'normal',
-      edgeId: reconnection.edgeId,
+      edgeId,
       updates: {
-        source: {
+        [changeType]: {
           cell: reconnection.newNodeId,
           port: reconnection.newPortId,
         },
@@ -800,7 +767,7 @@ export class AppDfdFacade {
     };
 
     const context: OperationContext = {
-      graph,
+      graph: this.infraX6GraphAdapter.getGraph(),
       diagramId,
       threatModelId: '',
       providerId: '',
@@ -811,89 +778,15 @@ export class AppDfdFacade {
     return this.graphOperationManager.execute(operation, context).pipe(
       tap(result => {
         if (!result.success) {
-          this.logger.error('Failed to record edge source reconnection in history', {
-            edgeId: reconnection.edgeId,
+          this.logger.error(`Failed to record edge ${changeType} reconnection in history`, {
+            edgeId,
             error: result.error,
           });
         } else {
-          this.logger.debugComponent(
-            'AppDfdFacade',
-            'Edge source reconnection recorded in history',
-            {
-              edgeId: reconnection.edgeId,
-            },
-          );
-        }
-      }),
-      map(() => undefined),
-    );
-  }
-
-  /**
-   * Handle edge target reconnection
-   */
-  private _handleEdgeReconnectionTarget(
-    reconnection: {
-      edgeId: string;
-      oldNodeId: string | undefined;
-      oldPortId: string | undefined;
-      newNodeId: string | undefined;
-      newPortId: string | undefined;
-    },
-    graph: any,
-    diagramId: string,
-  ): Observable<void> {
-    this.logger.debugComponent(
-      'AppDfdFacade',
-      'Creating UpdateEdgeOperation for target reconnection',
-      {
-        edgeId: reconnection.edgeId,
-        oldNodeId: reconnection.oldNodeId,
-        oldPortId: reconnection.oldPortId,
-        newNodeId: reconnection.newNodeId,
-        newPortId: reconnection.newPortId,
-      },
-    );
-
-    const operation: any = {
-      id: `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      type: 'update-edge',
-      source: 'user-interaction',
-      timestamp: Date.now(),
-      priority: 'normal',
-      edgeId: reconnection.edgeId,
-      updates: {
-        target: {
-          cell: reconnection.newNodeId,
-          port: reconnection.newPortId,
-        },
-      },
-    };
-
-    const context: OperationContext = {
-      graph,
-      diagramId,
-      threatModelId: '',
-      providerId: '',
-      isCollaborating: false,
-      permissions: [],
-    };
-
-    return this.graphOperationManager.execute(operation, context).pipe(
-      tap(result => {
-        if (!result.success) {
-          this.logger.error('Failed to record edge target reconnection in history', {
-            edgeId: reconnection.edgeId,
-            error: result.error,
+          this.logger.debugComponent('AppDfdFacade', 'Edge reconnection recorded in history', {
+            edgeId,
+            changeType,
           });
-        } else {
-          this.logger.debugComponent(
-            'AppDfdFacade',
-            'Edge target reconnection recorded in history',
-            {
-              edgeId: reconnection.edgeId,
-            },
-          );
         }
       }),
       map(() => undefined),

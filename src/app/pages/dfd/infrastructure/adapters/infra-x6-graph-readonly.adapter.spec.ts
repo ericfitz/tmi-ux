@@ -9,7 +9,7 @@ import '@angular/compiler';
 import '../../../../../testing/x6-jsdom';
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { Graph } from '@antv/x6';
+import { Edge, Graph } from '@antv/x6';
 import { InfraX6GraphAdapter } from './infra-x6-graph.adapter';
 import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
@@ -59,7 +59,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
       setResizingEnabled: vi.fn(),
       restoreCellTools: vi.fn(),
       initializePlugins: vi.fn(),
-      setNodeService: vi.fn(),
       setPortStateManager: vi.fn(),
     };
     mockKeyboardHandler = {
@@ -103,6 +102,35 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         // Ignore cleanup errors
       }
     }
+  });
+
+  it('creates a hand-drawn edge with the arrowhead that is saved and loaded', () => {
+    Object.assign(adapter as unknown as Record<string, unknown>, {
+      _setupPlugins: vi.fn(),
+      _setupEventListeners: vi.fn(),
+      _scheduleInitialResize: vi.fn(),
+      _x6EventLogger: null,
+      _embeddingAdapter: { initializeEmbedding: vi.fn() },
+      _tooltipAdapter: { initialize: vi.fn(), dispose: vi.fn() },
+      _dfdValidation: { getLocalizedFlowLabel: () => 'Flow' },
+    });
+    adapter['_graph'] = null;
+    adapter.initialize(container);
+    graph = adapter.getGraph();
+
+    const edge = (graph.options.connecting.createEdge as () => Edge).call(graph);
+
+    expect(edge.getAttrByPath('line/targetMarker')).toEqual({ name: 'classic', size: 8 });
+  });
+
+  it('limits the node and edge label to the length the API accepts', () => {
+    const node = graph.addNode({ shape: 'rect', x: 0, y: 0, width: 80, height: 40 });
+
+    adapter.startLabelEditing(node, new MouseEvent('dblclick'));
+
+    const editor = document.querySelector('textarea');
+    expect(editor?.maxLength).toBe(256);
+    editor?.remove();
   });
 
   describe('setReadOnlyMode()', () => {
@@ -189,7 +217,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         mockLogger,
         partialMock({}),
         partialMock<AppOperationStateManager>({ executeVisualEffect: vi.fn() }),
-        partialMock({}),
         partialMock({}),
       );
       for (const name of ['initializePlugins', 'setResizingEnabled'] as const) {

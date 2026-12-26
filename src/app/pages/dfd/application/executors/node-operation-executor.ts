@@ -7,13 +7,10 @@
  * - Deleting nodes and handling connected edges
  */
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { InfraNodeService } from '../../infrastructure/services/infra-node.service';
-import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
-import { NodeInfo } from '../../domain/value-objects/node-info';
-import { getX6ShapeForNodeType } from '../../infrastructure/adapters/infra-x6-shape-definitions';
 import {
   GraphOperation,
   OperationResult,
@@ -67,114 +64,36 @@ export class NodeOperationExecutor implements OperationExecutor {
   }
 
   /**
-   * Create a new node on the graph
+   * Record a node that X6 has already added: completing the operation is what
+   * puts it in history.
    */
   private _createNode(
     operation: CreateNodeOperation,
     context: OperationContext,
   ): Observable<OperationResult> {
-    try {
-      const { nodeData } = operation;
-      const { graph } = context;
+    const { id: nodeId, nodeType, position, size } = operation.nodeData;
 
-      // Validate required fields (before applying defaults)
-      const validationError = this._validateNodeData(nodeData);
-      if (validationError) {
-        return throwError(() => new Error(`Node validation failed: ${validationError}`));
-      }
-
-      // Generate node ID if not provided
-      const nodeId = nodeData.id || this._generateNodeId();
-
-      // Check if this is a retroactive operation (node already exists)
-      const existingNode = graph.getCellById(nodeId);
-      const isRetroactive = operation.metadata?.['retroactive'] === true;
-
-      if (existingNode && isRetroactive) {
-        // Node already exists (created by X6 or user interaction), nothing to add
-        this.logger.debugComponent(
-          'NodeOperationExecutor',
-          'Retroactive node creation - node already exists',
-          {
-            nodeId,
-          },
-        );
-
-        return of({
-          success: true,
-          operationType: 'create-node',
-          affectedCellIds: [nodeId],
-          timestamp: Date.now(),
-          metadata: {
-            nodeId,
-            nodeType: nodeData.nodeType,
-            position: nodeData.position,
-            size: nodeData.size,
-            retroactive: true,
-          },
-        });
-      }
-
-      // Normal node creation (not retroactive)
-      if (existingNode) {
-        const error = `Node already exists: ${nodeId}`;
-        this.logger.warn(error);
-        return of({
-          success: false,
-          operationType: 'create-node',
-          affectedCellIds: [],
-          timestamp: Date.now(),
-          error,
-        });
-      }
-
-      // Apply default values for missing properties
-      const finalNodeData = this._applyNodeDefaults(nodeData);
-
-      // Create node configuration for X6
-      const nodeConfig = this._buildNodeConfig(nodeId, finalNodeData);
-
-      // Add node to graph
-      const addedNode = graph.addNode(nodeConfig);
-
-      // Use the actual node ID from the added node (in case the graph modifies it)
-      const actualNodeId = addedNode.id || nodeId;
-
-      // Apply CSS classes if specified
-      if (finalNodeData.style?.['cssClass']) {
-        // Note: addCssClass method might not exist on X6 nodes, skip for now
-        // addedNode.addCssClass(finalNodeData.style['cssClass']);
-      }
-
-      this.logger.debugComponent('NodeOperationExecutor', 'Node created successfully', {
-        nodeId: actualNodeId,
-        nodeType: finalNodeData.nodeType,
-        position: finalNodeData.position,
-      });
-
-      return of({
-        success: true,
-        operationType: 'create-node',
-        affectedCellIds: [actualNodeId],
-        timestamp: Date.now(),
-        metadata: {
-          nodeId: actualNodeId,
-          nodeType: finalNodeData.nodeType,
-          position: finalNodeData.position,
-          size: finalNodeData.size,
-        },
-      });
-    } catch (error) {
-      this.logger.error('Failed to create node', { error, operation });
-
+    if (
+      operation.metadata?.['retroactive'] !== true ||
+      !nodeId ||
+      !context.graph.getCellById(nodeId)
+    ) {
       return of({
         success: false,
         operationType: 'create-node',
         affectedCellIds: [],
         timestamp: Date.now(),
-        error: `Failed to create node: ${getErrorMessage(error)}`,
+        error: `No node to record: ${nodeId}`,
       });
     }
+
+    return of({
+      success: true,
+      operationType: 'create-node',
+      affectedCellIds: [nodeId],
+      timestamp: Date.now(),
+      metadata: { nodeId, nodeType, position, size },
+    });
   }
 
   /**
@@ -331,111 +250,6 @@ export class NodeOperationExecutor implements OperationExecutor {
   }
 
   /**
-   * Generate a unique node ID
-   */
-  private _generateNodeId(): string {
-    return `node-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-  }
-
-  /**
-   * Apply default values to node data
-   */
-  private _applyNodeDefaults(nodeData: NodeData): NodeData {
-    // Get node-type-specific default dimensions
-    const defaultSize = this._getDefaultSizeForNodeType(nodeData.nodeType);
-    const defaultLabel = this._getDefaultLabelForNodeType(nodeData.nodeType);
-
-    return {
-      nodeType: nodeData.nodeType,
-      id: nodeData.id,
-      position: nodeData.position || { x: 100, y: 100 },
-      size: nodeData.size || defaultSize,
-      label: nodeData.label || defaultLabel,
-      style: {
-        fill: DFD_STYLING.NODES.FILL,
-        stroke: DFD_STYLING.NODES.STROKE,
-        strokeWidth: DFD_STYLING.NODES.STROKE_WIDTH,
-        fontSize: DFD_STYLING.DEFAULT_FONT_SIZE,
-        textColor: DFD_STYLING.NODES.LABEL_TEXT_COLOR,
-        ...nodeData.style,
-      },
-      properties: nodeData.properties || {},
-    };
-  }
-
-  /**
-   * Build X6 node configuration
-   */
-  private _buildNodeConfig(nodeId: string, nodeData: NodeData): any {
-    // Check if style contains full X6 attrs (from history/undo-redo)
-    // If it has nested objects with body/text (or legacy label), it's the full attrs structure
-    const hasFullAttrs =
-      nodeData.style &&
-      (nodeData.style['body'] || nodeData.style['text'] || nodeData.style['label']);
-
-    // Check if properties contains full cell.data (from history/undo-redo)
-    // Properties from history will have the full data structure stored
-    const hasFullData = nodeData.properties && nodeData.properties['data'];
-
-    const config = {
-      id: nodeId,
-      shape: this._getShapeForNodeType(nodeData.nodeType),
-      x: nodeData.position!.x,
-      y: nodeData.position!.y,
-      width: nodeData.size!.width,
-      height: nodeData.size!.height,
-      // Use full attrs if available (from history), otherwise build from individual properties
-      attrs: hasFullAttrs
-        ? nodeData.style
-        : {
-            body: {
-              fill: nodeData.style!['fill'],
-              stroke: nodeData.style!['stroke'],
-              strokeWidth: nodeData.style!['strokeWidth'],
-            },
-            text: {
-              text: nodeData.label,
-              fontSize: nodeData.style!['fontSize'],
-              fill: nodeData.style!['textColor'],
-            },
-          },
-      // Use full data if available (from history), otherwise build from nodeType and properties
-      data: hasFullData
-        ? nodeData.properties['data']
-        : {
-            nodeType: nodeData.nodeType,
-            ...nodeData.properties,
-          },
-    };
-
-    return config;
-  }
-
-  /**
-   * Get X6 shape name for node type
-   */
-  private _getShapeForNodeType(nodeType: string): string {
-    // Use the centralized shape mapping function that handles all custom shapes
-    return getX6ShapeForNodeType(nodeType);
-  }
-
-  /**
-   * Get default size for node type to match InfraNodeService dimensions
-   */
-  private _getDefaultSizeForNodeType(nodeType: string): { width: number; height: number } {
-    return DFD_STYLING_HELPERS.getDefaultDimensions(
-      nodeType as 'actor' | 'process' | 'store' | 'security-boundary' | 'text-box',
-    );
-  }
-
-  /**
-   * Get default label for node type
-   */
-  private _getDefaultLabelForNodeType(nodeType: string): string {
-    return NodeInfo.getDefaultLabel(nodeType);
-  }
-
-  /**
    * Apply updates to a node and return the list of changed property names.
    */
   private _applyNodeUpdates(node: any, updates: Partial<NodeData>): string[] {
@@ -456,8 +270,13 @@ export class NodeOperationExecutor implements OperationExecutor {
       changed.push('label');
     }
 
-    if (updates.style) {
-      this._applyNodeStyleUpdates(node, updates.style, changed);
+    if (updates.style?.['fill']) {
+      node.setAttrByPath('body/fill', updates.style['fill']);
+      changed.push('fill');
+    }
+    if (updates.style?.['stroke']) {
+      node.setAttrByPath('body/stroke', updates.style['stroke']);
+      changed.push('stroke');
     }
 
     if (updates.properties) {
@@ -481,61 +300,5 @@ export class NodeOperationExecutor implements OperationExecutor {
     }
 
     return changed;
-  }
-
-  /**
-   * Apply individual style property updates to a node.
-   */
-  private _applyNodeStyleUpdates(node: any, style: Record<string, any>, changed: string[]): void {
-    if (style['fill']) {
-      node.setAttrByPath('body/fill', style['fill']);
-      changed.push('fill');
-    }
-    if (style['stroke']) {
-      node.setAttrByPath('body/stroke', style['stroke']);
-      changed.push('stroke');
-    }
-    if (style['strokeWidth'] !== undefined) {
-      node.setAttrByPath('body/strokeWidth', style['strokeWidth']);
-      changed.push('strokeWidth');
-    }
-    if (style['fontSize'] !== undefined) {
-      node.setAttrByPath('text/fontSize', style['fontSize']);
-      changed.push('fontSize');
-    }
-    if (style['textColor']) {
-      node.setAttrByPath('text/fill', style['textColor']);
-      changed.push('textColor');
-    }
-  }
-
-  /**
-   * Validate node data for required fields
-   */
-  private _validateNodeData(nodeData: NodeData): string | null {
-    if (!nodeData.nodeType) {
-      return 'nodeType is required';
-    }
-
-    // Check if position was explicitly set to undefined (invalid) vs not provided at all (valid, use defaults)
-    if (
-      Object.prototype.hasOwnProperty.call(nodeData, 'position') &&
-      nodeData.position === undefined
-    ) {
-      return 'position is required';
-    }
-
-    if (
-      nodeData.position &&
-      (nodeData.position.x === undefined || nodeData.position.y === undefined)
-    ) {
-      return 'position must have x and y coordinates';
-    }
-
-    if (nodeData.size && (nodeData.size.width <= 0 || nodeData.size.height <= 0)) {
-      return 'size must have positive width and height';
-    }
-
-    return null; // No validation errors
   }
 }

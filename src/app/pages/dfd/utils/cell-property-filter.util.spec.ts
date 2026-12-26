@@ -5,7 +5,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   sanitizeCell,
-  sanitizeCells,
   sanitizeCellForApi,
   sanitizeCellsForApi,
   isEdgeShape,
@@ -229,37 +228,6 @@ describe('Cell Property Filter Utility', () => {
       // Sanitized should not
       expect(sanitized['zIndex']).toBeUndefined();
       expect(sanitized.attrs?.['body']?.filter).toBeUndefined();
-    });
-  });
-
-  describe('sanitizeCells()', () => {
-    it('should sanitize all cells in an array', () => {
-      const cells: Cell[] = [
-        {
-          id: 'node1',
-          shape: 'rect',
-          zIndex: 1,
-          tools: [{ name: 'button-remove' }],
-        },
-        {
-          id: 'node2',
-          shape: 'rect',
-          zIndex: 2,
-          attrs: {
-            body: {
-              filter: 'blur(5px)',
-            },
-          },
-        },
-      ];
-
-      const sanitized = sanitizeCells(cells) as TestCell[];
-
-      expect(sanitized).toHaveLength(2);
-      expect(sanitized[0]['zIndex']).toBeUndefined();
-      expect(sanitized[0]['tools']).toBeUndefined();
-      expect(sanitized[1]['zIndex']).toBeUndefined();
-      expect(sanitized[1].attrs?.['body']?.filter).toBeUndefined();
     });
   });
 

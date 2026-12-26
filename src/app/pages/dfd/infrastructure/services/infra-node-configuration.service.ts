@@ -3,6 +3,23 @@ import type { NodeMetadata } from '@antv/x6';
 import { NodeTypeInfo } from '../../utils/x6-cell-extensions';
 import { getX6ShapeForNodeType } from '../adapters/infra-x6-shape-definitions';
 import { DFD_STYLING } from '../../constants/styling-constants';
+import type { PortLabelPosition } from '../../presentation/components/port-label-popover/port-label-popover.component';
+
+const PORT_LABEL_POSITIONS: readonly string[] = [
+  'outside',
+  'inside',
+  'top',
+  'bottom',
+  'left',
+  'right',
+] satisfies PortLabelPosition[];
+
+/** The parts of a stored or remote port item that are read; its values are untrusted. */
+export interface UntrustedPort {
+  id?: string;
+  group?: string;
+  label?: { text?: string; position?: unknown };
+}
 
 /**
  * Node attributes configuration interface
@@ -25,7 +42,11 @@ type X6PortsMetadata = Exclude<NonNullable<NodeMetadata['ports']>, readonly unkn
  */
 export interface PortConfiguration {
   groups: NonNullable<X6PortsMetadata['groups']>;
-  items: Array<{ group: string; id?: string }>;
+  items: Array<{
+    group: string;
+    id?: string;
+    label?: { text: string; position?: { name: string } };
+  }>;
 }
 
 /**
@@ -183,6 +204,30 @@ export class InfraNodeConfigurationService {
         { group: 'bottom', id: 'bottom' },
         { group: 'left', id: 'left' },
       ],
+    };
+  }
+
+  /**
+   * This client's own ports for the node type, with the labels of port items from
+   * outside this client. Nothing else of them may reach X6, which renders
+   * cell-supplied markup and `html` attrs as they are.
+   */
+  getNodePortsWithItems(nodeType: string, items: UntrustedPort[]): PortConfiguration {
+    const { groups, items: ownItems } = this.getNodePorts(nodeType);
+    return {
+      groups,
+      items: ownItems.map(own => {
+        const label = items.find(item => item?.id === own.id)?.label;
+        if (!label?.text) return own;
+        const position = (label.position as { name?: string } | undefined)?.name ?? '';
+        return {
+          ...own,
+          label: {
+            text: String(label.text),
+            ...(PORT_LABEL_POSITIONS.includes(position) && { position: { name: position } }),
+          },
+        };
+      }),
     };
   }
 

@@ -53,10 +53,8 @@ import {
   OperationContext,
   OperationResult,
   OperationCompletedEvent,
-  CreateNodeOperation,
   UpdateNodeOperation,
   UpdateEdgeOperation,
-  NodeData,
 } from '../../types/graph-operation.types';
 import { HistoryOperationType } from '../../types/history.types';
 import { normalizeCells } from '../../utils/cell-normalization.util';
@@ -734,12 +732,8 @@ export class AppDfdOrchestrator implements OnDestroy {
   /**
    * High-level user actions
    */
-  addNode(nodeData: NodeData): Observable<OperationResult>;
-  addNode(nodeType: string, position?: { x: number; y: number }): Observable<OperationResult>;
-  addNode(
-    nodeDataOrType: NodeData | string,
-    position?: { x: number; y: number },
-  ): Observable<OperationResult> {
+  addNode(type: string): Observable<OperationResult> {
+    const nodeType = type as NodeType;
     if (!this._operationContext) {
       return throwError(() => new Error('DFD system not initialized'));
     }
@@ -753,105 +747,39 @@ export class AppDfdOrchestrator implements OnDestroy {
     }
 
     try {
-      if (typeof nodeDataOrType === 'string') {
-        // Handle the (nodeType, position) signature - use InfraNodeService for intelligent positioning
-        const nodeType = nodeDataOrType as NodeType;
+      return this.dfdInfrastructure.createNodeWithIntelligentPositioning(nodeType, true).pipe(
+        map(({ nodeId }) => {
+          // History is recorded by the retroactive handleNodeAdded handler
+          // (triggered by X6's node:added event) — no explicit addHistoryEntry needed here
 
-        // Use InfraNodeService's intelligent positioning algorithm if no position provided
-        if (!position) {
-          this.logger.debugComponent(
-            'AppDfdOrchestrator',
-            'Using InfraNodeService intelligent positioning for node creation',
-            {
-              nodeType,
-            },
-          );
-
-          return this.dfdInfrastructure.createNodeWithIntelligentPositioning(nodeType, true).pipe(
-            map(({ nodeId }) => {
-              // History is recorded by the retroactive handleNodeAdded handler
-              // (triggered by X6's node:added event) — no explicit addHistoryEntry needed here
-
-              return {
-                success: true,
-                operationId: `create-node-${Date.now()}`,
-                operationType: 'create-node' as const,
-                affectedCellIds: [nodeId],
-                timestamp: Date.now(),
-                metadata: {
-                  nodeType,
-                  usedIntelligentPositioning: true,
-                  method: 'AppDfdFacade.createNodeWithIntelligentPositioning',
-                },
-              };
-            }),
-            catchError(error => {
-              this.logger.error('AppDfdFacade node creation failed', {
-                error,
-                nodeType,
-              });
-              return of({
-                success: false,
-                operationId: `create-node-${Date.now()}`,
-                operationType: 'create-node' as const,
-                affectedCellIds: [],
-                timestamp: Date.now(),
-                error: `AppDfdFacade creation failed: ${error.message}`,
-              });
-            }),
-          );
-        } else {
-          // Position provided - fall back to operation manager for explicit positioning
-          const nodeData: NodeData = {
-            nodeType: nodeType,
-            position,
-            size: { width: 120, height: 60 },
-            label: nodeType,
-            style: {},
-            properties: {},
-          };
-
-          const operation: CreateNodeOperation = {
-            id: `create-node-${Date.now()}`,
-            type: 'create-node',
-            source: 'user-interaction',
-            priority: 'normal',
+          return {
+            success: true,
+            operationId: `create-node-${Date.now()}`,
+            operationType: 'create-node' as const,
+            affectedCellIds: [nodeId],
             timestamp: Date.now(),
-            nodeData,
-          };
-
-          this.logger.debugComponent(
-            'AppDfdOrchestrator',
-            'Using AppGraphOperationManager for explicit positioning',
-            {
+            metadata: {
               nodeType,
-              position,
+              usedIntelligentPositioning: true,
+              method: 'AppDfdFacade.createNodeWithIntelligentPositioning',
             },
-          );
-
-          return this.executeOperation(operation);
-        }
-      } else {
-        // Handle the NodeData signature - fall back to operation manager
-        const operation: CreateNodeOperation = {
-          id: `create-node-${Date.now()}`,
-          type: 'create-node',
-          source: 'user-interaction',
-          priority: 'normal',
-          timestamp: Date.now(),
-          nodeData: nodeDataOrType,
-        };
-
-        this.logger.debugComponent(
-          'AppDfdOrchestrator',
-          'Using AppGraphOperationManager for NodeData signature',
-          {
-            nodeType: nodeDataOrType.nodeType,
-          },
-        );
-
-        return this.executeOperation(operation);
-      }
+          };
+        }),
+        catchError(error => {
+          this.logger.error('AppDfdFacade node creation failed', {
+            error,
+            nodeType,
+          });
+          return of({
+            success: false,
+            operationId: `create-node-${Date.now()}`,
+            operationType: 'create-node' as const,
+            affectedCellIds: [],
+            timestamp: Date.now(),
+            error: `AppDfdFacade creation failed: ${error.message}`,
+          });
+        }),
+      );
     } catch (error) {
       this.logger.error('Error in addNode method', { error });
       return of({
@@ -1426,7 +1354,6 @@ export class AppDfdOrchestrator implements OnDestroy {
       'update-edge': cellCount > 1 ? `Update ${cellCount} Edges` : 'Update Edge',
       'delete-edge': cellCount > 1 ? `Delete ${cellCount} Edges` : 'Delete Edge',
       'batch-operation': `Batch Operation (${cellCount} items)`,
-      'load-diagram': 'Load Diagram',
     };
 
     return typeMap[operation.type] || `${operation.type} (${cellCount} items)`;
@@ -1494,7 +1421,6 @@ export class AppDfdOrchestrator implements OnDestroy {
       'update-edge': 'change-properties',
       'delete-edge': 'delete',
       'batch-operation': 'batch',
-      'load-diagram': 'batch', // Load is essentially a batch of adds
     };
 
     return typeMap[operation.type] || 'change-properties';

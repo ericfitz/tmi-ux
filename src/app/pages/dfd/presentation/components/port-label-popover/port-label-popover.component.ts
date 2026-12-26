@@ -30,6 +30,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { TranslocoModule } from '@jsverse/transloco';
 import { COMMON_IMPORTS } from '@app/shared/imports';
+import { MAX_LABEL_LENGTH } from '../../../constants/styling-constants';
 
 /** Port label position options supported by X6 */
 export type PortLabelPosition = 'outside' | 'inside' | 'top' | 'bottom' | 'left' | 'right';
@@ -86,6 +87,7 @@ export class PortLabelPopoverComponent implements OnInit, OnDestroy {
   @Output() labelChanged = new EventEmitter<PortLabelChangeEvent>();
   @Output() closed = new EventEmitter<void>();
 
+  readonly maxLabelLength = MAX_LABEL_LENGTH;
   labelText = '';
   labelPosition: PortLabelPosition = DEFAULT_PORT_LABEL_POSITION;
 

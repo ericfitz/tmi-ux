@@ -18,6 +18,7 @@ import {
   isEdgeShape,
   sanitizeCellForApi,
   CANONICAL_EDGE_SHAPE,
+  toX6EdgeStyle,
 } from '../../utils/cell-property-filter.util';
 
 /**
@@ -347,6 +348,9 @@ export class AppDiagramService {
         this.logger.debugComponent('DfdDiagram', 'Adding edges to graph', {
           edgeCount: edges.length,
         });
+        const loadedNodeIds = new Set<unknown>(
+          nodes.map(node => node.id).filter(id => !failedCellIds.has(id)),
+        );
         edges.forEach((edgeConfig, index) => {
           try {
             this.logger.debugComponent('DfdDiagram', `Adding edge ${index + 1}/${edges.length}`, {
@@ -355,12 +359,12 @@ export class AppDiagramService {
               target: edgeConfig.target?.cell,
             });
 
-            // X6 would add the edge anyway, attached to nothing
-            const lostEnd = [edgeConfig.source?.cell, edgeConfig.target?.cell].find(id =>
-              failedCellIds.has(id),
+            // X6 would add the edge anyway, and then fail to draw it and anything after it
+            const lostEnd = [edgeConfig.source?.cell, edgeConfig.target?.cell].find(
+              id => !loadedNodeIds.has(id),
             );
             if (lostEnd !== undefined) {
-              throw new Error(`Edge end node did not load: ${lostEnd}`);
+              throw new Error(`Edge end node is not in the graph: ${lostEnd}`);
             }
 
             // Convert X6 config to EdgeInfo domain object
@@ -458,7 +462,8 @@ export class AppDiagramService {
    * Convert mock node data to proper X6 format
    */
   private convertMockNodeToX6Format(storedCell: any, infraNodeConfigurationService: any): any {
-    const mockCell = { ...storedCell, attrs: sanitizeCellForApi(storedCell, this.logger).attrs };
+    const { attrs, ports } = sanitizeCellForApi(storedCell, this.logger);
+    const mockCell = { ...storedCell, attrs, ports };
     const nodeType = mockCell.shape;
     const x6Shape = getX6ShapeForNodeType(nodeType);
     // An empty string is a label the user chose, so only a missing one falls back
@@ -608,11 +613,13 @@ export class AppDiagramService {
    * Convert mock edge data to proper X6 format
    */
   private convertMockEdgeToX6Format(storedCell: any): any {
-    const { attrs, labels, vertices, router, connector } = sanitizeCellForApi(
+    const filtered = sanitizeCellForApi(
       { ...storedCell, shape: CANONICAL_EDGE_SHAPE },
       this.logger,
     );
+    const { attrs, labels, vertices, router, connector } = filtered;
     const mockCell = { ...storedCell, attrs, labels, vertices, router, connector };
+    this.useFilteredEnds(mockCell, filtered);
 
     // Handle different source/target formats
     let source: any;
@@ -647,8 +654,8 @@ export class AppDiagramService {
       source,
       target,
       zIndex: mockCell.zIndex || 1,
-      connector: mockCell.connector || DFD_STYLING.EDGES.CONNECTOR,
-      router: mockCell.router || DFD_STYLING.EDGES.ROUTER,
+      connector: toX6EdgeStyle('connector', mockCell.connector) ?? DFD_STYLING.EDGES.CONNECTOR,
+      router: toX6EdgeStyle('router', mockCell.router) ?? DFD_STYLING.EDGES.ROUTER,
       attrs: {
         lines: {
           connection: true,
@@ -702,6 +709,13 @@ export class AppDiagramService {
     return edgeConfig;
   }
 
+  /** An edge end stored as an object is filtered; the legacy string form stays. */
+  private useFilteredEnds(mockCell: any, filtered: any): void {
+    for (const end of ['source', 'target']) {
+      if (typeof mockCell[end] === 'object') mockCell[end] = filtered[end];
+    }
+  }
+
   /**
    * Get default label for node type
    */
@@ -738,10 +752,9 @@ export class AppDiagramService {
       width: nodeConfig.width,
       height: nodeConfig.height,
       attrs,
+      ports: nodeConfig.ports,
       data: hybridData,
       parent: nodeConfig.parent,
-      markup: nodeConfig.markup,
-      tools: nodeConfig.tools,
     });
   }
 
@@ -788,11 +801,8 @@ export class AppDiagramService {
       labels, // Pass the full labels array instead of a simple string
       vertices: edgeConfig.vertices || [],
       data: hybridData,
-      markup: edgeConfig.markup,
-      tools: edgeConfig.tools,
       router: edgeConfig.router,
       connector: edgeConfig.connector,
-      defaultLabel: edgeConfig.defaultLabel,
     });
   }
 }

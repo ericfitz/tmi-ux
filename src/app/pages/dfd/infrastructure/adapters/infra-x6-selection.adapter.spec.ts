@@ -15,7 +15,6 @@ import { SelectionService } from '../services/infra-selection.service';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
-import { InfraEdgeService } from '../services/infra-edge.service';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../../../testing/mocks';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { InfraVisualEffectsService } from '../services/infra-visual-effects.service';
@@ -89,7 +88,6 @@ describe('InfraX6SelectionAdapter', () => {
   let selectionService: SelectionService;
   let historyCoordinator: AppOperationStateManager;
   let x6CoreOps: InfraX6CoreOperationsService;
-  let infraEdgeService: InfraEdgeService;
   let container: HTMLElement;
 
   beforeEach(() => {
@@ -117,17 +115,11 @@ describe('InfraX6SelectionAdapter', () => {
     historyCoordinator = new AppOperationStateManager();
     x6CoreOps = new InfraX6CoreOperationsService(mockLogger);
 
-    // Create mock services for InfraEdgeService
-    infraEdgeService = partialMock<InfraEdgeService>({
-      removeEdge: vi.fn().mockReturnValue(true),
-    }); // partial stub: only removeEdge is used
-
     adapter = new InfraX6SelectionAdapter(
       mockLogger,
       selectionService,
       historyCoordinator,
       x6CoreOps,
-      infraEdgeService,
     );
 
     // Initialize plugins
@@ -472,7 +464,7 @@ describe('InfraX6SelectionAdapter', () => {
     });
   });
 
-  describe('Selection Tools and Cell Deletion', () => {
+  describe('Selection Tools', () => {
     let node: Node;
     let edge: Edge;
     let deletionCallback: any;
@@ -570,49 +562,6 @@ describe('InfraX6SelectionAdapter', () => {
       // Simulate button click
       removeButton.args.onClick({ cell: node });
       expect(deletionCallback).toHaveBeenCalledWith(node);
-    });
-
-    it('should delete selected cells programmatically using appropriate services', () => {
-      // Select cells
-      graph.select([node, edge]);
-
-      // Mock InfraX6CoreOperationsService.removeCellObject for nodes
-      x6CoreOps.removeCellObject = vi.fn();
-
-      // Delete selected
-      adapter.deleteSelected(graph);
-
-      // Verify InfraEdgeService.removeEdge called for edge
-      expect(infraEdgeService.removeEdge).toHaveBeenCalledWith(graph, edge.id);
-
-      // Verify InfraX6CoreOperationsService.removeCellObject called for node
-      expect(x6CoreOps.removeCellObject).toHaveBeenCalledWith(graph, node);
-
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'Deleted selected cells',
-        { count: 2 },
-      );
-    });
-
-    it('should handle deletion when no cells selected', () => {
-      // Ensure no selection
-      adapter.clearSelection(graph);
-
-      // Mock services
-      x6CoreOps.removeCellObject = vi.fn();
-      vi.clearAllMocks();
-
-      // Attempt deletion
-      adapter.deleteSelected(graph);
-
-      // Verify no cells removed
-      expect(x6CoreOps.removeCellObject).not.toHaveBeenCalled();
-      expect(infraEdgeService.removeEdge).not.toHaveBeenCalled();
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'No cells selected for deletion',
-      );
     });
   });
 
@@ -891,7 +840,7 @@ describe('InfraX6SelectionAdapter', () => {
     });
   });
 
-  describe('Grouping Operations', () => {
+  describe('Ungrouping', () => {
     let nodes: Node[];
 
     beforeEach(() => {
@@ -913,76 +862,6 @@ describe('InfraX6SelectionAdapter', () => {
           label: 'Actor 1',
         }),
       ];
-    });
-
-    it('should group selected nodes using SelectionService logic', () => {
-      // Select nodes
-      graph.select(nodes);
-
-      // Mock SelectionService methods
-      vi.spyOn(selectionService, 'canGroupNodes').mockReturnValue(true);
-      vi.spyOn(selectionService, 'calculateGroupBoundingBox').mockReturnValue({
-        x: 90,
-        y: 90,
-        width: 200,
-        height: 180,
-      });
-      vi.spyOn(selectionService, 'getGroupConfiguration').mockReturnValue({
-        x: 90,
-        y: 90,
-        width: 200,
-        height: 180,
-        shape: 'rect',
-      });
-
-      // Mock graph.addNode
-      const mockGroupNode = { id: 'group-1', addChild: vi.fn() };
-      graph.addNode = vi.fn().mockReturnValue(mockGroupNode);
-
-      // Group nodes
-      const result = adapter.groupSelected(graph);
-
-      // Verify SelectionService methods called
-      expect(selectionService.canGroupNodes).toHaveBeenCalledWith(nodes);
-      expect(selectionService.calculateGroupBoundingBox).toHaveBeenCalledWith(nodes);
-      expect(selectionService.getGroupConfiguration).toHaveBeenCalled();
-
-      // Verify group created and children added
-      expect(graph.addNode).toHaveBeenCalled();
-      expect(mockGroupNode.addChild).toHaveBeenCalledWith(nodes[0]);
-      expect(mockGroupNode.addChild).toHaveBeenCalledWith(nodes[1]);
-      expect(result).toBe(mockGroupNode);
-
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'Created group with nodes',
-        {
-          groupId: 'group-1',
-          nodeCount: 2,
-        },
-      );
-    });
-
-    it('should not group when SelectionService validation fails', () => {
-      // Select nodes
-      graph.select(nodes);
-
-      // Mock SelectionService to return false
-      vi.spyOn(selectionService, 'canGroupNodes').mockReturnValue(false);
-
-      // Mock graph.addNode
-      graph.addNode = vi.fn();
-
-      // Attempt to group
-      const result = adapter.groupSelected(graph);
-
-      // Verify no group created
-      expect(graph.addNode).not.toHaveBeenCalled();
-      expect(result).toBeNull();
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'Cannot group selected nodes',
-      );
     });
 
     it('should ungroup selected nodes using SelectionService logic', () => {

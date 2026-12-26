@@ -18,7 +18,6 @@ import { InfraNodeService } from '../../infrastructure/services/infra-node.servi
 import { NodeOperationExecutor } from '../executors/node-operation-executor';
 import { EdgeOperationExecutor } from '../executors/edge-operation-executor';
 import { BatchOperationExecutor } from '../executors/batch-operation-executor';
-import { LoadDiagramExecutor } from '../executors/load-diagram-executor';
 import { RestoreCellsExecutor } from '../executors/restore-cells-executor';
 import {
   GraphOperation,
@@ -78,12 +77,10 @@ export class AppGraphOperationManager implements IGraphOperationManager {
     const nodeExecutor = new NodeOperationExecutor(this.logger, this.infraNodeService);
     const edgeExecutor = new EdgeOperationExecutor(this.logger);
     const batchExecutor = new BatchOperationExecutor(this.logger);
-    const loadDiagramExecutor = new LoadDiagramExecutor(this.logger);
 
     this.addExecutor(nodeExecutor);
     this.addExecutor(edgeExecutor);
     this.addExecutor(batchExecutor);
-    this.addExecutor(loadDiagramExecutor);
     this.addExecutor(new RestoreCellsExecutor(this.logger, this.infraNodeService));
 
     // Register individual executors with the batch executor for delegation
@@ -93,11 +90,10 @@ export class AppGraphOperationManager implements IGraphOperationManager {
     batchExecutor.registerExecutor('create-edge', edgeExecutor);
     batchExecutor.registerExecutor('update-edge', edgeExecutor);
     batchExecutor.registerExecutor('delete-edge', edgeExecutor);
-    batchExecutor.registerExecutor('load-diagram', loadDiagramExecutor);
 
     // this.logger.debugComponent('AppGraphOperationManager', 'Built-in executors initialized', {
     //   executorCount: this._executors.size,
-    //   executorTypes: ['node', 'edge', 'batch', 'load-diagram'],
+    //   executorTypes: ['node', 'edge', 'batch'],
     // });
   }
 

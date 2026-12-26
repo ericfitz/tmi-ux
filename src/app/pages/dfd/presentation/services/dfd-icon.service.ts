@@ -1,10 +1,12 @@
 import { Injectable } from '@angular/core';
 
+import { LoggerService } from '../../../../core/services/logger.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { ArchitectureIconService } from '../../infrastructure/services/architecture-icon.service';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import {
   ArchIconData,
+  DEFAULT_ARCH_ICON_PLACEMENT,
   ICON_ELIGIBLE_SHAPES,
   ICON_HIDEABLE_BORDER_SHAPES,
   ICON_HIDEABLE_BORDER_SELECTORS,
@@ -13,6 +15,7 @@ import {
   ICON_PLACEMENT_ATTRS,
   ICON_SIZE,
   DEFAULT_LABEL_ATTRS_BY_SHAPE,
+  IconPlacement,
   getIconPlacementKey,
   getLabelAttrsForIconPlacement,
 } from '../../types/icon-placement.types';
@@ -38,17 +41,26 @@ export class DfdIconService {
     private userPreferences: UserPreferencesService,
     private architectureIcon: ArchitectureIconService,
     private dfdLayout: DfdLayoutService,
+    private logger: LoggerService,
   ) {}
 
   /**
    * Apply an architecture icon and its locked label to a cell: writes the
    * icon href/size/ref attrs and the label ref/anchor attrs derived from the
    * icon's placement.
+   *
+   * @returns false when the reference names no icon, and nothing was written
    */
-  applyIconToCell(cell: LayoutCell, arch: ArchIconData): void {
+  applyIconToCell(cell: LayoutCell, arch: ArchIconData): boolean {
     const iconPath = this.architectureIcon.getIconPath(arch);
-    const placementKey = getIconPlacementKey(arch.placement);
-    const placementAttrs = ICON_PLACEMENT_ATTRS[placementKey];
+    if (!iconPath) return false;
+    // Stored data may lack a placement, or name one that does not exist
+    const stored = arch.placement as IconPlacement | undefined;
+    const placement =
+      stored && Object.hasOwn(ICON_PLACEMENT_ATTRS, getIconPlacementKey(stored))
+        ? stored
+        : DEFAULT_ARCH_ICON_PLACEMENT;
+    const placementAttrs = ICON_PLACEMENT_ATTRS[getIconPlacementKey(placement)];
 
     cell.setAttrByPath('icon/href', iconPath);
     cell.setAttrByPath('icon/width', ICON_SIZE);
@@ -60,13 +72,14 @@ export class DfdIconService {
 
     // Label is locked to the icon: horizontally centered on it, below with padding,
     // for every placement and every eligible shape (including security-boundary).
-    const labelAttrs = getLabelAttrsForIconPlacement(arch.placement);
+    const labelAttrs = getLabelAttrsForIconPlacement(placement);
     cell.setAttrByPath('text/refX', labelAttrs.refX);
     cell.setAttrByPath('text/refY', labelAttrs.refY);
     cell.setAttrByPath('text/refX2', labelAttrs.refX2);
     cell.setAttrByPath('text/refY2', labelAttrs.refY2);
     cell.setAttrByPath('text/textAnchor', labelAttrs.textAnchor);
     cell.setAttrByPath('text/textVerticalAnchor', labelAttrs.textVerticalAnchor);
+    return true;
   }
 
   /**
@@ -127,13 +140,22 @@ export class DfdIconService {
    */
   applyIconsOnLoad(graph: LayoutGraph): void {
     for (const node of graph.getNodes()) {
-      this.applyPersistedIcon(node);
-      // Fit iconned cells. A container keeps the arrangement it was saved with:
-      // fitting it again could reorder nodes that the user placed.
-      if (getLayoutChildren(node).length === 0) this.dfdLayout.applyAutoLayout(node, graph);
-      else this.dfdLayout.placeContainerDecorations(node, graph);
-      // Sync lock badge visibility from persisted _layoutLocked.
-      this.applyLockBadge(node);
+      // Stored data of one node must not stop the icons of the others
+      try {
+        const hasIcon = this.applyPersistedIcon(node);
+        // Fit iconned cells. A container keeps the arrangement it was saved with:
+        // fitting it again could reorder nodes that the user placed.
+        if (getLayoutChildren(node).length > 0) {
+          this.dfdLayout.placeContainerDecorations(node, graph);
+          // Not a cell whose stored icon cannot be shown: it would shrink around nothing
+        } else if (hasIcon || !node.getData<{ _arch?: ArchIconData }>()?._arch) {
+          this.dfdLayout.applyAutoLayout(node, graph);
+        }
+        // Sync lock badge visibility from persisted _layoutLocked.
+        this.applyLockBadge(node);
+      } catch (error) {
+        this.logger.error('Failed to apply the icon of a cell', { cellId: node.id, error });
+      }
     }
   }
 
@@ -143,8 +165,7 @@ export class DfdIconService {
    */
   private applyPersistedIcon(cell: LayoutCell): boolean {
     const arch = cell.getData<{ _arch?: ArchIconData }>()?._arch;
-    if (!arch) return false;
-    this.applyIconToCell(cell, arch);
+    if (!arch || !this.applyIconToCell(cell, arch)) return false;
     this.applyBorderPreference(cell);
     return true;
   }
@@ -192,7 +213,7 @@ export class DfdIconService {
   reapplyBorderPreferenceToAllIconnedCells(graph: LayoutGraph, showBorders: boolean): void {
     for (const node of graph.getNodes()) {
       const data = node.getData<{ _arch?: ArchIconData }>();
-      if (!data?._arch) continue;
+      if (!data?._arch || !this.architectureIcon.getIconPath(data._arch)) continue;
       if (showBorders) {
         this.restoreBorder(node);
       } else {

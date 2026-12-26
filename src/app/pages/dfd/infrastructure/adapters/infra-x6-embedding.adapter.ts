@@ -57,55 +57,6 @@ export class InfraX6EmbeddingAdapter {
   }
 
   /**
-   * Embed a node into a parent manually
-   */
-  embedNode(graph: Graph, child: Node, parent: Node): boolean {
-    // Validate embedding
-    if (!this.validateEmbedding(child, parent)) {
-      return false;
-    }
-
-    // Perform embedding
-    child.setParent(parent);
-
-    // Trigger embedded event manually
-    this.handleNodeEmbedded(graph, child, parent);
-
-    this.logger.info('Manually embedded node', {
-      childId: child.id,
-      parentId: parent.id,
-    });
-
-    return true;
-  }
-
-  /**
-   * Unembed a node manually
-   */
-  unembedNode(graph: Graph, node: Node): boolean {
-    const parent = node.getParent();
-    if (!parent?.isNode()) {
-      this.logger.warn('Cannot unembed node: no parent found', {
-        nodeId: node.id,
-      });
-      return false;
-    }
-
-    // Remove parent relationship
-    setCellParent(graph, node.id, null);
-
-    // Trigger unembedded event manually
-    this.handleNodeUnembedded(graph, node);
-
-    this.logger.info('Manually unembedded node', {
-      nodeId: node.id,
-      formerParentId: parent.id,
-    });
-
-    return true;
-  }
-
-  /**
    * Get embedding hierarchy for a node
    */
   getEmbeddingHierarchy(node: Node): Node[] {
@@ -371,7 +322,8 @@ export class InfraX6EmbeddingAdapter {
 
   /**
    * Dispatch the appropriate handler based on parent change state transition.
-   * Determines whether this is an unembed, embed, or re-embed and delegates accordingly.
+   * Determines whether this is an unembed or an embed and delegates accordingly. X6
+   * releases a node before it embeds it elsewhere.
    */
   private dispatchParentChange(
     graph: Graph,
@@ -397,63 +349,7 @@ export class InfraX6EmbeddingAdapter {
         newParentId: currentParentId,
       });
       this.handleNodeEmbedded(graph, node, currentParent);
-    } else if (hadParent && hasParent && previousParentId !== currentParentId) {
-      // Re-embedding: parent changed to a different node
-      this.handleReEmbedding(graph, node, currentParent, previousParentId, currentParentId);
     }
-  }
-
-  /**
-   * Handle re-embedding: validate and either apply or revert the parent change.
-   */
-  private handleReEmbedding(
-    graph: Graph,
-    node: Node,
-    newParent: Node,
-    previousParentId: string,
-    newParentId: string,
-  ): void {
-    this.logger.info('Detected parent change (re-embedding)', {
-      nodeId: node.id,
-      formerParentId: previousParentId,
-      newParentId,
-    });
-
-    const validation = this.infraEmbeddingService.validateEmbedding(newParent, node);
-
-    if (!validation.isValid) {
-      this.logger.warn('Re-embedding validation failed - reverting', {
-        nodeId: node.id,
-        formerParentId: previousParentId,
-        attemptedParentId: newParentId,
-        reason: validation.reason,
-      });
-
-      // Revert to previous parent, or unembed if it no longer exists
-      const previousParent = graph.getCellById(previousParentId);
-      setCellParent(graph, node.id, previousParent?.isNode() ? previousParentId : null);
-
-      return;
-    }
-
-    this.handleNodeReEmbedded(graph, node, newParent);
-  }
-
-  /**
-   * Validate if embedding is allowed
-   */
-  private validateEmbedding(child: Node, parent: Node): boolean {
-    const validation = this.infraEmbeddingService.validateEmbedding(parent, child);
-
-    if (!validation.isValid) {
-      this.logger.warn('Embedding validation failed', {
-        childId: child.id,
-        parentId: parent.id,
-        reason: validation.reason,
-      });
-    }
-
-    return validation.isValid;
   }
 
   /**
@@ -614,49 +510,6 @@ export class InfraX6EmbeddingAdapter {
     });
 
     return descendants;
-  }
-
-  /**
-   * Handle node re-embedded event (moving from one parent to another)
-   * This ensures descendant depths and appearances are recalculated
-   */
-  private handleNodeReEmbedded(graph: Graph, node: Node, newParent: Node): void {
-    if (!node || !newParent) {
-      this.logger.error('handleNodeReEmbedded called with invalid parameters', {
-        nodeId: node?.id || 'undefined',
-        newParentId: newParent?.id || 'undefined',
-      });
-      return;
-    }
-
-    this.logger.info('Node re-embedded to new parent', {
-      nodeId: node.id,
-      newParentId: newParent.id,
-    });
-
-    try {
-      // Update visual appearance and z-order without adding to history
-      // The setParent operation is already in history; these are just visual updates
-      this.historyCoordinator.executeVisualEffect(graph, () => {
-        // Update visual appearance for new embedding depth
-        this.updateEmbeddingAppearance(node, newParent);
-
-        // Update z-order
-        this.infraX6ZOrderAdapter.applyEmbeddingZIndexes(newParent, node);
-
-        // Update connected edges z-order
-        this.infraX6ZOrderAdapter.updateConnectedEdgesZOrder(graph, node, node.getZIndex() ?? 15);
-
-        // Recalculate descendant depths and appearances recursively
-        this.recalculateDescendantEmbeddings(graph, node);
-      });
-    } catch (error) {
-      this.logger.error('Error handling node re-embedded event', {
-        nodeId: node.id,
-        newParentId: newParent.id,
-        error,
-      });
-    }
   }
 
   /**

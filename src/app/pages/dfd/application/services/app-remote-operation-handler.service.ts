@@ -20,10 +20,12 @@ import { AppGraphOperationManager } from './app-graph-operation-manager.service'
 import { AppOperationStateManager } from './app-operation-state-manager.service';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { DfdIconService } from '../../presentation/services/dfd-icon.service';
-import { PortLabelPosition } from '../../presentation/components/port-label-popover/port-label-popover.component';
 import { InfraX6EmbeddingAdapter } from '../../infrastructure/adapters/infra-x6-embedding.adapter';
 import { InfraPortStateService } from '../../infrastructure/services/infra-port-state.service';
-import { InfraNodeConfigurationService } from '../../infrastructure/services/infra-node-configuration.service';
+import {
+  InfraNodeConfigurationService,
+  UntrustedPort,
+} from '../../infrastructure/services/infra-node-configuration.service';
 import { InfraVisualEffectsService } from '../../infrastructure/services/infra-visual-effects.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
 import { CellOperation, Cell as WSCell } from '../../../../core/types/websocket-message.types';
@@ -36,22 +38,6 @@ import {
   RestoreCellsOperation,
 } from '../../types/graph-operation.types';
 import { isEdgeShape, sanitizeCellForApi } from '../../utils/cell-property-filter.util';
-
-const PORT_LABEL_POSITIONS: readonly string[] = [
-  'outside',
-  'inside',
-  'top',
-  'bottom',
-  'left',
-  'right',
-] satisfies PortLabelPosition[];
-
-/** The parts of a remote port item that are read; its values are untrusted. */
-interface RemotePort {
-  id?: string;
-  group?: string;
-  label?: { text?: string; position?: { name?: string } };
-}
 
 @Injectable()
 export class AppRemoteOperationHandler implements OnDestroy {
@@ -412,10 +398,10 @@ export class AppRemoteOperationHandler implements OnDestroy {
     for (const key of ['parent', 'children', 'router', 'connector', 'defaultLabel']) {
       delete snapshot[key];
     }
-    const portItems = (snapshot['ports'] as { items?: RemotePort[] } | undefined)?.items;
+    const portItems = (snapshot['ports'] as { items?: UntrustedPort[] } | undefined)?.items;
     delete snapshot['ports'];
     if (Array.isArray(portItems)) {
-      snapshot['ports'] = this._toPorts(data.shape, portItems);
+      snapshot['ports'] = this.nodeConfiguration.getNodePortsWithItems(data.shape, portItems);
     }
     // Senders omit empty vertices and labels from a whole edge
     if (isEdgeShape(data.shape) && data.attrs) {
@@ -423,27 +409,6 @@ export class AppRemoteOperationHandler implements OnDestroy {
       snapshot['labels'] ??= [];
     }
     return snapshot;
-  }
-
-  /** Remote port items reduced to id, group and label; the groups are this client's own. */
-  private _toPorts(shape: string, items: RemotePort[]): unknown {
-    return {
-      groups: this.nodeConfiguration.getNodePorts(shape).groups,
-      items: items.map(({ id, group, label }) => ({
-        id: String(id),
-        group: String(group),
-        ...(label?.text
-          ? {
-              label: {
-                text: String(label.text),
-                ...(PORT_LABEL_POSITIONS.includes(label.position?.name ?? '') && {
-                  position: { name: label.position?.name },
-                }),
-              },
-            }
-          : {}),
-      })),
-    };
   }
 
   /**

@@ -9,7 +9,6 @@ import {
   HISTORY_OPERATION_TYPES,
 } from '../../application/services/app-operation-state-manager.service';
 import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
-import { InfraEdgeService } from '../services/infra-edge.service';
 import { getNodeTypeInfo } from '../../utils/x6-cell-extensions';
 
 /**
@@ -27,7 +26,6 @@ export class InfraX6SelectionAdapter {
   private transformPlugin: Transform | null = null;
   private selectedCells = new Set<string>();
   private portStateManager: any = null;
-  private infraNodeService: any = null; // Set via setNodeService to avoid circular dependency
   private _onCellDeletion?: (cell: Cell) => void;
 
   constructor(
@@ -35,15 +33,7 @@ export class InfraX6SelectionAdapter {
     private selectionService: SelectionService,
     private historyCoordinator: AppOperationStateManager,
     private x6CoreOps: InfraX6CoreOperationsService,
-    private infraEdgeService: InfraEdgeService,
   ) {}
-
-  /**
-   * Set node service for node deletion (injected to avoid circular dependency)
-   */
-  setNodeService(nodeService: any): void {
-    this.infraNodeService = nodeService;
-  }
 
   /**
    * Set port state manager for coordinating port visibility during hover
@@ -237,43 +227,6 @@ export class InfraX6SelectionAdapter {
   }
 
   /**
-   * Delete selected cells
-   */
-  deleteSelected(graph: Graph): void {
-    const selectedCells = this.getSelectedCells(graph);
-    if (selectedCells.length === 0) {
-      this.logger.debugComponent('InfraX6SelectionAdapter', 'No cells selected for deletion');
-      return;
-    }
-
-    // Use history coordinator to ensure proper atomic deletion with port visibility suppression
-    this.historyCoordinator.executeAtomicOperation(
-      graph,
-      () => {
-        selectedCells.forEach(cell => {
-          if (cell.isEdge()) {
-            // Use InfraEdgeService for edge deletions (handles business logic and port visibility)
-            this.infraEdgeService.removeEdge(graph, cell.id);
-          } else {
-            // Use InfraNodeService for node deletions if available (handles edges, embeddings, and all cleanup)
-            if (this.infraNodeService && this.infraNodeService.removeNode) {
-              this.infraNodeService.removeNode(graph, cell.id);
-            } else {
-              // Fallback to core operations if node service not yet injected
-              this.x6CoreOps.removeCellObject(graph, cell);
-            }
-          }
-        });
-      },
-      HISTORY_OPERATION_TYPES.MULTI_CELL_DELETE,
-    );
-
-    this.logger.debugComponent('InfraX6SelectionAdapter', 'Deleted selected cells', {
-      count: selectedCells.length,
-    });
-  }
-
-  /**
    * Copy selected cells using SelectionService business logic
    */
   copySelected(graph: Graph): Cell[] {
@@ -346,50 +299,6 @@ export class InfraX6SelectionAdapter {
     this.logger.debugComponent('InfraX6SelectionAdapter', 'Sanitized pasted cells', {
       count: cells.length,
     });
-  }
-
-  /**
-   * Group selected cells using SelectionService business logic
-   */
-  groupSelected(graph: Graph): Node | null {
-    const selectedNodes = this.getSelectedNodes(graph);
-
-    if (!this.selectionService.canGroupNodes(selectedNodes)) {
-      this.logger.debugComponent('InfraX6SelectionAdapter', 'Cannot group selected nodes');
-      return null;
-    }
-
-    // Use SelectionService to calculate bounding box
-    const boundingBox = this.selectionService.calculateGroupBoundingBox(selectedNodes);
-    const groupConfig = this.selectionService.getGroupConfiguration(boundingBox);
-
-    // Use centralized history coordinator for consistent filtering and atomic batching
-    const groupNode = this.historyCoordinator.executeAtomicOperation(
-      graph,
-      () => {
-        // Create group node using InfraX6CoreOperationsService
-        const createdGroupNode = this.x6CoreOps.addNode(graph, groupConfig);
-
-        if (!createdGroupNode) {
-          throw new Error('Failed to create group node');
-        }
-
-        // Add nodes to group
-        selectedNodes.forEach(node => {
-          createdGroupNode.addChild(node);
-        });
-
-        return createdGroupNode;
-      },
-      HISTORY_OPERATION_TYPES.GROUP_CREATE,
-    );
-
-    this.logger.debugComponent('InfraX6SelectionAdapter', 'Created group with nodes', {
-      groupId: groupNode.id,
-      nodeCount: selectedNodes.length,
-    });
-
-    return groupNode;
   }
 
   /**

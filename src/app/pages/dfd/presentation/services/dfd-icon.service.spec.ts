@@ -5,6 +5,7 @@ import { DfdLayoutService as RealDfdLayoutService } from './dfd-layout.service';
 import { DfdLayoutService } from './dfd-layout.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { ArchitectureIconService } from '../../infrastructure/services/architecture-icon.service';
+import { LoggerService } from '../../../../core/services/logger.service';
 import { LayoutCell, LayoutGraph } from '../../types/layout-cell.types';
 import { partialMock } from '@testing/partial-mock';
 
@@ -163,7 +164,21 @@ describe('DfdIconService', () => {
       partialMock<UserPreferencesService>(userPrefs),
       partialMock<ArchitectureIconService>(architectureIcon),
       partialMock<DfdLayoutService>(dfdLayout),
+      partialMock<LoggerService>({ error: vi.fn() }),
     );
+  });
+
+  it('loads the icons of the nodes after one with bad icon data', () => {
+    const arch = { provider: 'aws', type: 'services', subcategory: 'compute', icon: 'ec2' };
+    const broken = fakeCell({ id: 'broken', data: { _arch: arch } });
+    broken.setAttrByPath = () => {
+      throw new Error('bad cell');
+    };
+    const unplaced = fakeCell({ id: 'unplaced', data: { _arch: arch } });
+
+    service.applyIconsOnLoad(fakeGraph([broken, unplaced]));
+
+    expect(getByPath(unplaced.__attrs, 'icon/refX')).toBe('50%');
   });
 
   describe('applyIconToCell', () => {
@@ -385,6 +400,7 @@ describe('DfdIconService', () => {
         partialMock<UserPreferencesService>(userPrefs),
         partialMock<ArchitectureIconService>(architectureIcon),
         new RealDfdLayoutService(partialMock<UserPreferencesService>(userPrefs)),
+        partialMock<LoggerService>({ error: vi.fn() }),
       );
     }
 
@@ -513,6 +529,7 @@ describe('DfdIconService', () => {
         partialMock<UserPreferencesService>(userPrefs),
         partialMock<ArchitectureIconService>(architectureIcon),
         new RealDfdLayoutService(partialMock<UserPreferencesService>(userPrefs)),
+        partialMock<LoggerService>({ error: vi.fn() }),
       ).applyIconsOnLoad(fakeGraph([box, first, second]));
 
       expect(first.__pos).toEqual({ x: 90, y: 5 });
@@ -553,6 +570,7 @@ describe('DfdIconService', () => {
         preferences,
         partialMock<ArchitectureIconService>(architectureIcon),
         layout,
+        partialMock<LoggerService>({ error: vi.fn() }),
       ).applyIconsOnLoad(loaded.graph);
 
       const iconTop = (cell: FakeCell): unknown =>

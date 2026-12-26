@@ -176,8 +176,10 @@ export class IconPickerPanelComponent implements OnInit, OnChanges, OnDestroy {
 
   /** The arch data from the first eligible cell that has one, if any */
   get currentArch(): ArchIconData | null {
-    const withArch = this.eligibleCells.find(c => c.arch !== null);
-    return withArch?.arch ?? null;
+    const arch = this.eligibleCells.find(c => c.arch !== null)?.arch;
+    // Stored data: a reference that names no icon is none, and a placement may be missing
+    if (!arch || !this.iconService.getIconPath(arch)) return null;
+    return { ...arch, placement: arch.placement ?? DEFAULT_ARCH_ICON_PLACEMENT };
   }
 
   get currentIconPath(): string {

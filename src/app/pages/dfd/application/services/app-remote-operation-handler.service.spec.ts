@@ -242,8 +242,10 @@ describe('AppRemoteOperationHandler', () => {
         ports: {
           groups: new InfraNodeConfigurationService().getNodePorts('process').groups,
           items: [
-            { id: 'p1', group: 'top', label: { text: 'in', position: { name: 'outside' } } },
-            { id: 'p2', group: 'left' },
+            { id: 'top', group: 'top', label: { text: 'in', position: { name: 'outside' } } },
+            { id: 'right', group: 'right' },
+            { id: 'bottom', group: 'bottom' },
+            { id: 'left', group: 'left' },
           ],
         },
         data: { _metadata: [] },
@@ -254,7 +256,7 @@ describe('AppRemoteOperationHandler', () => {
     // X6 renders these as they are: arbitrary elements, event handlers, innerHTML.
     it('drops markup, tools and html that a collaborator puts in a cell', () => {
       const markup = [{ tagName: 'foreignObject', children: [{ tagName: 'script' }] }];
-      const port = { id: 'p1', group: 'top' };
+      const port = { id: 'top', group: 'top' };
       const label = { text: 'in', position: { name: 'outside', args: { html: 'x' } }, markup };
       const [node] = convert({
         id: 'node-1',
@@ -284,7 +286,12 @@ describe('AppRemoteOperationHandler', () => {
         attrs: { body: { fill: '#fff' } },
         ports: {
           groups: new InfraNodeConfigurationService().getNodePorts('process').groups,
-          items: [{ ...port, label: { text: 'in', position: { name: 'outside' } } }],
+          items: [
+            { ...port, label: { text: 'in', position: { name: 'outside' } } },
+            { id: 'right', group: 'right' },
+            { id: 'bottom', group: 'bottom' },
+            { id: 'left', group: 'left' },
+          ],
         },
       });
       expect(flow).toEqual({

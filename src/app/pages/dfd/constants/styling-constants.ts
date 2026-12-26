@@ -38,6 +38,9 @@
  *
  */
 
+/** Longest node, edge or port label the API accepts. */
+export const MAX_LABEL_LENGTH = 256;
+
 /**
  * Default styling values used across all DFD components
  */
@@ -373,13 +376,6 @@ export const DFD_STYLING_HELPERS = {
    */
   getFilterAttribute(nodeType: string): string {
     return nodeType === 'text-box' ? 'text/filter' : 'body/filter';
-  },
-
-  /**
-   * Get the appropriate stroke width attribute path for a node type
-   */
-  getStrokeWidthAttribute(nodeType: string): string {
-    return nodeType === 'text-box' ? 'text/strokeWidth' : 'body/strokeWidth';
   },
 
   /**

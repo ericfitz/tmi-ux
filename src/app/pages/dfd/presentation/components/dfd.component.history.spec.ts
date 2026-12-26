@@ -125,6 +125,7 @@ describe('DfdComponent history', () => {
         preferences,
         partialMock<ArchitectureIconService>({ getIconPath: () => '/icon.svg' }),
         layout,
+        createTypedMockLoggerService(),
       ),
       appDfdOrchestrator: { getGraph: graph, getHistoryService: () => history },
     }) as Internals;

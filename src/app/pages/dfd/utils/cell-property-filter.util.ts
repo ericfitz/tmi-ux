@@ -112,13 +112,6 @@ function removePropertyRecursive(
   }
 }
 
-/**
- * Sanitize an array of cells
- */
-export function sanitizeCells(cells: Cell[]): Cell[] {
-  return cells.map(cell => sanitizeCell(cell));
-}
-
 // =============================================================================
 // API Schema Compliance Filtering
 // =============================================================================
@@ -211,6 +204,9 @@ export function isEdgeShape(shape: string | undefined): boolean {
  */
 type AttrTypes = Record<string, readonly ('string' | 'number' | 'null')[]>;
 
+type ApiNodeAttrs = components['schemas']['NodeAttrs'];
+type ApiEdgeLineAttrs = NonNullable<components['schemas']['EdgeAttrs']['line']>;
+
 /**
  * Allowed properties within NodeAttrs per OpenAPI schema.
  * NodeAttrs has additionalProperties: false. Mirrors the server-side
@@ -226,7 +222,7 @@ type AttrTypes = Record<string, readonly ('string' | 'number' | 'null')[]>;
  * backward compatibility with diagrams saved before the schema was
  * corrected.
  */
-const NODE_ATTRS_SCHEMA: Record<string, AttrTypes> = {
+const NODE_ATTRS_SCHEMA = {
   body: {
     fill: ['string'],
     stroke: ['string'],
@@ -253,14 +249,22 @@ const NODE_ATTRS_SCHEMA: Record<string, AttrTypes> = {
     textAnchor: ['string'],
     textVerticalAnchor: ['string'],
   },
+} as const satisfies {
+  [S in keyof Required<ApiNodeAttrs>]: Record<
+    keyof NonNullable<ApiNodeAttrs[S]>,
+    AttrTypes[string]
+  >;
 };
 
 /** Allowed properties of EdgeAttrs.line per OpenAPI schema, except the markers. */
-const EDGE_LINE_ATTRS_SCHEMA: AttrTypes = {
+const EDGE_LINE_ATTRS_SCHEMA = {
   stroke: ['string'],
   strokeWidth: ['number'],
   strokeDasharray: ['string', 'null'],
-};
+} as const satisfies Record<
+  Exclude<keyof ApiEdgeLineAttrs, 'sourceMarker' | 'targetMarker'>,
+  AttrTypes[string]
+>;
 
 /** Allowed properties of EdgeAttrs.line.sourceMarker and targetMarker per OpenAPI schema. */
 const EDGE_MARKER_SCHEMA: AttrTypes = { name: ['string'], size: ['number'] };
@@ -326,7 +330,7 @@ function filterNodeAttrs(
 
     const group = filterTypedAttrs(
       selectorValue,
-      NODE_ATTRS_SCHEMA[selectorKey],
+      (NODE_ATTRS_SCHEMA as Record<string, AttrTypes>)[selectorKey],
       selectorKey,
       logger,
       cellId,
@@ -465,6 +469,38 @@ const NAME_ARGS_KEYS = { name: true, args: true } as const satisfies Record<
   keyof (ApiEdgeRouter & ApiEdgeConnector),
   true
 >;
+type ApiRouterName = Extract<components['schemas']['EdgeRouter'], string>;
+type ApiConnectorName = Extract<components['schemas']['EdgeConnector'], string>;
+
+/** API router and connector names, mapped to the names X6 registers them under. */
+const X6_ROUTER_NAMES = {
+  normal: 'normal',
+  orth: 'orth',
+  one_side: 'oneSide',
+  manhattan: 'manhattan',
+  metro: 'metro',
+  er: 'er',
+} as const satisfies Record<ApiRouterName, string>;
+const X6_CONNECTOR_NAMES = {
+  normal: 'normal',
+  rounded: 'rounded',
+  smooth: 'smooth',
+  jumpover: 'jumpover',
+} as const satisfies Record<ApiConnectorName, string>;
+
+/**
+ * The X6 name of a stored edge router or connector. X6 does not draw an edge whose
+ * router or connector it does not know. Stored args are dropped: the editor never
+ * writes any, and X6 takes them as they are.
+ *
+ * @returns undefined when the stored value cannot be used, so the default applies
+ */
+export function toX6EdgeStyle(kind: 'router' | 'connector', value: unknown): string | undefined {
+  const names: Record<string, string> = kind === 'router' ? X6_ROUTER_NAMES : X6_CONNECTOR_NAMES;
+  const name = isPlainObject(value) ? value['name'] : value;
+  return typeof name === 'string' && Object.hasOwn(names, name) ? names[name] : undefined;
+}
+
 /**
  * Keys within an EdgeLabel (additionalProperties: false at every level). The editor also
  * writes textAnchor, dominantBaseline and textVerticalAnchor in attrs.text for X6
