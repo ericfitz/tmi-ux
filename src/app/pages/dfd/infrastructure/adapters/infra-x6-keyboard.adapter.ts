@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, OnDestroy } from '@angular/core';
 import { Graph, Node } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DFD_STYLING } from '../../constants/styling-constants';
@@ -8,7 +8,7 @@ import { DFD_STYLING } from '../../constants/styling-constants';
  * Handles keyboard events for snap to grid control, cursor changes, and other keyboard interactions
  */
 @Injectable()
-export class InfraX6KeyboardAdapter {
+export class InfraX6KeyboardAdapter implements OnDestroy {
   // Shift key and drag state tracking for snap to grid control
   private _isShiftPressed = false;
   private _isDragging = false;
@@ -53,6 +53,11 @@ export class InfraX6KeyboardAdapter {
     this._updateCursor();
 
     // this.logger.info('Shift key handling for snap to grid control and cursor changes initialized');
+  }
+
+  /** The editor provides this adapter, so its document listeners go with the editor. */
+  ngOnDestroy(): void {
+    this.cleanup();
   }
 
   /**

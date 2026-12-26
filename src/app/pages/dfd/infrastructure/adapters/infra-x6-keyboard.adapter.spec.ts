@@ -171,6 +171,19 @@ describe('InfraX6KeyboardAdapter', () => {
   });
 
   describe('listeners', () => {
+    it('removes the document and window listeners when the editor is destroyed', () => {
+      const onDocument = vi.spyOn(document, 'removeEventListener');
+      const onWindow = vi.spyOn(window, 'removeEventListener');
+      handler.setupKeyboardHandling(graph);
+      onDocument.mockClear();
+      onWindow.mockClear();
+
+      handler.ngOnDestroy();
+
+      const removed = [...onDocument.mock.calls, ...onWindow.mock.calls].map(([type]) => type);
+      expect(removed).toEqual(expect.arrayContaining(['keydown', 'keyup', 'mouseup', 'blur']));
+    });
+
     const press = (): void => {
       const node = graph.addNode({ x: 0, y: 0, width: 80, height: 40 });
       graph.trigger('node:mousedown', { node });
