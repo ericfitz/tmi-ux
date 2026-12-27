@@ -17,6 +17,15 @@ manually — Playwright refuses to run if port 4200 is already in use. To test a
 managed frontend instead, set `E2E_APP_URL`; that skips the managed server and health-checks the URL
 in global setup.
 
+## Fresh Database
+
+The first user to sign in to an empty server becomes an administrator. The navigation tests
+expect that to be `test-admin` only, so seed as that user (in the tmi repo):
+
+```bash
+make e2e-seed CATS_USER=test-admin
+```
+
 ## Running Tests
 
 ```bash

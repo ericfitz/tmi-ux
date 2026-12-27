@@ -167,29 +167,43 @@ describe('sortChildrenByPorts (vertical)', () => {
 
 describe('sortChildrenByPosition', () => {
   it('sorts by row, then by horizontal center', () => {
-    const result = sortChildrenByPosition([
-      child('a', 50, 50, noPorts, 100, 60),
-      child('b', 50, 50, noPorts, 0, 60),
-      child('c', 50, 50, noPorts, 50, 0),
-    ]);
+    const result = sortChildrenByPosition(
+      [
+        child('a', 50, 50, noPorts, 100, 60),
+        child('b', 50, 50, noPorts, 0, 60),
+        child('c', 50, 50, noPorts, 50, 0),
+      ],
+      'horizontal',
+    );
     expect(result.map(c => c.id)).toEqual(['c', 'b', 'a']);
   });
 
   it('keeps the order of a row through a small vertical drift', () => {
-    const result = sortChildrenByPosition([
-      child('a', 50, 50, noPorts, 0, 20),
-      child('b', 50, 50, noPorts, 60, 0),
-    ]);
+    const result = sortChildrenByPosition(
+      [child('a', 50, 50, noPorts, 0, 20), child('b', 50, 50, noPorts, 60, 0)],
+      'horizontal',
+    );
     expect(result.map(c => c.id)).toEqual(['a', 'b']);
   });
 
   it('keeps the order of a row when one of its nodes grew', () => {
-    const result = sortChildrenByPosition([
-      child('a', 50, 200, noPorts, 0, 0),
-      child('b', 50, 60, noPorts, 60, 0),
-      child('c', 50, 60, noPorts, 0, 212),
-    ]);
+    const result = sortChildrenByPosition(
+      [
+        child('a', 50, 200, noPorts, 0, 0),
+        child('b', 50, 60, noPorts, 60, 0),
+        child('c', 50, 60, noPorts, 0, 212),
+      ],
+      'horizontal',
+    );
     expect(result.map(c => c.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps two stacked nodes in order when the top one grew (#1130)', () => {
+    const result = sortChildrenByPosition(
+      [child('top', 120, 200, noPorts, 0, 0), child('bottom', 50, 60, noPorts, 0, 92)],
+      'vertical',
+    );
+    expect(result.map(c => c.id)).toEqual(['top', 'bottom']);
   });
 
   it.each(['horizontal', 'vertical'] as const)(
@@ -208,14 +222,17 @@ describe('sortChildrenByPosition', () => {
         .reverse()
         .map(c => ({ ...c, ...first.childPositions.find(p => p.id === c.id) }));
 
-      const sorted = sortChildrenByPosition(placed);
+      const sorted = sortChildrenByPosition(placed, orientation);
 
       expect(layoutContainer(icon, sorted, orientation, DEFAULT_PADDING, 16)).toEqual(first);
     },
   );
 
   it('children missing position fall to the end (stable)', () => {
-    const result = sortChildrenByPosition([child('a'), child('b', 50, 50, noPorts, 0, 0)]);
+    const result = sortChildrenByPosition(
+      [child('a'), child('b', 50, 50, noPorts, 0, 0)],
+      'horizontal',
+    );
     expect(result.map(c => c.id)).toEqual(['b', 'a']);
   });
 });

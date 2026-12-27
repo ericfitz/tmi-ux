@@ -14,7 +14,7 @@ import {
   filterDiagramImage,
   filterMetadataList,
   filterRepositoryParameters,
-} from './api-shape-filters';
+} from '@app/shared/utils/api-shape-filters.util';
 
 type ApiThreatModelInput = components['schemas']['ThreatModelInput'];
 type ApiThreatInput = components['schemas']['ThreatInput'];

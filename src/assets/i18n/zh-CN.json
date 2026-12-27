@@ -808,6 +808,7 @@
     },
     "sessionElsewhere": {
       "banner": "此图表正在协作会话中编辑，因此在此处为只读。会话结束后即可恢复编辑。",
+      "bannerReader": "此图表正在协作会话中编辑。会话结束后，最新版本将显示在此处。",
       "bannerUnsaved": "此图表正在协作会话中编辑，因此在此处为只读。您的最新更改未保存。会话结束并加载最新版本后即可恢复编辑。",
       "rejoin": "重新加入",
       "rejoinFailed": "无法重新加入协作会话",
@@ -1585,7 +1586,7 @@
     "actions": {
       "login": "登录"
     },
-    "diagramCellsNotLoaded": "部分单元无法加载。为保护这些单元，图表已以只读方式打开。",
+    "diagramCellsNotLoaded": "部分单元无法加载（{{cells}}）。为保护这些单元，图表已以只读方式打开。",
     "diagramLoadFailed": "无法加载图表，因此已禁用编辑。请关闭图表后重新打开。",
     "operationError": "{{operation}} 失败：{{errorMessage}}。",
     "operationFailed": "操作失败",
@@ -1613,9 +1614,7 @@
     "session": {
       "disconnected": "已从协作会话断开连接。",
       "reconnected": "已重新连接到协作会话。",
-      "reconnecting": "正在重新连接到协作会话...",
-      "userRemoved": "{{user}} 已被移出会话。",
-      "youWereRemoved": "您已被移出协作会话。"
+      "reconnecting": "正在重新连接到协作会话..."
     },
     "unknownError": "未知错误",
     "websocket": {

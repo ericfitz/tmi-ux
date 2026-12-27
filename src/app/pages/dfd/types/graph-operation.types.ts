@@ -199,14 +199,6 @@ export interface ValidationResult {
 }
 
 /**
- * Interface for operation validators
- */
-export interface OperationValidator {
-  validate(operation: GraphOperation, context: OperationContext): ValidationResult;
-  canValidate(operation: GraphOperation): boolean;
-}
-
-/**
  * Interface for operation executors
  */
 export interface OperationExecutor {
@@ -227,7 +219,6 @@ export interface OperationInterceptor {
  * Configuration for operation processing
  */
 export interface OperationConfig {
-  readonly enableValidation: boolean;
   readonly enableHistory: boolean;
   readonly enableAutoSave: boolean;
   readonly enableVisualEffects: boolean;
@@ -244,7 +235,6 @@ export interface OperationConfig {
  * Default operation configuration
  */
 export const DEFAULT_OPERATION_CONFIG: OperationConfig = {
-  enableValidation: true,
   enableHistory: true,
   enableAutoSave: true,
   enableVisualEffects: true,
@@ -294,7 +284,6 @@ export interface IGraphOperationManager {
     operations: GraphOperation[],
     context: OperationContext,
   ): Observable<OperationResult[]>;
-  validate(operation: GraphOperation, context: OperationContext): Observable<boolean>;
   canExecute(operation: GraphOperation, context: OperationContext): boolean;
 
   // Executor management

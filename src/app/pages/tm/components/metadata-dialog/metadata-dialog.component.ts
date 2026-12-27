@@ -27,6 +27,8 @@ export interface MetadataDialogData {
 
 /** The characters the API allows in a metadata key (`Metadata.key` in the OpenAPI spec). */
 const METADATA_KEY_PATTERN = /^[a-zA-Z0-9_./:-]+$/;
+const MAX_METADATA_KEY_LENGTH = 256;
+const MAX_METADATA_VALUE_LENGTH = 1024;
 
 @Component({
   selector: 'app-metadata-dialog',
@@ -212,9 +214,14 @@ const METADATA_KEY_PATTERN = /^[a-zA-Z0-9_./:-]+$/;
         border-bottom: 1px solid var(--theme-divider) !important;
       }
 
+      .invalid-key {
+        color: var(--color-error);
+        text-decoration: underline wavy;
+      }
+
       .key-error {
         color: var(--color-error);
-        padding: 8px 4px;
+        padding: 8px 24px 0;
         margin: 0;
       }
 
@@ -263,6 +270,8 @@ const METADATA_KEY_PATTERN = /^[a-zA-Z0-9_./:-]+$/;
 export class MetadataDialogComponent implements OnInit, OnDestroy {
   dataSource = new MatTableDataSource<Metadata>([]);
   displayedColumns: string[] = [];
+  readonly maxKeyLength = MAX_METADATA_KEY_LENGTH;
+  readonly maxValueLength = MAX_METADATA_VALUE_LENGTH;
 
   // Deliberately not sortable: deleteItem() indexes dataSource.data by the *rendered*
   // row index, and MatTableDataSource sorts a separate render copy — so a delete would
@@ -291,13 +300,21 @@ export class MetadataDialogComponent implements OnInit, OnDestroy {
    */
   private getValidMetadata(): Metadata[] {
     return this.dataSource.data
-      .filter(item => item.key && item.key.trim() !== '' && item.value && item.value.trim() !== '')
+      .filter(item => this.isSaved(item))
       .map(item => ({ ...item, key: item.key.trim() }));
   }
 
-  /** Whether an entry that would be saved has a key the API refuses. */
+  private isSaved(item: Metadata): boolean {
+    return !!item.key?.trim() && !!item.value?.trim();
+  }
+
+  /** Whether an entry would be saved with a key the API refuses. */
+  isInvalidKey(item: Metadata): boolean {
+    return this.isSaved(item) && !METADATA_KEY_PATTERN.test(item.key.trim());
+  }
+
   hasInvalidKey(): boolean {
-    return this.getValidMetadata().some(item => !METADATA_KEY_PATTERN.test(item.key));
+    return this.dataSource.data.some(item => this.isInvalidKey(item));
   }
 
   /**

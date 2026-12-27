@@ -52,6 +52,17 @@ describe('MetadataDialogComponent', () => {
     });
   });
 
+  it('marks only the rows whose key would be refused (#1130)', () => {
+    const rows = [
+      { key: 'ok', value: '1' },
+      { key: 'not ok', value: '2' },
+      { key: 'not ok', value: '' },
+    ];
+    const component = build({ metadata: rows });
+
+    expect(rows.map(row => component.isInvalidKey(row))).toEqual([false, true, false]);
+  });
+
   describe('addItem', () => {
     it('appends an empty key/value row', () => {
       const component = build({ metadata: [] });

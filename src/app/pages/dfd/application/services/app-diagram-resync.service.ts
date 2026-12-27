@@ -107,6 +107,12 @@ export class AppDiagramResyncService implements OnDestroy {
       !this._currentX6GraphAdapter
     ) {
       this.logger.warn('Cannot trigger resync - service not properly initialized');
+      // Callers wait for an answer
+      this._resyncCompleted$.next({
+        success: false,
+        error: 'Resync service not properly initialized',
+        timestamp: Date.now(),
+      });
       return;
     }
 

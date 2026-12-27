@@ -3,7 +3,7 @@ import { Cell, Graph } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { DFD_STYLING, DFD_STYLING_HELPERS } from '../../constants/styling-constants';
-import { getNodeTypeInfo } from '../../utils/x6-cell-extensions';
+import { glowAttr } from '../../utils/cell-glow.util';
 
 /**
  * Interface for tracking active visual effects
@@ -312,7 +312,7 @@ export class InfraVisualEffectsService {
     }
 
     const color = DFD_STYLING.HIGHLIGHTING.INVALID_EMBEDDING.GLOW_COLOR_RGB;
-    const attr = this._glowAttr(cell);
+    const attr = glowAttr(cell);
     // Read before the red glow overwrites a selection or hover glow
     const previousFilter = cell.attr<string>(attr);
     cell.attr(attr, DFD_STYLING_HELPERS.getCreationFilterWithColor(color, 1));
@@ -342,7 +342,7 @@ export class InfraVisualEffectsService {
       return;
     }
 
-    const attr = this._glowAttr(cell);
+    const attr = glowAttr(cell);
     // A selection or hover change during the feedback has already replaced the red glow
     const redGlow = DFD_STYLING_HELPERS.getCreationFilterWithColor(activeEffect.color, 1);
     if (cell.attr(attr) === redGlow) {
@@ -353,16 +353,6 @@ export class InfraVisualEffectsService {
     this.logger.debugComponent('DfdVisualEffects', 'Removed invalid embedding feedback', {
       cellId: cell.id,
     });
-  }
-
-  /**
-   * The attribute that carries a cell's glow. A transparent body (icon-only
-   * mode, #638) has nothing to draw a shadow around, so the icon takes it.
-   */
-  private _glowAttr(cell: Cell): string {
-    if (!cell.isNode()) return 'line/filter';
-    if (getNodeTypeInfo(cell)?.type === 'text-box') return 'text/filter';
-    return cell.attr('body/stroke') === 'transparent' ? 'icon/filter' : 'body/filter';
   }
 
   /**
@@ -448,52 +438,19 @@ export class InfraVisualEffectsService {
     opacity: number,
     color: { r: number; g: number; b: number },
   ): void {
-    if (cell.isNode()) {
-      // Use getNodeTypeInfo for reliable node type detection
-      const nodeTypeInfo = getNodeTypeInfo(cell);
-      const nodeType = nodeTypeInfo?.type || 'unknown';
-
-      // Log critical information for debugging
-      // this.logger.info('[VisualEffects] Applying creation effect', {
-      //   cellId: cell.id,
-      //   nodeType,
-      //   opacity,
-      //   willApplyFilter: !DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity),
-      // });
-
-      const filterAttr = DFD_STYLING_HELPERS.getFilterAttribute(nodeType);
-      if (DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)) {
-        cell.attr(filterAttr, 'none');
-      } else {
-        cell.attr(filterAttr, DFD_STYLING_HELPERS.getCreationFilterWithColor(color, opacity));
-      }
-    } else if (cell.isEdge()) {
-      if (DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)) {
-        cell.attr('line/filter', 'none');
-      } else {
-        const filterValue = DFD_STYLING_HELPERS.getCreationFilterWithColor(color, opacity);
-        cell.attr('line/filter', filterValue);
-      }
-    }
+    cell.attr(
+      glowAttr(cell),
+      DFD_STYLING_HELPERS.shouldUseNoneFilter(opacity)
+        ? 'none'
+        : DFD_STYLING_HELPERS.getCreationFilterWithColor(color, opacity),
+    );
   }
 
   /**
    * Remove all visual effects from a cell
    */
   private removeAllEffectsFromCell(cell: Cell): void {
-    // this.logger.debugComponent('DfdVisualEffects', 'Removing all effects from cell', {
-    //   cellId: cell.id,
-    // });
-
-    if (cell.isNode()) {
-      // Use getNodeTypeInfo for reliable node type detection
-      const nodeTypeInfo = getNodeTypeInfo(cell);
-      const nodeType = nodeTypeInfo?.type || 'unknown';
-
-      cell.attr(DFD_STYLING_HELPERS.getFilterAttribute(nodeType), 'none');
-    } else if (cell.isEdge()) {
-      cell.attr('line/filter', 'none');
-    }
+    cell.attr(glowAttr(cell), 'none');
   }
 
   /**
@@ -503,24 +460,7 @@ export class InfraVisualEffectsService {
     // Check if cell has selection filter attributes that would indicate it's selected
     // Only rely on filter attributes, not stroke width (which can match default stroke width)
     try {
-      if (cell.isNode()) {
-        // Use getNodeTypeInfo for reliable node type detection
-        const nodeTypeInfo = getNodeTypeInfo(cell);
-        const nodeType = nodeTypeInfo?.type || 'unknown';
-
-        if (nodeType === 'text-box') {
-          const filter = cell.attr('text/filter');
-          return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
-        } else {
-          const filter = cell.attr('body/filter');
-          // Only check filter, not stroke width (stroke width can match default values)
-          return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
-        }
-      } else if (cell.isEdge()) {
-        const filter = cell.attr('line/filter');
-        // Only check filter, not stroke width (stroke width can match default values)
-        return DFD_STYLING_HELPERS.isSelectionFilter(filter as string);
-      }
+      return DFD_STYLING_HELPERS.isSelectionFilter(cell.attr<string>(glowAttr(cell)));
     } catch (error) {
       this.logger.debugComponent('DfdVisualEffects', 'Error checking selection state', {
         cellId: cell.id,

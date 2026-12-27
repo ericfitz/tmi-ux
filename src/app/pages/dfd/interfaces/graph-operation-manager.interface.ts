@@ -10,7 +10,6 @@ import {
   OperationConfig,
   OperationStats,
   OperationCompletedEvent,
-  OperationValidator,
   OperationExecutor,
   OperationInterceptor,
 } from '../types/graph-operation.types';
@@ -28,7 +27,6 @@ export interface IGraphOperationManager {
   ): Observable<OperationResult[]>;
 
   // Operation lifecycle
-  validate(operation: GraphOperation, context: OperationContext): Observable<boolean>;
   canExecute(operation: GraphOperation, context: OperationContext): boolean;
 
   // Configuration
@@ -36,8 +34,6 @@ export interface IGraphOperationManager {
   getConfiguration(): OperationConfig;
 
   // Extensibility
-  addValidator(validator: OperationValidator): void;
-  removeValidator(validator: OperationValidator): void;
   addExecutor(executor: OperationExecutor): void;
   removeExecutor(executor: OperationExecutor): void;
   addInterceptor(interceptor: OperationInterceptor): void;
@@ -46,7 +42,6 @@ export interface IGraphOperationManager {
   // Observables for monitoring
   readonly operationCompleted$: Observable<OperationCompletedEvent>;
   readonly operationFailed$: Observable<{ operation: GraphOperation; error: string }>;
-  readonly operationValidated$: Observable<{ operation: GraphOperation; valid: boolean }>;
 
   // Statistics and monitoring
   getStats(): OperationStats;

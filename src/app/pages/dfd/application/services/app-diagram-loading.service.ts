@@ -39,10 +39,18 @@ export interface CellLoadingOptions {
 /** What a load left in the graph: every stored cell, only some of them, or neither. */
 export type CellLoadOutcome = 'loaded' | 'incomplete' | 'failed';
 
+/** The label of a stored cell, or its id if it has none. */
+function cellName(id: string, cells: any[]): string {
+  const cell = cells.find(candidate => candidate?.id === id);
+  const label: unknown = cell?.attrs?.text?.text ?? cell?.labels?.[0]?.attrs?.text?.text;
+  return typeof label === 'string' && label.trim() ? label.trim() : id;
+}
+
 @Injectable()
 export class AppDiagramLoadingService {
   private _isDiagramLoaded = false;
   private readonly _cellsLoaded$ = new Subject<CellLoadOutcome>();
+  private _notLoadedCells: string[] = [];
 
   constructor(
     private logger: LoggerService,
@@ -60,6 +68,11 @@ export class AppDiagramLoadingService {
   /** Whether the graph holds every stored cell. If not, saving it would erase the others. */
   get isDiagramLoaded(): boolean {
     return this._isDiagramLoaded;
+  }
+
+  /** The names of the cells that the last load left out, or their ids. */
+  get notLoadedCells(): string[] {
+    return this._notLoadedCells;
   }
 
   /** Emits after each load. */
@@ -120,6 +133,7 @@ export class AppDiagramLoadingService {
           diagramId,
           this.infraNodeConfigurationService,
         );
+        this._notLoadedCells = failedCellIds.map(id => cellName(id, cells));
         this._isDiagramLoaded = failedCellIds.length === 0;
         outcome = this._isDiagramLoaded ? 'loaded' : 'incomplete';
         if (!this._isDiagramLoaded) {

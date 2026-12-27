@@ -10,7 +10,7 @@ import '@angular/compiler';
 import { HttpClient } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { DfdCollaborationService, CollaborationSession } from './dfd-collaboration.service';
@@ -775,6 +775,26 @@ describe('DfdCollaborationService', () => {
       service.leaveSession().subscribe();
 
       expect(wasActive).toEqual([true]);
+    });
+
+    it('opens no socket when the session is left before its ticket arrives (#1130)', () => {
+      const svc = service as unknown as ServiceInternals;
+      svc._threatModelId = 'tm-1';
+      svc._diagramId = 'dg-1';
+      svc._collaborationState$.next({
+        ...svc._collaborationState$.value,
+        existingSessionAvailable: makeParticipantSession(),
+      });
+      const ticket$ = new Subject<{ ticket: string }>();
+      mockHttpClient.get.mockReturnValue(ticket$);
+      const joined = vi.fn();
+      service.joinCollaboration().subscribe(joined);
+
+      service.leaveSession().subscribe();
+      ticket$.next({ ticket: 't' });
+
+      expect(mockWebSocketAdapter.connect).not.toHaveBeenCalled();
+      expect(joined).not.toHaveBeenCalled();
     });
 
     it('notices a lost connection after an earlier session was left while connecting (#1130)', () => {

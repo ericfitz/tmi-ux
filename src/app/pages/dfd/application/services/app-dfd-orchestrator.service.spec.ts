@@ -277,6 +277,8 @@ describe('AppDfdOrchestrator', () => {
     };
 
     mockAppHistoryService = {
+      endGesture: vi.fn(),
+      flushPending: vi.fn(),
       initialize: vi.fn(),
       record: vi.fn(),
       isGestureActive: false,
@@ -1076,7 +1078,7 @@ describe('AppDfdOrchestrator', () => {
       it('counts as pending while the thumbnail is captured', async () => {
         let captured!: (svg: string) => void;
         const saved = firstValueFrom(
-          service.saveOnLeaving(() => new Promise<string>(resolve => (captured = resolve))),
+          service.saveWithThumbnail(() => new Promise<string>(resolve => (captured = resolve))),
         );
         const loadable = whenSaved();
         expect(loadable).not.toHaveBeenCalled();
@@ -1089,7 +1091,7 @@ describe('AppDfdOrchestrator', () => {
       });
 
       it('saves without a thumbnail when the capture fails', async () => {
-        await firstValueFrom(service.saveOnLeaving(() => Promise.reject(new Error('no svg'))));
+        await firstValueFrom(service.saveWithThumbnail(() => Promise.reject(new Error('no svg'))));
 
         expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);
         expect(whenSaved()).toHaveBeenCalled();
@@ -1098,7 +1100,7 @@ describe('AppDfdOrchestrator', () => {
       it('saves without a thumbnail when the capture never ends', async () => {
         vi.useFakeTimers();
         try {
-          service.saveOnLeaving(() => new Promise<string>(() => {})).subscribe();
+          service.saveWithThumbnail(() => new Promise<string>(() => {})).subscribe();
           await vi.advanceTimersByTimeAsync(5000);
 
           expect(mockPersistenceCoordinator.save).toHaveBeenCalledTimes(1);

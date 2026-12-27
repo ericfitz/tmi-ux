@@ -596,7 +596,7 @@ export class AppDfdFacade {
   /**
    * Observable that emits when edges are reconnected (for history tracking)
    */
-  get edgeReconnected$(): Observable<any> {
+  get edgeReconnected$(): Observable<void> {
     return this.infraX6GraphAdapter.edgeReconnected$;
   }
 
@@ -725,127 +725,6 @@ export class AppDfdFacade {
         } else {
           this.logger.debugComponent('AppDfdFacade', 'Edge label change recorded in history', {
             edgeId: change.cellId,
-          });
-        }
-      }),
-      map(() => undefined),
-    );
-  }
-
-  /**
-   * Handle edge reconnection (creates UpdateEdgeOperation for source or target changes)
-   */
-  handleEdgeReconnection(
-    reconnection: {
-      edgeId: string;
-      changeType: 'source' | 'target';
-      oldNodeId: string | undefined;
-      oldPortId: string | undefined;
-      newNodeId: string | undefined;
-      newPortId: string | undefined;
-    },
-    diagramId: string,
-  ): Observable<void> {
-    const { edgeId, changeType } = reconnection;
-    this.logger.debugComponent('AppDfdFacade', 'Creating UpdateEdgeOperation for reconnection', {
-      ...reconnection,
-    });
-
-    const operation: any = {
-      id: `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      type: 'update-edge',
-      source: 'user-interaction',
-      timestamp: Date.now(),
-      priority: 'normal',
-      edgeId,
-      updates: {
-        [changeType]: {
-          cell: reconnection.newNodeId,
-          port: reconnection.newPortId,
-        },
-      },
-    };
-
-    const context: OperationContext = {
-      graph: this.infraX6GraphAdapter.getGraph(),
-      diagramId,
-      threatModelId: '',
-      providerId: '',
-      isCollaborating: false,
-      permissions: [],
-    };
-
-    return this.graphOperationManager.execute(operation, context).pipe(
-      tap(result => {
-        if (!result.success) {
-          this.logger.error(`Failed to record edge ${changeType} reconnection in history`, {
-            edgeId,
-            error: result.error,
-          });
-        } else {
-          this.logger.debugComponent('AppDfdFacade', 'Edge reconnection recorded in history', {
-            edgeId,
-            changeType,
-          });
-        }
-      }),
-      map(() => undefined),
-    );
-  }
-
-  /**
-   * Handle node parent change (embedding/unembedding)
-   * Creates UpdateNodeOperation with parent change
-   */
-  handleNodeParentChange(
-    change: {
-      nodeId: string;
-      oldParentId: string | null;
-      newParentId: string | null;
-    },
-    diagramId: string,
-  ): Observable<void> {
-    const graph = this.infraX6GraphAdapter.getGraph();
-
-    this.logger.debugComponent('AppDfdFacade', 'Creating UpdateNodeOperation for parent change', {
-      nodeId: change.nodeId,
-      oldParentId: change.oldParentId,
-      newParentId: change.newParentId,
-    });
-
-    const operation: any = {
-      id: `op_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      type: 'update-node',
-      source: 'user-interaction',
-      timestamp: Date.now(),
-      priority: 'normal',
-      nodeId: change.nodeId,
-      updates: {
-        parent: change.newParentId,
-      },
-    };
-
-    const context: OperationContext = {
-      graph,
-      diagramId,
-      threatModelId: '',
-      providerId: '',
-      isCollaborating: false,
-      permissions: [],
-    };
-
-    return this.graphOperationManager.execute(operation, context).pipe(
-      tap(result => {
-        if (!result.success) {
-          this.logger.error('Failed to record node parent change in history', {
-            nodeId: change.nodeId,
-            error: result.error,
-          });
-        } else {
-          this.logger.debugComponent('AppDfdFacade', 'Node parent change recorded in history', {
-            nodeId: change.nodeId,
-            oldParentId: change.oldParentId,
-            newParentId: change.newParentId,
           });
         }
       }),

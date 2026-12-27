@@ -107,8 +107,16 @@ export function setCellParent(graph: Graph, nodeId: string, parentId: string | n
   node.setParent(null);
   parent?.embed(node);
   // As X6 does after a drag, so that the edges move with the container
-  graph.getConnectedEdges(node, { deep: true }).forEach(edge => edge.updateParent());
+  graph.getConnectedEdges(node, { deep: true }).forEach(updateEdgeParent);
   return true;
+}
+
+/**
+ * Put an edge in the container that holds both of its ends, or in none. X6's
+ * `updateParent` leaves the edge in its old container when the ends share none.
+ */
+export function updateEdgeParent(edge: Edge): void {
+  if (!edge.updateParent()) edge.getParent()?.unembed(edge);
 }
 
 function addCell(graph: Graph, cell: Cell): void {
@@ -170,7 +178,7 @@ function restoreEdgeProperties(edge: Edge, cell: Cell): void {
     edge.setTarget(cell.target as TerminalCellData);
   }
   // As X6 does after a reconnect by hand: the ends decide which container holds the edge
-  edge.updateParent();
+  updateEdgeParent(edge);
   if (cell['vertices'] !== undefined) {
     edge.setVertices((cell['vertices'] ?? []) as PointLike[]);
   }

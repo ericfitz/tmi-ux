@@ -1161,6 +1161,28 @@ describe('Cell Property Filter Utility', () => {
       });
     });
 
+    it('closes the label of a port to its text and position name (#1130)', () => {
+      const item = { id: 'p', group: 'top' };
+      const labels = [
+        { text: 'a', markup: [], position: { name: 'left', args: { y: 1 } } },
+        { text: 'b', position: { args: {} } },
+        'c',
+      ];
+      const cell = {
+        id: 'n1',
+        shape: 'process',
+        ports: { items: labels.map(label => ({ ...item, label })) },
+      };
+
+      expect(sanitizeCellForApi(cell as never)['ports']).toEqual({
+        items: [
+          { ...item, label: { text: 'a', position: { name: 'left' } } },
+          { ...item, label: { text: 'b' } },
+          item,
+        ],
+      });
+    });
+
     it('drops non-object ports.groups and non-object router args', () => {
       const node = sanitizeCellForApi({
         id: nodeId,

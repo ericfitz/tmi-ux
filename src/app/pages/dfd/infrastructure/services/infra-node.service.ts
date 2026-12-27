@@ -340,30 +340,6 @@ export class InfraNodeService {
   }
 
   /**
-   * Create node from remote WebSocket operation with proper visual effects
-   */
-  createNodeFromRemoteOperation(graph: Graph, cellData: any, options: any): void {
-    // Convert WebSocket cell data to NodeInfo format
-    const nodeInfo = this.convertWebSocketCellToNodeInfo(cellData);
-
-    // Create node using existing infrastructure
-    const node = this.createNodeFromInfo(graph, nodeInfo, {
-      suppressHistory: options?.suppressHistory ?? true,
-      ensureVisualRendering: options?.ensureVisualRendering ?? true,
-      updatePortVisibility: options?.updatePortVisibility ?? true,
-    });
-
-    // Apply visual effects for remote operations (green color to distinguish from local operations)
-    if (options?.applyVisualEffects && node) {
-      this.infraVisualEffectsService.applyCreationHighlight(
-        node,
-        graph,
-        DFD_STYLING_HELPERS.getRemoteCreationColor(),
-      );
-    }
-  }
-
-  /**
    * Remove node from remote WebSocket operation
    */
   removeNodeFromRemoteOperation(graph: Graph, cellId: string, options: any): void {
@@ -378,22 +354,6 @@ export class InfraNodeService {
         });
       });
     }
-  }
-
-  /**
-   * Convert WebSocket cell data to NodeInfo format
-   */
-  private convertWebSocketCellToNodeInfo(cellData: any): any {
-    return {
-      id: cellData.id,
-      type: cellData.shape as NodeType,
-      x: cellData.x,
-      y: cellData.y,
-      width: cellData.width,
-      height: cellData.height,
-      label: cellData.label || '',
-      data: cellData.data || {},
-    };
   }
 
   /**

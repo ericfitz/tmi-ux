@@ -42,6 +42,7 @@ export interface NotificationConfig extends Partial<MatSnackBarConfig> {
   actionLabel?: string;
   actionCallback?: () => void;
   persistent?: boolean; // Don't auto-dismiss
+  key?: string; // What `dismissByPattern` finds it by; the preset by default
 }
 
 /**
@@ -208,7 +209,7 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
       return this.show(message, { type: NotificationType.INFO, ...overrides });
     }
 
-    return this.show(message, { ...preset, ...overrides });
+    return this.show(message, { key: presetKey, ...preset, ...overrides });
   }
 
   /**
@@ -230,7 +231,7 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
         };
 
         // Create unique key for this notification
-        const notificationKey = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const notificationKey = `${config.key ?? ''}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
         // Show the notification
         const snackBarRef = this._snackBar.open(
@@ -430,17 +431,6 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
           return this.showPreset('userLeft', message);
         }
         break;
-      case 'userRemoved':
-        if (displayName) {
-          const message = this._transloco.translate('notifications.session.userRemoved', {
-            user: displayName,
-          });
-          return this.showPreset('userLeft', message);
-        } else {
-          const message = this._transloco.translate('notifications.session.youWereRemoved');
-          return this.showPreset('userLeft', message);
-        }
-        break;
       case 'disconnected':
         return this.showPreset(
           'warning',
@@ -585,11 +575,11 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
   }
 
   /** Tell the user that the diagram did not load, so it cannot be edited */
-  showDiagramCellsNotLoaded(): Observable<void> {
+  showDiagramCellsNotLoaded(cells: string): Observable<void> {
     return this.showPreset(
       'error',
-      this._transloco.translate('notifications.diagramCellsNotLoaded'),
-      { duration: 10000 },
+      this._transloco.translate('notifications.diagramCellsNotLoaded', { cells }),
+      { duration: 10000, key: 'diagramLoad' },
     );
   }
 
@@ -618,7 +608,13 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
   showDiagramLoadFailed(): Observable<void> {
     return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {
       duration: 10000,
+      key: 'diagramLoad',
     });
+  }
+
+  /** The diagram has loaded after all */
+  dismissDiagramLoadProblem(): void {
+    this.dismissByPattern(/^diagramLoad_/);
   }
 
   /**

@@ -11,7 +11,6 @@ import { InfraNodeService } from '../../infrastructure/services/infra-node.servi
 import {
   GraphOperation,
   GraphOperationType,
-  NodeData,
   OperationContext,
   OperationResult,
   CreateNodeOperation,
@@ -73,7 +72,6 @@ describe('AppGraphOperationManager', () => {
 
     it('should initialize with default configuration', () => {
       const config = service.getConfiguration();
-      expect(config.enableValidation).toBe(true);
       expect(config.operationTimeoutMs).toBe(30000);
     });
 
@@ -251,76 +249,17 @@ describe('AppGraphOperationManager', () => {
     });
   });
 
-  describe('Operation Validation', () => {
-    it('should validate operations when enabled', () => {
-      return new Promise<void>((resolve, reject) => {
-        const operation: CreateNodeOperation = {
-          id: 'op-123',
-          type: 'create-node',
-          metadata: { retroactive: true },
-          source: 'user-interaction',
-          priority: 'normal',
-          timestamp: Date.now(),
-          nodeData: {
-            id: 'node-123',
-            nodeType: 'process',
-            position: { x: 100, y: 100 },
-            size: { width: 120, height: 60 },
-            label: 'Test Node',
-            style: {},
-            properties: {},
-          },
-        };
-
-        service.validate(operation, operationContext).subscribe({
-          next: (isValid: boolean) => {
-            expect(isValid).toBe(true);
-            resolve();
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should skip validation when disabled', () => {
-      return new Promise<void>((resolve, reject) => {
-        service.configure({ enableValidation: false });
-
-        const operation: CreateNodeOperation = {
-          id: 'op-123',
-          type: 'create-node',
-          metadata: { retroactive: true },
-          source: 'user-interaction',
-          priority: 'normal',
-          timestamp: Date.now(),
-          nodeData: {
-            // Invalid data
-            position: undefined,
-          } as unknown as NodeData, // deliberately invalid payload
-        };
-
-        service.validate(operation, operationContext).subscribe({
-          next: (isValid: boolean) => {
-            expect(isValid).toBe(true); // Should be true when validation disabled
-            resolve();
-          },
-          error: reject,
-        });
-      });
-    });
-  });
-
   describe('Configuration Management', () => {
     it('should allow configuration updates', () => {
       const newConfig = {
-        enableValidation: false,
+        enableHistory: false,
         operationTimeoutMs: 60000,
       };
 
       service.configure(newConfig);
       const config = service.getConfiguration();
 
-      expect(config.enableValidation).toBe(false);
+      expect(config.enableHistory).toBe(false);
       expect(config.operationTimeoutMs).toBe(60000);
     });
 
@@ -330,7 +269,7 @@ describe('AppGraphOperationManager', () => {
       service.configure({ operationTimeoutMs: 45000 });
       const updatedConfig = service.getConfiguration();
 
-      expect(updatedConfig.enableValidation).toBe(originalConfig.enableValidation);
+      expect(updatedConfig.enableHistory).toBe(originalConfig.enableHistory);
       expect(updatedConfig.operationTimeoutMs).toBe(45000);
     });
   });

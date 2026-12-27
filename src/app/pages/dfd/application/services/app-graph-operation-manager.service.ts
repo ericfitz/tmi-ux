@@ -24,7 +24,6 @@ import {
   OperationContext,
   OperationResult,
   OperationExecutor,
-  OperationValidator,
   OperationConfig,
   OperationStats,
   OperationCompletedEvent,
@@ -39,14 +38,9 @@ export class AppGraphOperationManager implements IGraphOperationManager {
   private readonly _config$ = new BehaviorSubject<OperationConfig>(DEFAULT_OPERATION_CONFIG);
   private readonly _operationCompleted$ = new Subject<OperationCompletedEvent>();
   private readonly _operationFailed$ = new Subject<{ operation: GraphOperation; error: string }>();
-  private readonly _operationValidated$ = new Subject<{
-    operation: GraphOperation;
-    valid: boolean;
-  }>();
   private readonly _disposed$ = new Subject<void>();
 
   private readonly _executors = new Map<string, OperationExecutor>();
-  private readonly _validators = new Map<string, OperationValidator>();
   private readonly _pendingOperations = new Map<string, GraphOperation>();
 
   private _stats: OperationStats = {
@@ -195,37 +189,6 @@ export class AppGraphOperationManager implements IGraphOperationManager {
     );
   }
 
-  validate(operation: GraphOperation, context: OperationContext): Observable<boolean> {
-    const config = this._config$.value;
-
-    if (!config.enableValidation) {
-      return of(true);
-    }
-
-    // Find suitable validator
-    const validator = this._findValidator(operation);
-    if (!validator) {
-      // No validator available, consider it valid
-      return of(true);
-    }
-
-    try {
-      const result = validator.validate(operation, context);
-
-      // Emit validation event
-      this._operationValidated$.next({ operation, valid: result.valid });
-
-      return of(result.valid);
-    } catch (error) {
-      this.logger.error('Validation failed', { operation, error });
-
-      // Emit validation failed event
-      this._operationValidated$.next({ operation, valid: false });
-
-      return throwError(() => error);
-    }
-  }
-
   canExecute(operation: GraphOperation, _context: OperationContext): boolean {
     const executor = this._findExecutor(operation);
     return executor !== null;
@@ -247,28 +210,6 @@ export class AppGraphOperationManager implements IGraphOperationManager {
       this.logger.debugComponent('AppGraphOperationManager', 'Executor removed', {
         priority: executor.priority,
       });
-    }
-  }
-
-  addValidator(validator: OperationValidator): void {
-    const key = `${validator.constructor.name}-${Date.now()}`;
-    this._validators.set(key, validator);
-    this.logger.debugComponent('AppGraphOperationManager', 'Validator added');
-  }
-
-  removeValidator(validator: OperationValidator): void {
-    const key = `${validator.constructor.name}`;
-    // Find and remove validator by constructor name
-    const keys = Array.from(this._validators.keys()).filter(k => k.startsWith(key));
-    let removed = false;
-    keys.forEach(k => {
-      if (this._validators.get(k) === validator) {
-        this._validators.delete(k);
-        removed = true;
-      }
-    });
-    if (removed) {
-      this.logger.debugComponent('AppGraphOperationManager', 'Validator removed');
     }
   }
 
@@ -311,10 +252,6 @@ export class AppGraphOperationManager implements IGraphOperationManager {
     return this._operationFailed$.asObservable();
   }
 
-  get operationValidated$(): Observable<{ operation: GraphOperation; valid: boolean }> {
-    return this._operationValidated$.asObservable();
-  }
-
   /**
    * Pending Operations
    */
@@ -345,10 +282,8 @@ export class AppGraphOperationManager implements IGraphOperationManager {
     this._disposed$.complete();
     this._operationCompleted$.complete();
     this._operationFailed$.complete();
-    this._operationValidated$.complete();
     this._config$.complete();
     this._executors.clear();
-    this._validators.clear();
     this._pendingOperations.clear();
     this.logger.debugComponent('AppGraphOperationManager', 'disposed');
   }
@@ -362,14 +297,6 @@ export class AppGraphOperationManager implements IGraphOperationManager {
       .sort((a, b) => b.priority - a.priority); // Higher priority first
 
     return executors[0] || null;
-  }
-
-  private _findValidator(operation: GraphOperation): OperationValidator | null {
-    const validators = Array.from(this._validators.values()).filter(validator =>
-      validator.canValidate(operation),
-    );
-
-    return validators[0] || null;
   }
 
   private _getExecutorKey(executor: OperationExecutor): string {

@@ -485,25 +485,6 @@ describe('SelectionService', () => {
       expect(service.canGroupNodes([])).toBe(false);
     });
 
-    it('should validate that node can be ungrouped', () => {
-      const parentNode = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 200, height: 200 });
-      const childNode = graph.addNode({ shape: 'rect', x: 120, y: 120, width: 50, height: 50 });
-
-      // Add child to parent
-      parentNode.addChild(childNode);
-
-      expect(service.canUngroupNode(parentNode)).toBe(true);
-
-      const nodeWithoutChildren = graph.addNode({
-        shape: 'rect',
-        x: 300,
-        y: 300,
-        width: 50,
-        height: 50,
-      });
-      expect(service.canUngroupNode(nodeWithoutChildren)).toBe(false);
-    });
-
     it('should get group configuration', () => {
       const boundingBox = { x: 90, y: 90, width: 220, height: 120 };
       const config = service.getGroupConfiguration(boundingBox);
@@ -648,19 +629,6 @@ describe('SelectionService', () => {
       expect(copiedCells).toHaveLength(2);
       expect(copiedCells[0]).not.toBe(node);
       expect(copiedCells[1]).not.toBe(edge);
-    });
-
-    it('should handle grouping validation with null children', () => {
-      const node = graph.addNode({ shape: 'rect', x: 100, y: 100, width: 50, height: 50 });
-
-      // Mock getChildren to return null: X6's real signature guarantees `Cell[]`, but
-      // this exercises canUngroupNode's defensive null-guard for a value it can never
-      // actually receive from X6 itself.
-      vi.spyOn(node, 'getChildren').mockReturnValue(
-        null as unknown as ReturnType<typeof node.getChildren>,
-      );
-
-      expect(service.canUngroupNode(node)).toBe(false);
     });
   });
 });

@@ -728,7 +728,15 @@ describe('undo/redo round trip', () => {
       expect(entry.cells).toMatchObject([{ position: { x: 70, y: 80 } }]);
     });
 
+    it('goes on with a drag when Control and the right button are pressed (#1130)', () => {
+      press();
+      mouse(container, 'contextmenu', { button: 2, buttons: 3, ctrlKey: true });
+      expect(history.isGestureActive).toBe(true);
+      release();
+    });
+
     it('keeps undo working after a Control-click whose release a menu swallows', async () => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh)');
       history.clear();
       drag();
       await settle();
@@ -736,6 +744,7 @@ describe('undo/redo round trip', () => {
       mouse(container, 'contextmenu', { button: 0, buttons: 1, ctrlKey: true });
       await undo();
       expect(node.getPosition()).toEqual({ x: 10, y: 20 });
+      vi.restoreAllMocks();
     });
 
     it('changes no port label in read-only mode', () => {
@@ -778,6 +787,15 @@ describe('undo/redo round trip', () => {
       manager.execute(updateNode(), context).subscribe();
       await settle();
       expect(history.getUndoStack()).toHaveLength(0);
+    });
+
+    it('records an edit that is pending when the user becomes read-only (#1130)', () => {
+      history.clear();
+      press();
+      move();
+      release();
+      orchestrator.setReadOnly(true);
+      expect(history.getUndoStack()).toHaveLength(1);
     });
 
     it('closes a gesture when the user becomes read-only in the middle of it', () => {
@@ -831,6 +849,7 @@ describe('undo/redo round trip', () => {
         _edgeAdded$: new Subject<Edge>(),
         _edgeReconnected$: new Subject(),
         _edgeRemoved$: new Subject(),
+        _nodeRemoved$: new Subject(),
         _nodeParentChanged$: new Subject(),
         _historyCoordinator: stateManager,
         _portStateManager: {
@@ -855,9 +874,9 @@ describe('undo/redo round trip', () => {
       const added = vi.fn();
       const reconnected = vi.fn();
       adapter.edgeAdded$.subscribe(added);
-      adapter.edgeReconnected$.subscribe(change => {
-        reconnected(change);
-        facade.handleEdgeReconnection(change, 'd').subscribe();
+      adapter.edgeReconnected$.subscribe(() => {
+        reconnected();
+        history.record('change-edge-endpoint', 'Update Edge');
       });
 
       const entry = await expectOneEntry(() =>
@@ -884,7 +903,7 @@ describe('undo/redo round trip', () => {
       const changed = vi.fn();
       listeningAdapter().nodeParentChanged$.subscribe(change => {
         changed(change.oldParentId, change.newParentId);
-        facade.handleNodeParentChange(change, 'd').subscribe();
+        history.record(change.newParentId ? 'embed-node' : 'unembed-node', 'Update Node');
       });
       const box = graph.addNode({ id: 'box', shape: 'security-boundary', width: 500, height: 300 });
 
@@ -896,6 +915,50 @@ describe('undo/redo round trip', () => {
         [null, 'box'],
         ['box', null],
       ]);
+    });
+
+    it('takes an edge out of a container that no longer holds both ends (#1130)', () => {
+      listeningAdapter();
+      const box = graph.addNode({ id: 'box', shape: 'security-boundary', width: 500, height: 300 });
+      const other = graph.addNode({ id: 'c', shape: 'process', x: 600, y: 20 });
+      const holds = (): boolean => edge.getParent() === box;
+      box.embed(node);
+      box.embed(graph.getCellById('b'));
+      edge.updateParent();
+      expect(holds()).toBe(true);
+
+      edge.setTarget({ cell: other.id });
+      edge.updateParent({ ui: true });
+      graph.trigger('edge:connected', { edge, isNew: false, type: 'target' });
+      expect(holds()).toBe(false);
+
+      edge.setTarget({ cell: 'b' });
+      edge.updateParent();
+      expect(holds()).toBe(true);
+      box.unembed(node, { ui: true });
+      expect(holds()).toBe(false);
+
+      setCellParent(graph, 'a', 'box');
+      expect(holds()).toBe(true);
+      setCellParent(graph, 'a', null);
+      expect(holds()).toBe(false);
+    });
+
+    it('leaves one drawing of a cell that is removed and added again at once (#1130)', async () => {
+      listeningAdapter();
+      const isDrawn = (): Promise<void> =>
+        vi.waitFor(() => {
+          const view = graph.findViewByCell(graph.getCellById('b'));
+          expect(container.contains(view!.container)).toBe(true);
+        });
+      await isDrawn();
+
+      const json = graph.getCellById('b').toJSON();
+      graph.removeCell('b');
+      graph.addNode(json as never);
+      await isDrawn();
+
+      expect(container.querySelectorAll('[data-cell-id="b"]')).toHaveLength(1);
     });
 
     it('records bending a straight edge as one entry', async () => {

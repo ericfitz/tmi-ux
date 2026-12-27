@@ -9,7 +9,7 @@
 
 import { Cell } from '../../../core/types/websocket-message.types';
 import type { components } from '@app/generated/api-types';
-import { filterMetadataList } from '../../tm/services/import/api-shape-filters';
+import { filterMetadataList } from '@app/shared/utils/api-shape-filters.util';
 
 /**
  * Properties that should be REMOVED from cells before adding to history or persistence.
@@ -474,6 +474,15 @@ const PORT_ITEM_KEYS = {
   attrs: true,
   label: true,
 } as const satisfies Record<keyof NonNullable<ApiPortConfiguration['items']>[number], true>;
+type ApiPortLabel = NonNullable<NonNullable<ApiPortConfiguration['items']>[number]['label']>;
+const PORT_LABEL_KEYS = { text: true, position: true } as const satisfies Record<
+  keyof ApiPortLabel,
+  true
+>;
+const PORT_LABEL_POSITION_KEYS = { name: true } as const satisfies Record<
+  keyof NonNullable<ApiPortLabel['position']>,
+  true
+>;
 /** EdgeRouter and EdgeConnector objects are {name, args}; args is open (additionalProperties: true). */
 const NAME_ARGS_KEYS = { name: true, args: true } as const satisfies Record<
   keyof (ApiEdgeRouter & ApiEdgeConnector),
@@ -572,9 +581,7 @@ function filterNestedCellValue(key: string, value: unknown): unknown {
         delete ports['groups'];
       }
       if (Array.isArray(ports['items'])) {
-        ports['items'] = ports['items']
-          .filter(isPlainObject)
-          .map(item => pickKeys(item, Object.keys(PORT_ITEM_KEYS)));
+        ports['items'] = ports['items'].filter(isPlainObject).map(filterPortItem);
       } else {
         delete ports['items'];
       }
@@ -591,6 +598,22 @@ function filterNestedCellValue(key: string, value: unknown): unknown {
     default:
       return value;
   }
+}
+
+function filterPortItem(value: Record<string, unknown>): Record<string, unknown> {
+  const item = pickKeys(value, Object.keys(PORT_ITEM_KEYS));
+  if (!isPlainObject(item['label'])) {
+    delete item['label'];
+    return item;
+  }
+  const label = pickKeys(item['label'], Object.keys(PORT_LABEL_KEYS));
+  const position = label['position'];
+  if (isPlainObject(position) && position['name'] !== undefined) {
+    label['position'] = pickKeys(position, Object.keys(PORT_LABEL_POSITION_KEYS));
+  } else {
+    delete label['position'];
+  }
+  return { ...item, label };
 }
 
 const NESTED_CELL_KEYS = [

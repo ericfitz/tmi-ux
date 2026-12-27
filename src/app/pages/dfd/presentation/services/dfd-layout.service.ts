@@ -22,6 +22,8 @@ import {
   layoutContainer,
   sortChildrenByPorts,
   sortChildrenByPosition,
+  addLabelRow,
+  type LabelAttrs,
 } from '../../utils/auto-layout.util';
 import { isCellLayoutLocked } from '../../utils/layout-lock.util';
 import { measureLabelWidth } from '../../utils/text-measurement.util';
@@ -237,7 +239,7 @@ export class DfdLayoutService {
     const orientation = this.resolveLayoutOrientation(graph);
     const sorted =
       sortBy === 'position'
-        ? sortChildrenByPosition(childBoxes)
+        ? sortChildrenByPosition(childBoxes, orientation)
         : sortChildrenByPorts(childBoxes, orientation);
 
     const padding = {
@@ -245,7 +247,33 @@ export class DfdLayoutService {
       iconGap: AUTO_LAYOUT_DEFAULTS.iconGap,
       gap: AUTO_LAYOUT_DEFAULTS.gap,
     };
-    return layoutContainer(iconCol, sorted, orientation, padding, lineHeight);
+    const layout = layoutContainer(iconCol, sorted, orientation, padding, lineHeight);
+    if (arch || !this.isLabelPlacedByLayout(cell)) return layout;
+    const lines = this.labelText(cell).split('\n');
+    const label = {
+      width: Math.ceil(Math.max(...lines.map(l => measureLabelWidth(l, fontSize, fontFamily)))),
+      height: lines.length * lineHeight,
+    };
+    return addLabelRow(layout, label, padding);
+  }
+
+  private labelText(cell: LayoutCell): string {
+    const attrs = cell.getAttrs() as Record<string, Record<string, unknown>>;
+    return (attrs?.['text']?.['text'] as string | undefined) ?? '';
+  }
+
+  /**
+   * Whether a container without an icon has a label that the layout places: one in the
+   * middle, where the nodes would cover it, or one that a layout put on top. Any other
+   * place was chosen by the user.
+   */
+  private isLabelPlacedByLayout(cell: LayoutCell): boolean {
+    if (!this.labelText(cell).trim()) return false;
+    const text = (cell.getAttrs() as Record<string, Record<string, unknown>>)['text'];
+    if (text['refX'] !== '50%') return false;
+    return text['textVerticalAnchor'] === 'top'
+      ? text['refY'] === AUTO_LAYOUT_DEFAULTS.outerPad
+      : text['textVerticalAnchor'] === 'middle';
   }
 
   private setContainerDecorationAttrs(cell: LayoutCell, layout: ContainerLayout): void {
@@ -267,9 +295,7 @@ export class DfdLayoutService {
     if (!arch) {
       return { hasIcon: false, width: 0, height: 0 };
     }
-    const attrs = cell.getAttrs() as Record<string, Record<string, unknown>>;
-    const labelText = (attrs?.['text']?.['text'] as string | undefined) ?? '';
-    const labelWidth = measureLabelWidth(labelText, fontSize, fontFamily);
+    const labelWidth = measureLabelWidth(this.labelText(cell), fontSize, fontFamily);
     return {
       hasIcon: true,
       width: Math.max(ICON_SIZE, Math.ceil(labelWidth)),
@@ -393,17 +419,7 @@ export class DfdLayoutService {
   /**
    * Write the absolute label ref/anchor attrs onto a cell.
    */
-  private setAbsoluteLabelAttrs(
-    cell: LayoutCell,
-    attrs: {
-      refX: number;
-      refY: number;
-      refX2: number;
-      refY2: number;
-      textAnchor: 'middle';
-      textVerticalAnchor: 'top' | 'middle' | 'bottom';
-    },
-  ): void {
+  private setAbsoluteLabelAttrs(cell: LayoutCell, attrs: LabelAttrs): void {
     cell.setAttrByPath('text/refX', attrs.refX);
     cell.setAttrByPath('text/refY', attrs.refY);
     cell.setAttrByPath('text/refX2', attrs.refX2);

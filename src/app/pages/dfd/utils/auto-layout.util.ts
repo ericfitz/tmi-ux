@@ -66,7 +66,7 @@ export interface IconAttrs {
 }
 
 export interface LabelAttrs {
-  refX: number;
+  refX: number | string;
   refY: number;
   refX2: number;
   refY2: number;
@@ -204,12 +204,19 @@ export function sortChildrenByPorts(children: ChildBox[], orientation: Orientati
  * the current row. A row centers nodes of unequal height, so this keeps a placed
  * row together, also when one of its nodes grew or drifted a little.
  *
+ * A grid of one column has one node per row, in the order of their centers.
+ *
  * Children missing x/y fall to the end (stable).
  */
-export function sortChildrenByPosition(children: ChildBox[]): ChildBox[] {
+export function sortChildrenByPosition(children: ChildBox[], orientation: Orientation): ChildBox[] {
   const top = (c: ChildBox): number => c.y as number;
   const centerX = (c: ChildBox): number => (c.x as number) + c.width / 2;
   const positioned = children.filter(c => c.x !== undefined && c.y !== undefined);
+  const unpositioned = children.filter(c => c.x === undefined || c.y === undefined);
+  if (gridDimensions(children.length, orientation).cols === 1) {
+    const centerY = (c: ChildBox): number => top(c) + c.height / 2;
+    return [...positioned.sort((a, b) => centerY(a) - centerY(b)), ...unpositioned];
+  }
   positioned.sort((a, b) => top(a) - top(b));
 
   const rows: ChildBox[][] = [];
@@ -225,10 +232,7 @@ export function sortChildrenByPosition(children: ChildBox[]): ChildBox[] {
     }
   }
 
-  return [
-    ...rows.flatMap(row => row.sort((a, b) => centerX(a) - centerX(b))),
-    ...children.filter(c => c.x === undefined || c.y === undefined),
-  ];
+  return [...rows.flatMap(row => row.sort((a, b) => centerX(a) - centerX(b))), ...unpositioned];
 }
 
 // ---------- icon-only fit ----------
@@ -299,6 +303,31 @@ export function layoutContainer(
     padding,
     labelLineHeight,
   );
+}
+
+/** Make room above the grid for the label of a container without an icon. */
+export function addLabelRow(
+  layout: ContainerLayout,
+  label: { width: number; height: number },
+  padding: AutoLayoutPadding,
+): ContainerLayout {
+  const containerWidth = Math.max(layout.containerWidth, label.width + 2 * padding.outer);
+  const shiftX = (containerWidth - layout.containerWidth) / 2;
+  const shiftY = label.height + padding.gap;
+  return {
+    ...layout,
+    containerWidth,
+    containerHeight: layout.containerHeight + shiftY,
+    labelAttrs: {
+      refX: '50%',
+      refY: padding.outer,
+      refX2: 0,
+      refY2: 0,
+      textAnchor: 'middle',
+      textVerticalAnchor: 'top',
+    },
+    childPositions: layout.childPositions.map(p => ({ ...p, x: p.x + shiftX, y: p.y + shiftY })),
+  };
 }
 
 function layoutHorizontal(
