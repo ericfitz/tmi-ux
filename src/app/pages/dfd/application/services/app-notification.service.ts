@@ -593,6 +593,13 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
     );
   }
 
+  /** Tell the user that an edit made in a session is gone */
+  showEditRefused(): Observable<void> {
+    return this.showPreset('warning', this._transloco.translate('collaboration.editRefused'), {
+      duration: 6000,
+    });
+  }
+
   showSaveRefused(): Observable<void> {
     return this.showPreset(
       'error',

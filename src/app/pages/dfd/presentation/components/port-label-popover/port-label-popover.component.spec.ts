@@ -67,6 +67,15 @@ describe('PortLabelPopoverComponent', () => {
     });
   });
 
+  it('should clean the text it emits (#1130)', () => {
+    const spy = vi.fn();
+    component.labelChanged.subscribe(spy);
+
+    component.onTextChange('a\tb\u200B');
+
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ text: 'a b' }));
+  });
+
   it('should emit labelChanged when position changes', () => {
     component.portLabel = {
       nodeId: 'node-1',

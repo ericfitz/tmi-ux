@@ -149,6 +149,10 @@ export class DfdCollaborationService implements OnDestroy {
   private _sessionEndedSubject = new Subject<{ reason: 'user_ended' | 'disconnected' | 'error' }>();
   public sessionEnded$ = this._sessionEndedSubject.asObservable();
 
+  // Emits just before this client leaves or ends a session, while it can still send edits
+  private _leavingSession$ = new Subject<void>();
+  public leavingSession$ = this._leavingSession$.asObservable();
+
   // Emits when this client drops out of a session, or ends it: the canvas may be behind
   private _leftActiveSession$ = new Subject<void>();
   public leftActiveSession$ = this._leftActiveSession$.asObservable();
@@ -650,6 +654,7 @@ export class DfdCollaborationService implements OnDestroy {
       this._logger.info('host leaving - this will end the session for all users');
       return this.endCollaboration(afterRejectedEdits);
     }
+    this._leavingSession$.next();
 
     // The server handles participant tracking when the WebSocket disconnects
     // Client should not send leave messages
@@ -683,6 +688,7 @@ export class DfdCollaborationService implements OnDestroy {
       this._logger.warn('No active collaboration session to end');
       return throwError(() => new Error('No active collaboration session'));
     }
+    this._leavingSession$.next();
 
     // The server handles participant tracking when the WebSocket disconnects
     // Client should not send leave messages
@@ -1572,6 +1578,9 @@ export class DfdCollaborationService implements OnDestroy {
       this._logger.error('Cannot connect to WebSocket: session_id is empty');
       return throwError(() => new Error('Cannot connect to WebSocket: missing session ID'));
     }
+
+    // Leaving the last session before it was connected leaves this set
+    this._intentionalDisconnection = false;
 
     const baseUrl = this._getFullWebSocketUrl(websocketUrl);
 

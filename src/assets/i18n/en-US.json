@@ -919,6 +919,7 @@
     "copyLink": "Copy link",
     "copyLink.comment": "Action description on a tooltip (typically for an icon button): 'Copy link'.",
     "denyPresenterRequest": "Deny presenter request",
+    "editRefused": "The server refused one or more of your edits. The diagram was reloaded without them.",
     "endCollaboration": "End collaboration",
     "endConfirm": {
       "confirm": "End session",

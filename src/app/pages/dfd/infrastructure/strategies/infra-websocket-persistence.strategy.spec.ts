@@ -11,6 +11,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { LoggerService } from '../../../../core/services/logger.service';
+import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { WebSocketAdapter } from '../../../../core/services/websocket.adapter';
 import { InfraWebsocketCollaborationAdapter } from '../adapters/infra-websocket-collaboration.adapter';
 import { AppHistoryService } from '../../application/services/app-history.service';
@@ -58,6 +59,7 @@ describe('WebSocketPersistenceStrategy', () => {
       partialMock<WebSocketAdapter>(mockWebSocketAdapter),
       partialMock<InfraWebsocketCollaborationAdapter>(mockCollaborationAdapter),
       partialMock<AppHistoryService>(mockHistoryService),
+      partialMock<DfdCollaborationService>({ leavingSession$: new Subject<void>() }),
     );
   });
 

@@ -759,6 +759,41 @@ describe('DfdCollaborationService', () => {
       },
     );
 
+    it.each([
+      ['a participant leaving', false],
+      ['a host ending the session', true],
+    ])('announces %s while edits can still be sent (#1130)', (_, isHost) => {
+      if (isHost) arrangeHostSession();
+      else arrangeParticipantSession();
+      const wasActive: boolean[] = [];
+      service.leavingSession$.subscribe(() => {
+        expect(mockWebSocketAdapter.disconnect).not.toHaveBeenCalled();
+        expect(mockThreatModelService.endDiagramCollaborationSession).not.toHaveBeenCalled();
+        wasActive.push(service.isCollaborating());
+      });
+
+      service.leaveSession().subscribe();
+
+      expect(wasActive).toEqual([true]);
+    });
+
+    it('notices a lost connection after an earlier session was left while connecting (#1130)', () => {
+      const svc = service as unknown as ServiceInternals;
+      arrangeParticipantSession();
+      service.leaveSession().subscribe();
+      mockNotificationService.showSoloTransition.mockClear();
+      svc._collaborationState$.next({
+        ...svc._collaborationState$.value,
+        existingSessionAvailable: makeParticipantSession(),
+      });
+      mockHttpClient.get.mockReturnValue(of({ ticket: 't' }));
+      service.joinCollaboration().subscribe();
+
+      mockWebSocketAdapter.connectionState$.next(WebSocketState.DISCONNECTED);
+
+      expect(mockNotificationService.showSoloTransition.mock.calls).toEqual([['disconnected']]);
+    });
+
     it('fails the check for a session rather than answer that there is none (#1138)', () => {
       arrangeParticipantSession();
       service.leaveSession().subscribe();

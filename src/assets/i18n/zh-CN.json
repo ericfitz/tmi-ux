@@ -780,6 +780,7 @@
     "collaboratorsHeader": "参与者",
     "copyLink": "复制链接",
     "denyPresenterRequest": "拒绝主讲人请求",
+    "editRefused": "服务器拒绝了您的一项或多项编辑。图表已重新加载，不包含这些编辑。",
     "endCollaboration": "结束协作",
     "endConfirm": {
       "confirm": "结束会话",

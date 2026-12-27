@@ -11,6 +11,7 @@ import { Subject, of } from 'rxjs';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { LoggerService } from '../../../../core/services/logger.service';
+import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { WebSocketAdapter } from '../../../../core/services/websocket.adapter';
 import { Cell, CellOperation } from '../../../../core/types/websocket-message.types';
 import { InfraWebsocketCollaborationAdapter } from '../adapters/infra-websocket-collaboration.adapter';
@@ -46,6 +47,7 @@ describe('WebSocketPersistenceStrategy wire shape vs REST save', () => {
       partialMock<WebSocketAdapter>({ isConnected: true }),
       partialMock<InfraWebsocketCollaborationAdapter>({ sendDiagramOperation }),
       partialMock<AppHistoryService>({ historyOperation$ }),
+      partialMock<DfdCollaborationService>({ leavingSession$: new Subject<void>() }),
     );
   });
 

@@ -63,6 +63,7 @@ import { AppStateService } from '../../application/services/app-state.service';
 
 // Import the extracted shape definitions
 import { registerCustomShapes } from './infra-x6-shape-definitions';
+import { cleanCellText } from '../../utils/cell-text.util';
 import { getCellLabel, setApplicationMetadata, setCellLabel } from '../../utils/x6-cell-extensions';
 import { Metadata } from '../../domain/value-objects/metadata';
 
@@ -1482,7 +1483,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Add event handlers
     const commitEdit = (): void => {
-      const newText = textarea.value.trim();
+      const newText = cleanCellText(textarea.value);
       if (newText !== this.getCellLabel(cell)) {
         this.setCellLabel(cell, newText);
         this.logger.debugComponent('X6Graph', 'Label updated via custom editor', {

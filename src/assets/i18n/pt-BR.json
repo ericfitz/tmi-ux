@@ -782,6 +782,7 @@
     "collaboratorsHeader": "Participantes",
     "copyLink": "Copiar link",
     "denyPresenterRequest": "Recusar solicitação de apresentador",
+    "editRefused": "O servidor rejeitou uma ou mais das suas edições. O diagrama foi recarregado sem elas.",
     "endCollaboration": "Encerrar colaboração",
     "endConfirm": {
       "confirm": "Encerrar sessão",

@@ -8,6 +8,7 @@ import { Observable, of, throwError, Subject, merge, buffer, debounceTime } from
 import { filter, takeUntil } from 'rxjs/operators';
 
 import { LoggerService } from '../../../../core/services/logger.service';
+import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { WebSocketAdapter } from '../../../../core/services/websocket.adapter';
 import { InfraWebsocketCollaborationAdapter } from '../adapters/infra-websocket-collaboration.adapter';
 import { Cell, CellOperation } from '../../../../core/types/websocket-message.types';
@@ -35,6 +36,7 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
     private readonly webSocketAdapter: WebSocketAdapter,
     private readonly collaborationAdapter: InfraWebsocketCollaborationAdapter,
     private readonly historyService: AppHistoryService,
+    private readonly collaborationService: DfdCollaborationService,
   ) {
     this.logger.debugComponent(
       'WebSocketPersistenceStrategy',
@@ -147,6 +149,12 @@ export class WebSocketPersistenceStrategy implements OnDestroy {
     // Subscribe to batched operations
     batchedOperations$.subscribe(events => {
       this._broadcastCellOperations(events);
+    });
+
+    // Send the last edit before the connection closes
+    this.collaborationService.leavingSession$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+      this.historyService.flushPending();
+      this.batchTrigger$.next();
     });
 
     // Note: Undo/redo operations are NOT broadcast from history events

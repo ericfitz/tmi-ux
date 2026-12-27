@@ -780,6 +780,7 @@
     "collaboratorsHeader": "참가자",
     "copyLink": "링크 복사",
     "denyPresenterRequest": "발표자 요청 거부",
+    "editRefused": "서버가 하나 이상의 편집 내용을 거부했습니다. 해당 편집 내용 없이 다이어그램을 다시 불러왔습니다.",
     "endCollaboration": "협업 종료",
     "endConfirm": {
       "confirm": "세션 종료",

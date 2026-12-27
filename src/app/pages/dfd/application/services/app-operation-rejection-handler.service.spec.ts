@@ -15,6 +15,7 @@ import { AppOperationRejectionHandler } from './app-operation-rejection-handler.
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { AppHistoryService } from './app-history.service';
+import { AppNotificationService } from './app-notification.service';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
 
@@ -38,6 +39,9 @@ describe('AppOperationRejectionHandler', () => {
   };
   let mockCollaborationService: {
     leaveSession: ReturnType<typeof vi.fn>;
+  };
+  let mockNotificationService: {
+    showEditRefused: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -68,12 +72,17 @@ describe('AppOperationRejectionHandler', () => {
       leaveSession: vi.fn(() => of(true)),
     };
 
+    mockNotificationService = {
+      showEditRefused: vi.fn(() => of(undefined)),
+    };
+
     service = new AppOperationRejectionHandler(
       mockLogger as unknown as LoggerService,
       mockHistoryService as unknown as AppHistoryService,
       mockWebsocketAdapter as unknown as InfraDfdWebsocketAdapter,
       mockResyncService as unknown as AppDiagramResyncService,
       mockCollaborationService as unknown as DfdCollaborationService,
+      mockNotificationService as unknown as AppNotificationService,
     );
   });
 
@@ -109,24 +118,6 @@ describe('AppOperationRejectionHandler', () => {
         'destroyed',
       );
     });
-
-    it('should clear notification timer on destroy', () => {
-      service.initialize();
-
-      // Trigger a rejection to start notification timer
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      service.ngOnDestroy();
-
-      // Timer should be cleared
-      expect(mockLogger.debugComponent).toHaveBeenCalled();
-    });
   });
 
   describe('Operation Rejection Handling', () => {
@@ -153,92 +144,43 @@ describe('AppOperationRejectionHandler', () => {
     });
   });
 
-  describe('Notification Batching', () => {
+  describe('Message to the user', () => {
     beforeEach(() => {
       service.initialize();
     });
 
-    it('should batch multiple rejections', async () => {
-      // Send two rejections
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict 1',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
+    function reject(reason: string): void {
+      mockWebsocketAdapter.operationRejected$.next({ operation_id: 'op', reason });
+    }
 
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-2',
-        reason: 'conflict_detected',
-        message: 'Operation conflict 2',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
+    it('should say once, after the reload, that edits were refused', () => {
+      reject('conflict_detected');
+      reject('validation_failed');
+      expect(mockNotificationService.showEditRefused).not.toHaveBeenCalled();
 
-      // Advance timer to trigger batched notification
-      await vi.advanceTimersByTimeAsync(2000);
+      mockResyncService.resyncCompleted$.next({ success: true });
+      mockResyncService.resyncCompleted$.next({ success: true });
 
-      expect(mockLogger.info).toHaveBeenCalledWith('Showing batched rejection notifications', {
-        count: 2,
-      });
+      expect(mockNotificationService.showEditRefused).toHaveBeenCalledTimes(1);
     });
 
-    it('should clear pending notifications after showing', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
+    it('should say it after a later reload when the first one failed', () => {
+      reject('conflict_detected');
+      mockResyncService.resyncCompleted$.next({ success: false });
+      expect(mockNotificationService.showEditRefused).not.toHaveBeenCalled();
 
-      await vi.advanceTimersByTimeAsync(2000);
-
-      // Second batch should show count 1, not 2
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-2',
-        reason: 'conflict_detected',
-        message: 'Operation conflict 2',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.info).toHaveBeenCalledWith('Showing batched rejection notifications', {
-        count: 1,
-      });
+      mockResyncService.resyncCompleted$.next({ success: true });
+      expect(mockNotificationService.showEditRefused).toHaveBeenCalledTimes(1);
     });
 
-    it('should reset timer when new rejection arrives', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Operation conflict 1',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
+    it.each([
+      ['the operation changed nothing', ['no_state_change'], true],
+      ['the user leaves the session', Array(4).fill('conflict_detected') as string[], true],
+    ])('should say nothing when %s', (_name, reasons, success) => {
+      reasons.forEach(reject);
+      mockResyncService.resyncCompleted$.next({ success });
 
-      // Advance partway
-      await vi.advanceTimersByTimeAsync(1000);
-
-      // Send another rejection (should reset timer)
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-2',
-        reason: 'conflict_detected',
-        message: 'Operation conflict 2',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      // Advance the rest
-      await vi.advanceTimersByTimeAsync(2000);
-
-      // Should show 2 notifications
-      expect(mockLogger.info).toHaveBeenCalledWith('Showing batched rejection notifications', {
-        count: 2,
-      });
+      expect(mockNotificationService.showEditRefused).not.toHaveBeenCalled();
     });
   });
 
@@ -340,108 +282,6 @@ describe('AppOperationRejectionHandler', () => {
       mockResyncService.resyncCompleted$.next({ success: true });
 
       expect(mockCollaborationService.leaveSession).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('Notification Severity and Titles', () => {
-    beforeEach(() => {
-      service.initialize();
-    });
-
-    it('should use info severity for no_state_change', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'no_state_change',
-        message: 'No changes',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        'Rejection notification',
-        expect.objectContaining({
-          severity: 'info',
-        }),
-      );
-    });
-
-    it('should use warning severity for conflict_detected', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        'Rejection notification',
-        expect.objectContaining({
-          severity: 'warning',
-        }),
-      );
-    });
-
-    it('should use error severity for validation_failed', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'validation_failed',
-        message: 'Invalid',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        'Rejection notification',
-        expect.objectContaining({
-          severity: 'error',
-        }),
-      );
-    });
-
-    it('should use correct title for conflict_detected', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'conflict_detected',
-        message: 'Conflict',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        'Rejection notification',
-        expect.objectContaining({
-          title: 'Operation Conflict',
-          message: 'Conflict\n\nReloading the diagram from the server.',
-        }),
-      );
-    });
-
-    it('should use correct title for permission_denied', async () => {
-      mockWebsocketAdapter.operationRejected$.next({
-        operation_id: 'op-1',
-        reason: 'permission_denied',
-        message: 'No permission',
-        requires_resync: false,
-        timestamp: new Date().toISOString(),
-      });
-
-      await vi.advanceTimersByTimeAsync(2000);
-
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        'Rejection notification',
-        expect.objectContaining({
-          title: 'Permission Denied',
-        }),
-      );
     });
   });
 

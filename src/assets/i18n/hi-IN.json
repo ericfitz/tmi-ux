@@ -781,6 +781,7 @@
     "collaboratorsHeader": "प्रतिभागी",
     "copyLink": "लिंक कॉपी करें",
     "denyPresenterRequest": "प्रस्तुतकर्ता अनुरोध अस्वीकार करें",
+    "editRefused": "सर्वर ने आपके एक या अधिक संपादन अस्वीकार कर दिए। आरेख उनके बिना पुनः लोड किया गया।",
     "endCollaboration": "सहयोग समाप्त करें",
     "endConfirm": {
       "confirm": "सत्र समाप्त करें",

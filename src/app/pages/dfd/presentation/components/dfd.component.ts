@@ -32,7 +32,17 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslocoModule } from '@jsverse/transloco';
 import { ActivatedRoute } from '@angular/router';
-import { EMPTY, forkJoin, Observable, of, Subject, Subscription, timer } from 'rxjs';
+import {
+  EMPTY,
+  forkJoin,
+  fromEvent,
+  merge,
+  Observable,
+  of,
+  Subject,
+  Subscription,
+  timer,
+} from 'rxjs';
 import {
   catchError,
   exhaustMap,
@@ -111,6 +121,7 @@ import {
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { ThreatModelAuthorizationService } from '../../../tm/services/threat-model-authorization.service';
 import { MetadataDialogData } from '../../../tm/components/metadata-dialog/metadata-dialog.component';
+import { Metadata } from '../../../tm/models/threat-model.model';
 import { CellPropertiesDialogData } from './cell-properties-dialog/cell-properties-dialog.component';
 import { HistoryDialogData } from './history-dialog/history-dialog.component';
 import { GraphDataDialogData } from './graph-data-dialog/graph-data-dialog.component';
@@ -128,6 +139,7 @@ import {
   PlacementChangedEvent,
 } from './icon-picker-panel/icon-picker-panel.component';
 import { ArchIconData, ICON_ELIGIBLE_SHAPES } from '../../types/arch-icon.types';
+import { cleanCellText } from '../../utils/cell-text.util';
 import { isCellLayoutLocked } from '../../utils/layout-lock.util';
 import {
   PortLabelPopoverComponent,
@@ -1053,7 +1065,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this.sessionElsewhere = { changesLost };
     this._applyMayEdit();
 
-    this._sessionWatch = timer(0, SESSION_CHECK_INTERVAL_MS)
+    this._sessionWatch = merge(
+      timer(0, SESSION_CHECK_INTERVAL_MS),
+      fromEvent(document, 'visibilitychange'),
+    )
       .pipe(
         filter(() => document.visibilityState === 'visible'),
         // One check or reload at a time
@@ -2638,6 +2653,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
+        const _metadata = (result as Metadata[])
+          .map(({ key, value }) => ({ key: cleanCellText(key), value: cleanCellText(value) }))
+          .filter(({ key, value }) => key && value);
+
         // Determine if cell is a node or edge and use the appropriate operation type
         const isEdge = cell.isEdge();
 
@@ -2651,7 +2670,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
               timestamp: Date.now(),
               edgeId: cell.id,
               updates: {
-                properties: { _metadata: result },
+                properties: { _metadata },
               },
             }
           : {
@@ -2662,7 +2681,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
               timestamp: Date.now(),
               nodeId: cell.id,
               updates: {
-                properties: { _metadata: result },
+                properties: { _metadata },
               },
             };
 

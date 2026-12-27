@@ -193,6 +193,18 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
     },
   );
 
+  it('checks at once when the tab is shown again (#1130)', () => {
+    vi.useFakeTimers();
+    const { component, collaborationService } = setup();
+    collaborationService.leftActiveSession$.next();
+    vi.advanceTimersByTime(0);
+    collaborationService.checkForExistingSession.mockReturnValue(of(null));
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(component.sessionElsewhere).toBeNull();
+  });
+
   it('says so when a save is refused, and rejoins the session', () => {
     const { component, collaborationService, notificationService, orchestrator } = setup();
 
@@ -206,5 +218,36 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
     collaborationService.isCollaborating$.next(true);
     expect(component.sessionElsewhere).toBeNull();
     expect(component.isReadOnlyMode).toBe(false);
+  });
+});
+
+describe('DfdComponent cell metadata', () => {
+  it('cleans the text and drops an entry that has none left (#1130)', () => {
+    const executeOperation = vi.fn(() => of({ success: true }));
+    const result = [
+      { key: 'a\u200Bb', value: 'c\td' },
+      { key: 'empty', value: '\u200B' },
+    ];
+    const component = Object.assign(Object.create(DfdComponent.prototype), {
+      logger: createTypedMockLoggerService(),
+      hasExactlyOneSelectedCell: true,
+      appDfdOrchestrator: {
+        getState: () => ({ initialized: true }),
+        getSelectedCells: () => ['cell'],
+        getGraph: {
+          getCellById: () => ({ id: 'cell', getData: () => ({}), isEdge: () => false }),
+        },
+        executeOperation,
+      },
+      dfdDialog: { openMetadata: () => ({ afterClosed: () => of(result) }) },
+    }) as { onEditMetadata(): void };
+
+    component.onEditMetadata();
+
+    expect(executeOperation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        updates: { properties: { _metadata: [{ key: 'ab', value: 'c d' }] } },
+      }),
+    );
   });
 });
