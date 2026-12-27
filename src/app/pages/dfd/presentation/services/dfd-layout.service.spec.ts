@@ -302,6 +302,46 @@ describe('DfdLayoutService', () => {
     });
   });
 
+  describe('the label of a container without an icon (#1130)', () => {
+    const setup = (text: Record<string, unknown>) => {
+      const child = fakeCell({ id: 'child', size: { width: 80, height: 40 } });
+      const container = fakeCell({
+        shape: 'security-boundary',
+        size: {
+          width: DFD_STYLING.NODES.SECURITY_BOUNDARY.DEFAULT_WIDTH,
+          height: DFD_STYLING.NODES.SECURITY_BOUNDARY.DEFAULT_HEIGHT,
+        },
+        children: [child],
+        attrs: { text: { text: 'Zone', refX: '50%', textAnchor: 'middle', ...text } },
+      });
+      const graph = fakeGraph([container, child]);
+      return { child, container, graph };
+    };
+
+    it('moves above the nodes, and stays there when they are laid out again', () => {
+      const { child, container, graph } = setup({ refY: '50%', textVerticalAnchor: 'middle' });
+
+      service.applyContainerFit(container, [child], graph, 'ports');
+      expect(container.__attrs['text']).toMatchObject({ refY: 12, textVerticalAnchor: 'top' });
+      expect(child.__pos.y).toBeGreaterThan(12 + DFD_STYLING.DEFAULT_FONT_SIZE);
+
+      const size = container.__size;
+      const position = child.__pos;
+      service.applyContainerFit(container, [child], graph, 'position');
+      expect([container.__size, child.__pos]).toEqual([size, position]);
+    });
+
+    it('stays where the user put it', () => {
+      const text = { refY: '95%', textVerticalAnchor: 'bottom' };
+      const { child, container, graph } = setup(text);
+
+      service.applyContainerFit(container, [child], graph, 'ports');
+
+      expect(container.__attrs['text']).toMatchObject(text);
+      expect(child.__pos.y).toBe(12);
+    });
+  });
+
   describe('cascadeContainerLayout', () => {
     it('stops at the first ancestor without a container auto-fit flag', () => {
       const ancestor = fakeCell({ id: 'anc', shape: 'process', data: {} });

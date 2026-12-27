@@ -14,7 +14,6 @@ import { InfraX6SelectionAdapter } from './infra-x6-selection.adapter';
 import { SelectionService } from '../services/infra-selection.service';
 import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { registerCustomShapes } from './infra-x6-shape-definitions';
-import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../../../testing/mocks';
 import { UserPreferencesService } from '../../../../core/services/user-preferences.service';
 import { InfraVisualEffectsService } from '../services/infra-visual-effects.service';
@@ -87,7 +86,6 @@ describe('InfraX6SelectionAdapter', () => {
   let mockLogger: MockLoggerService;
   let selectionService: SelectionService;
   let historyCoordinator: AppOperationStateManager;
-  let x6CoreOps: InfraX6CoreOperationsService;
   let container: HTMLElement;
 
   beforeEach(() => {
@@ -113,14 +111,8 @@ describe('InfraX6SelectionAdapter', () => {
     mockLogger = createTypedMockLoggerService();
     selectionService = new SelectionService(mockLogger);
     historyCoordinator = new AppOperationStateManager();
-    x6CoreOps = new InfraX6CoreOperationsService(mockLogger);
 
-    adapter = new InfraX6SelectionAdapter(
-      mockLogger,
-      selectionService,
-      historyCoordinator,
-      x6CoreOps,
-    );
+    adapter = new InfraX6SelectionAdapter(mockLogger, selectionService, historyCoordinator);
 
     // Initialize plugins
     adapter.initializePlugins(graph);
@@ -840,74 +832,6 @@ describe('InfraX6SelectionAdapter', () => {
     });
   });
 
-  describe('Ungrouping', () => {
-    let nodes: Node[];
-
-    beforeEach(() => {
-      nodes = [
-        createTestNode(graph, {
-          x: 100,
-          y: 100,
-          width: 80,
-          height: 60,
-          shape: 'process',
-          label: 'Process 1',
-        }),
-        createTestNode(graph, {
-          x: 200,
-          y: 200,
-          width: 80,
-          height: 60,
-          shape: 'actor',
-          label: 'Actor 1',
-        }),
-      ];
-    });
-
-    it('should ungroup selected nodes using SelectionService logic', () => {
-      // Create a group node with children (doesn't need getNodeTypeInfo since it's not tested)
-      const groupNode = graph.addNode({
-        x: 90,
-        y: 90,
-        width: 200,
-        height: 180,
-        shape: 'rect',
-      });
-
-      // Mock children and methods
-      const mockChildren = [nodes[0], nodes[1]];
-      groupNode.getChildren = vi.fn().mockReturnValue(mockChildren);
-      groupNode.removeChild = vi.fn();
-
-      // Select group
-      graph.select(groupNode);
-
-      // Mock SelectionService
-      vi.spyOn(selectionService, 'canUngroupNode').mockReturnValue(true);
-
-      // Mock graph.removeCell
-      graph.removeCell = vi.fn();
-
-      // Ungroup
-      adapter.ungroupSelected(graph);
-
-      // Verify SelectionService called and children removed
-      expect(selectionService.canUngroupNode).toHaveBeenCalledWith(groupNode);
-      expect(groupNode.removeChild).toHaveBeenCalledWith(nodes[0]);
-      expect(groupNode.removeChild).toHaveBeenCalledWith(nodes[1]);
-      expect(graph.removeCell).toHaveBeenCalledWith(groupNode);
-
-      expect(mockLogger.debugComponent).toHaveBeenCalledWith(
-        'InfraX6SelectionAdapter',
-        'Ungrouped node',
-        {
-          groupId: groupNode.id,
-          childCount: 2,
-        },
-      );
-    });
-  });
-
   describe('restoreCellTools()', () => {
     it('gives the selected cells their editing tools again', () => {
       adapter.setupSelectionEvents(graph);
@@ -1035,7 +959,9 @@ describe('InfraX6SelectionAdapter', () => {
       selector => {
         const { node } = cells;
         // An icon-only node has a transparent body, so its glow is on the icon.
-        if (selector === 'icon') node.attr('body/stroke', 'transparent');
+        if (selector === 'icon') {
+          node.attr({ body: { stroke: 'transparent' }, icon: { href: 'icon.svg' } });
+        }
         select(node);
 
         effects.applyInvalidEmbeddingFeedback(node);
@@ -1047,6 +973,20 @@ describe('InfraX6SelectionAdapter', () => {
         );
       },
     );
+
+    it('glows on the icon of an icon-only node, and never adds an icon (#1130)', () => {
+      const { node, boundary } = cells;
+      const hover = DFD_STYLING_HELPERS.getHoverFilter('process');
+      node.attr({ body: { stroke: 'transparent' }, icon: { href: 'icon.svg' } });
+      graph.trigger('cell:mouseenter', { cell: node });
+      expect(node.attr('icon/filter')).toBe(hover);
+      graph.trigger('cell:mouseleave', { cell: node });
+
+      boundary.attr('body/stroke', 'transparent');
+      select(boundary);
+      deselect(boundary);
+      expect(boundary.attr('icon')).toBeUndefined();
+    });
 
     it('gives a hovered new cell its creation highlight', () => {
       const { node } = cells;

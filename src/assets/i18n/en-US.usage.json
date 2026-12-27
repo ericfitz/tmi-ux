@@ -16087,14 +16087,14 @@
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.diagram'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1950,
+        "line": 1952,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.threatModel'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1957,
+        "line": 1959,
         "partial_match": "medium"
       },
       {
@@ -16197,7 +16197,7 @@
         "classes": [],
         "context": "return this.showPreset('warning', this._transloco.translate('collaboration.editRefused'), {",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 598
+        "line": 588
       }
     ]
   },
@@ -16485,14 +16485,14 @@
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.diagram'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1950,
+        "line": 1952,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.threatModel'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1957,
+        "line": 1959,
         "partial_match": "medium"
       },
       {
@@ -16682,7 +16682,7 @@
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.diagram'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1950
+        "line": 1952
       }
     ]
   },
@@ -16700,7 +16700,7 @@
         "classes": [],
         "context": "?.showInfo(this._transloco.translate('collaboration.resourceDeleted.threatModel'))",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1957
+        "line": 1959
       }
     ]
   },
@@ -16718,7 +16718,25 @@
         "classes": [],
         "context": ": 'collaboration.sessionElsewhere.banner'",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 102
+        "line": 104
+      }
+    ]
+  },
+  "collaboration.sessionElsewhere.bannerReader": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "general"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "? 'collaboration.sessionElsewhere.bannerReader'",
+        "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
+        "line": 103
       }
     ]
   },
@@ -16754,7 +16772,7 @@
         "classes": [],
         "context": "{{ 'collaboration.sessionElsewhere.rejoin' | transloco }}",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 111
+        "line": 113
       }
     ]
   },
@@ -16772,7 +16790,7 @@
         "classes": [],
         "context": "this._transloco.translate('collaboration.sessionElsewhere.rejoinFailed'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 614
+        "line": 604
       }
     ]
   },
@@ -16790,7 +16808,7 @@
         "classes": [],
         "context": "this._transloco.translate('collaboration.sessionElsewhere.saveRefused'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 606
+        "line": 596
       }
     ]
   },
@@ -16814,7 +16832,7 @@
         "classes": [],
         "context": "disconnected: 'collaboration.soloTransition.disconnected',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 758
+        "line": 754
       }
     ]
   },
@@ -16838,7 +16856,7 @@
         "classes": [],
         "context": "end_failed: 'collaboration.soloTransition.endFailed',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 757
+        "line": 753
       }
     ]
   },
@@ -16862,7 +16880,7 @@
         "classes": [],
         "context": "ended_after_rejections: 'collaboration.soloTransition.endedAfterRejections',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 756
+        "line": 752
       }
     ]
   },
@@ -16886,7 +16904,7 @@
         "classes": [],
         "context": "ended_by_you: 'collaboration.soloTransition.endedByYou',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 755
+        "line": 751
       }
     ]
   },
@@ -16910,7 +16928,7 @@
         "classes": [],
         "context": "error: 'collaboration.soloTransition.error',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 759
+        "line": 755
       }
     ]
   },
@@ -16934,7 +16952,7 @@
         "classes": [],
         "context": "left: 'collaboration.soloTransition.left',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 753
+        "line": 749
       }
     ]
   },
@@ -16958,7 +16976,7 @@
         "classes": [],
         "context": "left_after_rejections: 'collaboration.soloTransition.leftAfterRejections',",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 754
+        "line": 750
       }
     ]
   },
@@ -17036,7 +17054,7 @@
         "classes": [],
         "context": "const message = this._transloco.translate('collaboration.userJoined', {",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 419
+        "line": 420
       }
     ]
   },
@@ -17060,7 +17078,7 @@
         "classes": [],
         "context": "const message = this._transloco.translate('collaboration.userLeft', {",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 427
+        "line": 428
       }
     ]
   },
@@ -17343,7 +17361,7 @@
         "classes": [],
         "context": "{{ 'common.actions' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 66
+        "line": 70
       },
       {
         "classes": [],
@@ -17636,13 +17654,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.addMetadata' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 107
+        "line": 112
       },
       {
         "classes": [],
         "context": "{{ 'common.addMetadata' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 110
+        "line": 115
       }
     ]
   },
@@ -17660,13 +17678,13 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.addThreat' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 364
+        "line": 366
       },
       {
         "classes": [],
         "context": "<span>{{ 'common.addThreat' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 615
+        "line": 617
       },
       {
         "classes": [],
@@ -18162,13 +18180,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.cancel' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 117
+        "line": 122
       },
       {
         "classes": [],
         "context": "{{ 'common.cancel' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 119
+        "line": 124
       },
       {
         "classes": [],
@@ -18764,7 +18782,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.close' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 461
+        "line": 463
       },
       {
         "classes": [],
@@ -19341,7 +19359,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.copy' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 234
+        "line": 236
       },
       {
         "classes": [],
@@ -19694,7 +19712,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.cut' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 219
+        "line": 221
       },
       {
         "classes": [],
@@ -19781,7 +19799,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.delete' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 74
+        "line": 78
       },
       {
         "classes": [],
@@ -20148,7 +20166,7 @@
         "classes": [],
         "context": "'common.description',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1574
+        "line": 1459
       },
       {
         "classes": [],
@@ -20382,7 +20400,7 @@
         "classes": [],
         "context": "config.actionLabel || this._transloco.translate('common.dismiss'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 238
+        "line": 239
       }
     ]
   },
@@ -20633,7 +20651,7 @@
         "classes": [],
         "context": "<span>{{ 'common.exportAsJpeg' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 423
+        "line": 425
       }
     ]
   },
@@ -20651,7 +20669,7 @@
         "classes": [],
         "context": "<span>{{ 'common.exportAsPng' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 420
+        "line": 422
       },
       {
         "classes": [],
@@ -20688,7 +20706,7 @@
         "classes": [],
         "context": "<span>{{ 'common.exportAsSvg' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 417
+        "line": 419
       },
       {
         "classes": [],
@@ -20964,7 +20982,7 @@
         "classes": [],
         "context": "'common.includeInReport',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1607
+        "line": 1492
       },
       {
         "classes": [],
@@ -21024,7 +21042,7 @@
         "classes": [],
         "context": "'common.includeInTimmyChat',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1642
+        "line": 1527
       },
       {
         "classes": [],
@@ -21386,7 +21404,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.manageMetadata' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 349
+        "line": 351
       },
       {
         "classes": [],
@@ -21465,7 +21483,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.manageThreats' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 388
+        "line": 390
       },
       {
         "classes": [],
@@ -21495,13 +21513,13 @@
         "classes": [],
         "context": "'common.metadata',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 2695
+        "line": 2540
       },
       {
         "classes": [],
         "context": "'common.metadata',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 2704
+        "line": 2549
       },
       {
         "classes": [],
@@ -21591,7 +21609,7 @@
         "classes": [],
         "context": "[placeholder]=\"'common.metadataKey' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 36
+        "line": 39
       }
     ]
   },
@@ -21609,7 +21627,7 @@
         "classes": [],
         "context": "{{ 'common.metadataKeyInvalid' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 95
+        "line": 101
       }
     ]
   },
@@ -21663,13 +21681,13 @@
         "classes": [],
         "context": "{{ 'common.metadataValue' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 47
+        "line": 50
       },
       {
         "classes": [],
         "context": "[placeholder]=\"'common.metadataValue' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 55
+        "line": 59
       }
     ]
   },
@@ -21825,7 +21843,7 @@
         "classes": [],
         "context": "this._handleMetadataSaveError('common.name', 'Failed to update diagram name', error);",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1538
+        "line": 1423
       },
       {
         "classes": [
@@ -22167,7 +22185,7 @@
         "classes": [],
         "context": "{{ 'common.noMetadata' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 90
+        "line": 94
       }
     ]
   },
@@ -23736,13 +23754,13 @@
         "classes": [],
         "context": "'common.objectTypes.threatModel',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1806
+        "line": 1691
       },
       {
         "classes": [],
         "context": "'common.objectTypes.threatModel',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1850
+        "line": 1735
       },
       {
         "classes": [],
@@ -24051,7 +24069,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.paste' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 249
+        "line": 251
       },
       {
         "classes": [],
@@ -24674,25 +24692,25 @@
         "classes": [],
         "context": "actionLabel: this._transloco.translate('common.retry'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 325
+        "line": 326
       },
       {
         "classes": [],
         "context": "actionLabel = this._transloco.translate('common.retry');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 359
+        "line": 360
       },
       {
         "classes": [],
         "context": "actionLabel = this._transloco.translate('common.retry');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 364
+        "line": 365
       },
       {
         "classes": [],
         "context": "actionLabel = this._transloco.translate('common.retry');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 369
+        "line": 370
       },
       {
         "classes": [],
@@ -24867,7 +24885,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'common.save' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 432
+        "line": 434
       },
       {
         "classes": [],
@@ -24897,13 +24915,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.save' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 129
+        "line": 134
       },
       {
         "classes": [],
         "context": "{{ 'common.save' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 131
+        "line": 136
       },
       {
         "classes": [],
@@ -26592,7 +26610,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.addInverseConnection' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 560
+        "line": 562
       }
     ]
   },
@@ -26610,7 +26628,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.dataAssets' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 571
+        "line": 573
       }
     ]
   },
@@ -26628,7 +26646,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.editText' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 524
+        "line": 526
       }
     ]
   },
@@ -26646,7 +26664,7 @@
         "classes": [],
         "context": "(rightClickedCellIsLocked ? 'contextMenu.unlockLayout' : 'contextMenu.lockLayout')",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 548
+        "line": 550
       }
     ]
   },
@@ -26664,7 +26682,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.moveBackward' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 533
+        "line": 535
       }
     ]
   },
@@ -26682,7 +26700,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.moveForward' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 529
+        "line": 531
       }
     ]
   },
@@ -26700,7 +26718,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.moveToBack' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 541
+        "line": 543
       }
     ]
   },
@@ -26718,7 +26736,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.moveToFront' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 537
+        "line": 539
       }
     ]
   },
@@ -26736,7 +26754,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.noDataAssetsAvailable' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 631
+        "line": 633
       }
     ]
   },
@@ -26754,7 +26772,7 @@
         "classes": [],
         "context": "<span>{{ 'contextMenu.showObject' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 621
+        "line": 623
       }
     ]
   },
@@ -26772,7 +26790,7 @@
         "classes": [],
         "context": "(rightClickedCellIsLocked ? 'contextMenu.unlockLayout' : 'contextMenu.lockLayout')",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 548
+        "line": 550
       }
     ]
   },
@@ -31593,14 +31611,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -31737,7 +31755,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205
+        "line": 207
       }
     ]
   },
@@ -32087,14 +32105,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32169,14 +32187,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32251,14 +32269,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32333,14 +32351,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32415,14 +32433,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32497,14 +32515,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32579,14 +32597,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32661,14 +32679,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32743,14 +32761,14 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194,
+        "line": 196,
         "partial_match": "medium"
       },
       {
         "classes": [],
         "context": "[matTooltip]=\"'dfd.iconPicker.toolbarTooltip' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 205,
+        "line": 207,
         "partial_match": "medium"
       },
       {
@@ -32989,7 +33007,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'dfd.stylePanel.toggleStylePanel' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 194
+        "line": 196
       }
     ]
   },
@@ -35537,7 +35555,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.cannotEmbedIntoTextBox';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1319
+        "line": 1285
       }
     ]
   },
@@ -35555,7 +35573,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.circularEmbeddingPrevented';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1321
+        "line": 1287
       }
     ]
   },
@@ -35573,7 +35591,7 @@
         "classes": [],
         "context": "translationKey = 'editor.embedding.securityBoundaryRestriction';",
         "file": "src/app/pages/dfd/infrastructure/adapters/infra-x6-graph.adapter.ts",
-        "line": 1323
+        "line": 1289
       }
     ]
   },
@@ -35838,13 +35856,13 @@
         "classes": [],
         "context": "if (this._saveConflict) this._saveConflict.cancelLabel = 'editor.saveConflict.discard';",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 651
+        "line": 637
       },
       {
         "classes": [],
         "context": "cancelLabel: left ? 'editor.saveConflict.discard' : 'editor.saveConflict.loadLatest',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1137
+        "line": 1054
       }
     ]
   },
@@ -35868,7 +35886,7 @@
         "classes": [],
         "context": "cancelLabel: left ? 'editor.saveConflict.discard' : 'editor.saveConflict.loadLatest',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1137
+        "line": 1054
       }
     ]
   },
@@ -35892,7 +35910,7 @@
         "classes": [],
         "context": "message: 'editor.saveConflict.message',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1135
+        "line": 1052
       }
     ]
   },
@@ -35916,7 +35934,7 @@
         "classes": [],
         "context": "confirmLabel: 'editor.saveConflict.overwrite',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1136
+        "line": 1053
       }
     ]
   },
@@ -35940,7 +35958,7 @@
         "classes": [],
         "context": "title: 'editor.saveConflict.title',",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.ts",
-        "line": 1134
+        "line": 1051
       }
     ]
   },
@@ -35983,7 +36001,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.addActor' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 124
+        "line": 126
       }
     ]
   },
@@ -36001,7 +36019,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.addProcess' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 139
+        "line": 141
       }
     ]
   },
@@ -36019,7 +36037,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.addSecurityBoundary' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 169
+        "line": 171
       }
     ]
   },
@@ -36037,7 +36055,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.addStore' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 154
+        "line": 156
       }
     ]
   },
@@ -36055,7 +36073,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.addTextbox' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 179
+        "line": 181
       }
     ]
   },
@@ -36073,13 +36091,13 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.deleteSelected' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 264
+        "line": 266
       },
       {
         "classes": [],
         "context": "<span>{{ 'editor.toolbar.tooltips.deleteSelected' | transloco }}</span>",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 587
+        "line": 589
       }
     ]
   },
@@ -36097,7 +36115,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.export' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 411
+        "line": 413
       }
     ]
   },
@@ -36115,7 +36133,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.help' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 446
+        "line": 448
       }
     ]
   },
@@ -36133,7 +36151,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.redo' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 323
+        "line": 325
       }
     ]
   },
@@ -36151,7 +36169,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.showClipboard' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 303
+        "line": 305
       }
     ]
   },
@@ -36169,7 +36187,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.showGraphData' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 281
+        "line": 283
       }
     ]
   },
@@ -36187,7 +36205,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.showHistory' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 292
+        "line": 294
       }
     ]
   },
@@ -36205,7 +36223,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.undo' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 314
+        "line": 316
       }
     ]
   },
@@ -36223,7 +36241,7 @@
         "classes": [],
         "context": "[matTooltip]=\"'editor.toolbar.tooltips.zoomToFit' | transloco\"",
         "file": "src/app/pages/dfd/presentation/components/dfd.component.html",
-        "line": 333
+        "line": 335
       }
     ]
   },
@@ -38993,7 +39011,7 @@
         "classes": [],
         "context": "actionLabel = this._transloco.translate('notifications.actions.login');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 354
+        "line": 355
       }
     ]
   },
@@ -39009,9 +39027,9 @@
     "uses": [
       {
         "classes": [],
-        "context": "this._transloco.translate('notifications.diagramCellsNotLoaded'),",
+        "context": "this._transloco.translate('notifications.diagramCellsNotLoaded', { cells }),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 591
+        "line": 581
       }
     ]
   },
@@ -39029,7 +39047,7 @@
         "classes": [],
         "context": "return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 619
+        "line": 609
       }
     ]
   },
@@ -39047,7 +39065,7 @@
         "classes": [],
         "context": "const message = this._transloco.translate('notifications.operationError', {",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 533
+        "line": 523
       }
     ]
   },
@@ -39065,7 +39083,7 @@
         "classes": [],
         "context": "message.message || this._transloco.translate('notifications.operationFailed'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1927
+        "line": 1929
       }
     ]
   },
@@ -39083,7 +39101,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.collaboration'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1926
+        "line": 1928
       }
     ]
   },
@@ -39137,7 +39155,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.operations.startCollaboration'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1964
+        "line": 1966
       }
     ]
   },
@@ -39179,7 +39197,7 @@
         "classes": [],
         "context": "? this._transloco.translate('notifications.presenter.assigned', { user: displayName })",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 483
+        "line": 473
       }
     ]
   },
@@ -39203,7 +39221,7 @@
         "classes": [],
         "context": ": this._transloco.translate('notifications.presenter.assignedYou');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 484
+        "line": 474
       }
     ]
   },
@@ -39221,7 +39239,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.presenter.cleared');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 496
+        "line": 486
       }
     ]
   },
@@ -39239,7 +39257,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.presenter.cursorMoved');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 512
+        "line": 502
       }
     ]
   },
@@ -39257,7 +39275,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.presenter.modeChanged');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 520
+        "line": 510
       }
     ]
   },
@@ -39275,7 +39293,7 @@
         "classes": [],
         "context": ": this._transloco.translate('notifications.presenter.privilegesRequested');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 502
+        "line": 492
       }
     ]
   },
@@ -39293,7 +39311,7 @@
         "classes": [],
         "context": "? this._transloco.translate('notifications.presenter.removed', { user: displayName })",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 507
+        "line": 497
       }
     ]
   },
@@ -39311,7 +39329,7 @@
         "classes": [],
         "context": ": this._transloco.translate('notifications.presenter.removedYou');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 508
+        "line": 498
       }
     ]
   },
@@ -39329,7 +39347,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.presenter.requestDenied');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 492
+        "line": 482
       }
     ]
   },
@@ -39347,7 +39365,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.presenter.requestSent');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 488
+        "line": 478
       }
     ]
   },
@@ -39365,7 +39383,7 @@
         "classes": [],
         "context": "? this._transloco.translate('notifications.presenter.requesting', { user: displayName })",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 501
+        "line": 491
       }
     ]
   },
@@ -39383,7 +39401,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.presenter.selectionChanged');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 516
+        "line": 506
       }
     ]
   },
@@ -39401,7 +39419,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.session.disconnected'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 447
+        "line": 437
       }
     ]
   },
@@ -39419,7 +39437,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.session.reconnected'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 457
+        "line": 447
       }
     ]
   },
@@ -39437,43 +39455,7 @@
         "classes": [],
         "context": "this._transloco.translate('notifications.session.reconnecting'),",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 452
-      }
-    ]
-  },
-  "notifications.session.userRemoved": {
-    "ambiguous_word": false,
-    "confidence": "high",
-    "ellipsis_candidate": false,
-    "found_by": "fully-qualified",
-    "needs_translator_comment": false,
-    "surfaces": [
-      "general"
-    ],
-    "uses": [
-      {
-        "classes": [],
-        "context": "const message = this._transloco.translate('notifications.session.userRemoved', {",
-        "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 435
-      }
-    ]
-  },
-  "notifications.session.youWereRemoved": {
-    "ambiguous_word": false,
-    "confidence": "high",
-    "ellipsis_candidate": false,
-    "found_by": "fully-qualified",
-    "needs_translator_comment": false,
-    "surfaces": [
-      "general"
-    ],
-    "uses": [
-      {
-        "classes": [],
-        "context": "const message = this._transloco.translate('notifications.session.youWereRemoved');",
-        "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 440
+        "line": 442
       }
     ]
   },
@@ -39509,7 +39491,7 @@
         "classes": [],
         "context": "message.message || this._transloco.translate('notifications.unknownError'),",
         "file": "src/app/core/services/dfd-collaboration.service.ts",
-        "line": 1965
+        "line": 1967
       }
     ]
   },
@@ -39527,7 +39509,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.authenticationFailed');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 352
+        "line": 353
       }
     ]
   },
@@ -39545,7 +39527,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.communicationError');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 376
+        "line": 377
       }
     ]
   },
@@ -39569,13 +39551,13 @@
         "classes": [],
         "context": ": this._transloco.translate('notifications.websocket.connectionError');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 320
+        "line": 321
       },
       {
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.connectionError');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 357
+        "line": 358
       }
     ]
   },
@@ -39593,7 +39575,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.connectionFailed');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 362
+        "line": 363
       }
     ]
   },
@@ -39611,7 +39593,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.connectionTimeout');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 367
+        "line": 368
       }
     ]
   },
@@ -39629,7 +39611,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.disconnected');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 309
+        "line": 310
       }
     ]
   },
@@ -39647,7 +39629,7 @@
         "classes": [],
         "context": "message = this._transloco.translate('notifications.websocket.messageSendFailed');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 372
+        "line": 373
       }
     ]
   },
@@ -39671,7 +39653,7 @@
         "classes": [],
         "context": "? this._transloco.translate('notifications.websocket.multipleFailed')",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 319
+        "line": 320
       }
     ]
   },
@@ -39689,7 +39671,7 @@
         "classes": [],
         "context": "error.message || this._transloco.translate('notifications.websocket.unknownError');",
         "file": "src/app/pages/dfd/application/services/app-notification.service.ts",
-        "line": 382
+        "line": 383
       }
     ]
   },

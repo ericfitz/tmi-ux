@@ -390,68 +390,6 @@ describe('EdgeOperationExecutor', () => {
           error: err => reject(err instanceof Error ? err : new Error(String(err))),
         });
       }));
-
-    it('reassigns the source endpoint via the EdgeInfo-shaped source terminal', () =>
-      new Promise<void>((resolve, reject) => {
-        cells.set('n3', createMockNode('n3'));
-        const op = makeUpdateOp({ source: { cell: 'n3', port: 'right' } });
-
-        executor.execute(op, context).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(true);
-              const edge = cells.get('e1') as Record<string, ReturnType<typeof vi.fn>>;
-              expect(edge['setSource']).toHaveBeenCalledWith({ cell: 'n3', port: 'right' });
-              expect(result.metadata?.['changedProperties']).toContain('source');
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-
-    it('fails when the source terminal points at a missing node', () =>
-      new Promise<void>((resolve, reject) => {
-        const op = makeUpdateOp({ source: { cell: 'missing' } });
-
-        executor.execute(op, context).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(false);
-              expect(result.error).toContain('New source node not found');
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-
-    it('reassigns the target endpoint via the EdgeInfo-shaped target terminal', () =>
-      new Promise<void>((resolve, reject) => {
-        cells.set('n4', createMockNode('n4'));
-        const op = makeUpdateOp({ target: { cell: 'n4' } });
-
-        executor.execute(op, context).subscribe({
-          next: result => {
-            try {
-              expect(result.success).toBe(true);
-              const edge = cells.get('e1') as Record<string, ReturnType<typeof vi.fn>>;
-              expect(edge['setTarget']).toHaveBeenCalledWith(
-                expect.objectContaining({ cell: 'n4' }),
-              );
-              expect(result.metadata?.['changedProperties']).toContain('target');
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
   });
 
   // -------------------------------------------------------------------------

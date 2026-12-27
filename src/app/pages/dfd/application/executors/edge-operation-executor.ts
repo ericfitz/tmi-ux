@@ -5,7 +5,6 @@
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
-import { Graph } from '@antv/x6';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DFD_STYLING } from '../../constants/styling-constants';
@@ -95,11 +94,7 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       }
 
       // Apply updates and collect changed property names
-      const endpointError = this._applyEdgeUpdates(graph, edge, updates, operation);
-      if (endpointError) {
-        return of(endpointError);
-      }
-
+      this._applyEdgeUpdates(edge, updates);
       const changedProperties = this._collectChangedProperties(updates);
 
       this.logger.debugComponent('EdgeOperationExecutor', 'Edge updated successfully', {
@@ -125,16 +120,8 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
     }
   }
 
-  /**
-   * Apply all update fields to an edge. Returns a failure result if an endpoint
-   * node is not found, or null on success.
-   */
-  private _applyEdgeUpdates(
-    graph: Graph,
-    edge: any,
-    updates: EdgeUpdates,
-    operation: UpdateEdgeOperation,
-  ): OperationResult | null {
+  /** Apply all update fields to an edge. */
+  private _applyEdgeUpdates(edge: any, updates: EdgeUpdates): void {
     // Handle singular label string (from facade label changes)
     if (updates.label !== undefined) {
       edge.setLabels([
@@ -158,16 +145,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       edge.setAttrByPath('line/stroke', updates.style.stroke);
     }
 
-    // Handle endpoint updates (may fail if a referenced node is not found)
-    const sourceError = this._applyEndpointUpdate(graph, edge, operation, 'source', updates);
-    if (sourceError) {
-      return sourceError;
-    }
-    const targetError = this._applyEndpointUpdate(graph, edge, operation, 'target', updates);
-    if (targetError) {
-      return targetError;
-    }
-
     // Handle data properties
     if (updates.properties) {
       // X6 setData() deep-merges by default, which never shortens arrays (e.g.
@@ -184,41 +161,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
       }
       edge.setData(merged, { overwrite: true });
     }
-
-    return null;
-  }
-
-  /**
-   * Apply a single endpoint (source or target) reassignment to an edge. Returns
-   * a failure result if the referenced node is not found, or null otherwise
-   * (including when the endpoint is not being updated).
-   */
-  private _applyEndpointUpdate(
-    graph: Graph,
-    edge: any,
-    operation: UpdateEdgeOperation,
-    endpoint: 'source' | 'target',
-    updates: EdgeUpdates,
-  ): OperationResult | null {
-    const terminal = updates[endpoint];
-    if (!terminal) {
-      return null;
-    }
-
-    const { cell, port } = terminal;
-    if (!this.getNode(graph, cell)) {
-      return this.createFailureResult(operation, `New ${endpoint} node not found: ${cell}`);
-    }
-
-    const current = endpoint === 'source' ? edge.getSource() : edge.getTarget();
-    const newTerminal = { cell, port: port ?? current.port };
-    if (endpoint === 'source') {
-      edge.setSource(newTerminal);
-    } else {
-      edge.setTarget(newTerminal);
-    }
-
-    return null;
   }
 
   /**
@@ -229,8 +171,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
 
     if (updates.label !== undefined) changed.push('label');
     if (updates.style?.stroke) changed.push('stroke');
-    if (updates.source) changed.push('source');
-    if (updates.target) changed.push('target');
     if (updates.properties) changed.push('properties');
 
     return changed;

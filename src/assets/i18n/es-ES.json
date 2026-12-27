@@ -812,6 +812,7 @@
     },
     "sessionElsewhere": {
       "banner": "Este diagrama se está editando en una sesión de colaboración, por lo que aquí es de solo lectura. Podrá editarlo cuando termine la sesión.",
+      "bannerReader": "Este diagrama se está editando en una sesión de colaboración. La versión más reciente aparecerá aquí cuando termine la sesión.",
       "bannerUnsaved": "Este diagrama se está editando en una sesión de colaboración, por lo que aquí es de solo lectura. Sus últimos cambios no se guardaron. Podrá editarlo cuando termine la sesión y se haya cargado la versión más reciente.",
       "rejoin": "Volver a unirse",
       "rejoinFailed": "No se pudo volver a unir a la sesión de colaboración",
@@ -1589,7 +1590,7 @@
     "actions": {
       "login": "Iniciar sesión"
     },
-    "diagramCellsNotLoaded": "No se pudieron cargar algunas celdas. El diagrama se abrió en modo de solo lectura para protegerlas.",
+    "diagramCellsNotLoaded": "No se pudieron cargar algunas celdas ({{cells}}). El diagrama se abrió en modo de solo lectura para protegerlas.",
     "diagramLoadFailed": "No se pudo cargar el diagrama, por lo que la edición está desactivada. Cierre el diagrama y vuelva a abrirlo.",
     "operationError": "Error en {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operación fallida",
@@ -1617,9 +1618,7 @@
     "session": {
       "disconnected": "Desconectado de la sesión de colaboración.",
       "reconnected": "Reconectado a la sesión de colaboración.",
-      "reconnecting": "Reconectando a la sesión de colaboración...",
-      "userRemoved": "{{user}} fue eliminado de la sesión.",
-      "youWereRemoved": "Ha sido eliminado de la sesión de colaboración."
+      "reconnecting": "Reconectando a la sesión de colaboración..."
     },
     "unknownError": "Error desconocido",
     "websocket": {

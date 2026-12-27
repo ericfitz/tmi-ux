@@ -96,14 +96,7 @@ export type SoloTransitionReason =
  * Types of session events that can trigger notifications
  */
 export type SessionEventType =
-  | 'started'
-  | 'ended'
-  | 'userJoined'
-  | 'userLeft'
-  | 'userRemoved'
-  | 'disconnected'
-  | 'reconnecting'
-  | 'reconnected';
+  'started' | 'ended' | 'userJoined' | 'userLeft' | 'disconnected' | 'reconnecting' | 'reconnected';
 
 /**
  * Types of presenter events that can trigger notifications

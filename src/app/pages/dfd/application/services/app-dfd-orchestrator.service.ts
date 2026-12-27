@@ -65,6 +65,7 @@ import { sanitizeCellForApi, CANONICAL_EDGE_SHAPE } from '../../utils/cell-prope
 import { extractCellsFromGraph } from '../../utils/cell-extraction.util';
 import { DFD_STYLING } from '../../constants/styling-constants';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
+import { isMacControlClick } from '../../utils/mouse-event.util';
 
 const AUTO_SAVE_RETRY_DELAY_MS = 5000;
 
@@ -172,13 +173,14 @@ export class AppDfdOrchestrator implements OnDestroy {
   private readonly _onGestureStart = (event: Event): void => {
     // Only the primary button drags; a touch has no button.
     if (event.type === 'mousedown' && (event as MouseEvent).button !== 0) return;
+    if (isMacControlClick(event as MouseEvent)) return;
     this.appHistoryService.beginGesture();
   };
   private readonly _onGestureEnd = (event: Event): void => {
     // Another button or finger is still down.
     if (event.type === 'mouseup' && (event as MouseEvent).buttons !== 0) return;
     if ((event as Partial<TouchEvent>).touches?.length) return;
-    if (event.type === 'contextmenu' && !(event as MouseEvent).ctrlKey) {
+    if (event.type === 'contextmenu') {
       // A right or long press mid-drag. A native menu would swallow the release, and X6
       // stops suppressing it while it drags; the drag goes on without the menu.
       if (this.appHistoryService.isGestureActive) event.preventDefault();
@@ -604,6 +606,11 @@ export class AppDfdOrchestrator implements OnDestroy {
    * State management
    */
   setReadOnlyMode(readOnly: boolean): void {
+    if (readOnly) {
+      // Nothing is recorded in read-only mode, and this edit was made before it
+      this.appHistoryService.endGesture();
+      this.appHistoryService.flushPending();
+    }
     this._updateState({ readOnly });
     // Propagate to app state service for broadcaster and other services
     this.appStateService.setReadOnly(readOnly);
@@ -870,10 +877,10 @@ export class AppDfdOrchestrator implements OnDestroy {
   }
 
   /**
-   * Save with a thumbnail as the editor is left. The save counts as pending before the
-   * capture starts, so a diagram reopened meanwhile waits for it.
+   * Save with a thumbnail. The save counts as pending before the capture starts, so a
+   * diagram reopened meanwhile waits for it.
    */
-  saveOnLeaving(captureThumbnail: () => Promise<string | null>): Observable<boolean> {
+  saveWithThumbnail(captureThumbnail: () => Promise<string | null>): Observable<boolean> {
     const result$ = new AsyncSubject<boolean>();
     if (this._initParams) this.appPendingSaves.track(this._initParams.diagramId, result$);
     defer(captureThumbnail)
@@ -943,6 +950,11 @@ export class AppDfdOrchestrator implements OnDestroy {
   /** What the canvas holds, after each attempt to load cells into it. */
   get cellsLoaded$(): Observable<CellLoadOutcome> {
     return this.appDiagramLoadingService.cellsLoaded$;
+  }
+
+  /** The names of the cells that the last load left out. */
+  get notLoadedCells(): string[] {
+    return this.appDiagramLoadingService.notLoadedCells;
   }
 
   loadDiagram(forceLoad?: boolean): Observable<LoadResult>;
@@ -1158,9 +1170,9 @@ export class AppDfdOrchestrator implements OnDestroy {
    */
 
   /**
-   * A gesture runs from a press in the diagram to the release anywhere, or to what
-   * can swallow the release: the menu of a Control-click (macOS) or the window losing
-   * focus. The listeners are capture-phase because X6's vertex handles stop these events.
+   * A gesture runs from a press in the diagram to the release anywhere, or to the
+   * window losing focus, which can swallow the release. The listeners are
+   * capture-phase because X6's vertex handles stop these events.
    */
   private _gestureListeners(
     container: HTMLElement,
@@ -1440,7 +1452,6 @@ export class AppDfdOrchestrator implements OnDestroy {
     if (operation.type === 'update-edge') {
       const { updates } = operation as UpdateEdgeOperation;
       if (updates.label !== undefined) return 'Edit Label';
-      if (updates.source || updates.target) return 'Reconnect Edge';
     }
 
     return null;
@@ -1459,9 +1470,6 @@ export class AppDfdOrchestrator implements OnDestroy {
       if (updates.label !== undefined) {
         return 'change-label';
       }
-      if ('parent' in updates) {
-        return updates.parent ? 'embed-node' : 'unembed-node';
-      }
     }
 
     // For edge update operations, infer more specific history type
@@ -1471,9 +1479,6 @@ export class AppDfdOrchestrator implements OnDestroy {
 
       if (updates.label !== undefined) {
         return 'change-label';
-      }
-      if (updates.source || updates.target) {
-        return 'change-edge-endpoint';
       }
     }
 

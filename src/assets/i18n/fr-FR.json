@@ -812,6 +812,7 @@
     },
     "sessionElsewhere": {
       "banner": "Ce diagramme est en cours de modification dans une session de collaboration, il est donc en lecture seule ici. La modification redeviendra possible à la fin de la session.",
+      "bannerReader": "Ce diagramme est en cours de modification dans une session de collaboration. La dernière version s'affichera ici à la fin de la session.",
       "bannerUnsaved": "Ce diagramme est en cours de modification dans une session de collaboration, il est donc en lecture seule ici. Vos dernières modifications n'ont pas été enregistrées. La modification redeviendra possible à la fin de la session, après le chargement de la dernière version.",
       "rejoin": "Rejoindre à nouveau",
       "rejoinFailed": "Impossible de rejoindre à nouveau la session de collaboration",
@@ -1589,7 +1590,7 @@
     "actions": {
       "login": "Se connecter"
     },
-    "diagramCellsNotLoaded": "Certaines cellules n'ont pas pu être chargées. Le diagramme a été ouvert en lecture seule pour les protéger.",
+    "diagramCellsNotLoaded": "Certaines cellules n'ont pas pu être chargées ({{cells}}). Le diagramme a été ouvert en lecture seule pour les protéger.",
     "diagramLoadFailed": "Impossible de charger le diagramme ; la modification est donc désactivée. Fermez le diagramme, puis rouvrez-le.",
     "operationError": "Échec de l'opération {{operation}} : {{errorMessage}}.",
     "operationFailed": "Opération échouée",
@@ -1617,9 +1618,7 @@
     "session": {
       "disconnected": "Déconnecté de la session de collaboration.",
       "reconnected": "Reconnecté à la session de collaboration.",
-      "reconnecting": "Reconnexion à la session de collaboration...",
-      "userRemoved": "{{user}} a été retiré de la session.",
-      "youWereRemoved": "Vous avez été retiré de la session de collaboration."
+      "reconnecting": "Reconnexion à la session de collaboration..."
     },
     "unknownError": "Erreur inconnue",
     "websocket": {

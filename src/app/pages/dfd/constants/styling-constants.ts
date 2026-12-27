@@ -202,7 +202,6 @@ export const DFD_STYLING = {
     DEFAULT_STROKE: '#000000', // Used in orchestrator for createEdge
     DEFAULT_STROKE_WIDTH: 2,
     DEFAULT_FILL: 'none',
-    ARROWHEAD: 'block',
     CONNECTOR: 'smooth',
     ROUTER: 'normal',
     SELECTION_BLUR_RADIUS: 6, // Edges use different blur radius than nodes
@@ -369,13 +368,6 @@ export const DFD_STYLING_HELPERS = {
   getCreationFilterWithColor(color: { r: number; g: number; b: number }, opacity: number): string {
     const colorString = `rgba(${color.r}, ${color.g}, ${color.b}, ${opacity})`;
     return DFD_STYLING.CREATION.FILTER_TEMPLATE(DFD_STYLING.CREATION.GLOW_BLUR_RADIUS, colorString);
-  },
-
-  /**
-   * Get the appropriate filter attribute path for a node type
-   */
-  getFilterAttribute(nodeType: string): string {
-    return nodeType === 'text-box' ? 'text/filter' : 'body/filter';
   },
 
   /**

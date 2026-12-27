@@ -14,12 +14,13 @@ describe('DfdComponent when the diagram does not load', () => {
       initialize: vi.fn<() => Observable<boolean>>(),
       setReadOnlyMode: vi.fn(),
       disableAutoSave: vi.fn(),
-      saveManually: vi.fn(),
-      saveManuallyWithImage: vi.fn(),
+      saveWithThumbnail: vi.fn(),
+      notLoadedCells: ['A', 'B', 'C', 'D'],
     };
     const notificationService = {
       showDiagramLoadFailed: vi.fn(() => of(undefined)),
-      showDiagramCellsNotLoaded: vi.fn(() => of(undefined)),
+      showDiagramCellsNotLoaded: vi.fn((_cells: string) => of(undefined)),
+      dismissDiagramLoadProblem: vi.fn(),
     };
     const dfdCommand = { navigateAway: vi.fn() };
     const component = Object.assign(Object.create(DfdComponent.prototype), {
@@ -57,8 +58,7 @@ describe('DfdComponent when the diagram does not load', () => {
 
     component.closeDiagram();
     expect(dfdCommand.navigateAway).toHaveBeenCalledWith('tm');
-    expect(orchestrator.saveManually).not.toHaveBeenCalled();
-    expect(orchestrator.saveManuallyWithImage).not.toHaveBeenCalled();
+    expect(orchestrator.saveWithThumbnail).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -98,7 +98,12 @@ describe('DfdComponent when the diagram does not load', () => {
     expect(component.isReadOnlyMode).toBe(true);
     expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(true);
 
+    if (outcome === 'incomplete')
+      expect(notificationService[message]).toHaveBeenCalledWith('A, B, C, …');
+
+    notificationService.dismissDiagramLoadProblem.mockClear();
     cellsLoaded$.next('loaded');
+    expect(notificationService.dismissDiagramLoadProblem).toHaveBeenCalledTimes(1);
     expect(component.isReadOnlyMode).toBe(readOnlyAfter);
     expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(readOnlyAfter);
   });
@@ -216,8 +221,58 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
     component.rejoinSession();
     expect(collaborationService.joinCollaboration).toHaveBeenCalledTimes(1);
     collaborationService.isCollaborating$.next(true);
+    expect(component.isReadOnlyMode).toBe(true);
+    orchestrator.cellsLoaded$.next('loaded');
     expect(component.sessionElsewhere).toBeNull();
     expect(component.isReadOnlyMode).toBe(false);
+  });
+});
+
+describe('DfdComponent when it is closed (#1130)', () => {
+  function setup() {
+    const saved$ = new Subject<boolean>();
+    const orchestrator = {
+      getState: () => ({ hasUnsavedChanges: true }),
+      saveRefused$: new Subject<void>(),
+      saveWithThumbnail: vi.fn(() => saved$),
+    };
+    const component = Object.assign(Object.create(DfdComponent.prototype), {
+      logger: createTypedMockLoggerService(),
+      isReadOnlyMode: false,
+      appDfdOrchestrator: orchestrator,
+      dfdCommand: { navigateAway: vi.fn() },
+      _destroy$: new Subject<void>(),
+      _subscriptions: new Subscription(),
+    }) as {
+      onSaveManually(): void;
+      closeDiagram(): void;
+      commitOpenEditor(): void;
+      ngOnDestroy(): void;
+    };
+    return { component, orchestrator };
+  }
+
+  it('saves once with the close button', () => {
+    const { component, orchestrator } = setup();
+    component.closeDiagram();
+    component.ngOnDestroy();
+    expect(orchestrator.saveWithThumbnail).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves later edits although a manual save is still running', () => {
+    const { component, orchestrator } = setup();
+    orchestrator.getState = () => ({ hasUnsavedChanges: true, initialized: true });
+    component.onSaveManually();
+    component.ngOnDestroy();
+    expect(orchestrator.saveWithThumbnail).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the focus from an open label editor on Back, which commits it', () => {
+    const editor = document.body.appendChild(document.createElement('textarea'));
+    editor.focus();
+    setup().component.commitOpenEditor();
+    expect(document.activeElement).not.toBe(editor);
+    editor.remove();
   });
 });
 

@@ -99,7 +99,9 @@
       <span>{{
         (sessionElsewhere.changesLost
           ? 'collaboration.sessionElsewhere.bannerUnsaved'
-          : 'collaboration.sessionElsewhere.banner'
+          : threatModelPermission === 'reader'
+            ? 'collaboration.sessionElsewhere.bannerReader'
+            : 'collaboration.sessionElsewhere.banner'
         ) | transloco
       }}</span>
       <button

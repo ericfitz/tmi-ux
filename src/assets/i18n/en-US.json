@@ -949,6 +949,7 @@
     },
     "sessionElsewhere": {
       "banner": "This diagram is being edited in a collaboration session, so it is read-only here. Editing returns when the session ends.",
+      "bannerReader": "This diagram is being edited in a collaboration session. The latest version appears here when the session ends.",
       "bannerUnsaved": "This diagram is being edited in a collaboration session, so it is read-only here. Your latest changes were not saved. Editing returns when the session ends and the latest version has loaded.",
       "rejoin": "Rejoin",
       "rejoinFailed": "Couldn't rejoin the collaboration session",
@@ -1898,7 +1899,7 @@
     "actions": {
       "login": "Login"
     },
-    "diagramCellsNotLoaded": "Some cells could not be loaded. The diagram was opened read-only to protect them.",
+    "diagramCellsNotLoaded": "Some cells could not be loaded ({{cells}}). The diagram was opened read-only to protect them.",
     "diagramLoadFailed": "Couldn't load the diagram, so editing is turned off. Close the diagram and open it again.",
     "operationError": "Failed to {{operation}}: {{errorMessage}}.",
     "operationFailed": "Operation failed",
@@ -1928,9 +1929,7 @@
     "session": {
       "disconnected": "Disconnected from collaboration session.",
       "reconnected": "Reconnected to collaboration session.",
-      "reconnecting": "Reconnecting to collaboration session...",
-      "userRemoved": "{{user}} was removed from the session.",
-      "youWereRemoved": "You have been removed from the collaboration session."
+      "reconnecting": "Reconnecting to collaboration session..."
     },
     "unknownError": "Unknown error",
     "websocket": {

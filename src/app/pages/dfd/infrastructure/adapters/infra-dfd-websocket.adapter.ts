@@ -103,20 +103,6 @@ export interface ParticipantLeftEvent {
   timestamp: string;
 }
 
-export interface ParticipantRemovedEvent {
-  type: 'participant-removed';
-  removedUser: {
-    user_id: string;
-    email: string;
-    displayName: string;
-  };
-  removingUser: {
-    user_id: string;
-    email: string;
-    displayName: string;
-  };
-}
-
 export interface ParticipantsUpdatedEvent {
   type: 'participants-updated';
   participants: Participant[];
@@ -148,7 +134,6 @@ export type WebSocketDomainEvent =
   | PresenterUpdateEvent
   | ParticipantJoinedEvent
   | ParticipantLeftEvent
-  | ParticipantRemovedEvent
   | ParticipantsUpdatedEvent
   | OperationRejectedEvent;
 
@@ -207,10 +192,6 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
 
   public readonly participantLeft$ = this._domainEvents$.pipe(
     filter((event): event is ParticipantLeftEvent => event.type === 'participant-left'),
-  );
-
-  public readonly participantRemoved$ = this._domainEvents$.pipe(
-    filter((event): event is ParticipantRemovedEvent => event.type === 'participant-removed'),
   );
 
   public readonly participantsUpdated$ = this._domainEvents$.pipe(
@@ -485,12 +466,8 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
     // Detect users who left
     const leftUsers = previousParticipants.filter(p => !currentUserIds.has(p.user.provider_id));
 
-    // The server sends no initiating user today, so a removal by the host reads as a leave
-    if (!message.initiating_user) {
-      this._handleSystemParticipantEvent(joinedUsers, leftUsers);
-    } else {
-      this._handleUserInitiatedRemoval(leftUsers, message.initiating_user);
-    }
+    // A removal by the host reads as a leave: the server does not say which it was
+    this._handleSystemParticipantEvent(joinedUsers, leftUsers);
 
     // Store current participants for next comparison
     this._previousParticipants = [...message.participants];
@@ -525,42 +502,6 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
   }
 
   /**
-   * Handle user-initiated participant removal (kick)
-   */
-  private _handleUserInitiatedRemoval(
-    leftUsers: Participant[],
-    initiatingUser: { provider_id: string; email?: string; display_name?: string },
-  ): void {
-    if (leftUsers.length === 0) {
-      return;
-    }
-
-    const kickedUser = leftUsers[0];
-    const displayName = this._getParticipantDisplayName(kickedUser);
-
-    this._logger.info('Participant removed by host', {
-      removedUser: kickedUser.user.provider_id,
-      initiatingUser: initiatingUser.provider_id,
-    });
-
-    this._showParticipantNotification('userRemoved', displayName);
-
-    this._domainEvents$.next({
-      type: 'participant-removed',
-      removedUser: {
-        user_id: kickedUser.user.provider_id,
-        email: kickedUser.user.email,
-        displayName: displayName,
-      },
-      removingUser: {
-        user_id: initiatingUser.provider_id,
-        email: initiatingUser.email || '',
-        displayName: initiatingUser.display_name || 'Host',
-      },
-    });
-  }
-
-  /**
    * Get display name from participant (handles both AsyncAPI and OpenAPI field names)
    */
   private _getParticipantDisplayName(participant: Participant): string {
@@ -571,7 +512,7 @@ export class InfraDfdWebsocketAdapter implements OnDestroy {
    * Show notification for participant event
    */
   private _showParticipantNotification(
-    eventType: 'userJoined' | 'userLeft' | 'userRemoved',
+    eventType: 'userJoined' | 'userLeft',
     displayName: string,
   ): void {
     if (!this._notificationService) {

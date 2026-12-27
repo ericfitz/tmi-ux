@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, OnDestroy, Optional, Inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, Observable, of, throwError, Subscription, Subject } from 'rxjs';
-import { map, catchError, tap, skip, switchMap } from 'rxjs/operators';
+import { map, catchError, tap, skip, switchMap, takeUntil } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { LoggerService } from './logger.service';
@@ -1653,6 +1653,8 @@ export class DfdCollaborationService implements OnDestroy {
 
           return throwError(() => error);
         }),
+        // Without this, a ticket that arrives after leaving would still open a socket
+        takeUntil(this._leavingSession$),
       );
   }
 

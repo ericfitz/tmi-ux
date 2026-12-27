@@ -275,14 +275,6 @@ export class SelectionService {
   }
 
   /**
-   * Validate if a node can be ungrouped (business logic)
-   */
-  canUngroupNode(node: Node): boolean {
-    const children = node.getChildren();
-    return children !== null && children.length > 0;
-  }
-
-  /**
    * Get group configuration for creating a group node (business logic)
    */
   getGroupConfiguration(boundingBox: { x: number; y: number; width: number; height: number }): any {

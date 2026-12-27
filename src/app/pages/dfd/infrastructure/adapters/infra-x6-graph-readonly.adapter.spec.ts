@@ -258,7 +258,6 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
         mockLogger,
         partialMock({}),
         partialMock<AppOperationStateManager>({ executeVisualEffect: vi.fn() }),
-        partialMock({}),
       );
       for (const name of ['initializePlugins', 'setResizingEnabled'] as const) {
         mockSelectionAdapter[name] = selection[name].bind(selection);

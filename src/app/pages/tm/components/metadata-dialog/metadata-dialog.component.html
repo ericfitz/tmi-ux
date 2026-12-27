@@ -32,6 +32,9 @@
               <input
                 matInput
                 data-testid="metadata-key-input"
+                [maxlength]="maxKeyLength"
+                [class.invalid-key]="!data.isReadOnly && isInvalidKey(item)"
+                [attr.aria-invalid]="!data.isReadOnly && isInvalidKey(item)"
                 [(ngModel)]="item.key"
                 [placeholder]="'common.metadataKey' | transloco"
                 [readonly]="data.isReadOnly"
@@ -51,6 +54,7 @@
               <input
                 matInput
                 data-testid="metadata-value-input"
+                [maxlength]="maxValueLength"
                 [(ngModel)]="item.value"
                 [placeholder]="'common.metadataValue' | transloco"
                 [readonly]="data.isReadOnly"
@@ -90,12 +94,13 @@
         {{ 'common.noMetadata' | transloco }}
       </div>
     }
-    @if (!data.isReadOnly && hasInvalidKey()) {
-      <p class="key-error" role="alert" data-testid="metadata-key-error">
-        {{ 'common.metadataKeyInvalid' | transloco }}
-      </p>
-    }
   </mat-dialog-content>
+
+  @if (!data.isReadOnly && hasInvalidKey()) {
+    <p class="key-error" role="alert" data-testid="metadata-key-error">
+      {{ 'common.metadataKeyInvalid' | transloco }}
+    </p>
+  }
 
   <mat-dialog-actions align="end" class="dialog-actions">
     <button

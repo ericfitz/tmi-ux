@@ -620,4 +620,20 @@ describe('AppDiagramResyncService', () => {
       expect(completedEvents[0].success).toBe(false);
     });
   });
+
+  it('answers when it cannot reload, as callers wait for that (#1130)', () => {
+    const results: boolean[] = [];
+    const uninitialized = new AppDiagramResyncService(
+      mockLogger,
+      mockThreatModelService,
+      mockAppStateService,
+      mockDiagramLoadingService,
+      mockDfdStateStore,
+    );
+    uninitialized.resyncCompleted$.subscribe(result => results.push(result.success));
+
+    uninitialized.triggerResync();
+
+    expect(results).toEqual([false]);
+  });
 });

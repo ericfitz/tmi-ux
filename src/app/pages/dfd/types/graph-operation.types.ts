@@ -6,7 +6,6 @@ import { Graph } from '@antv/x6';
 import { Observable } from 'rxjs';
 import { Cell } from '../../../core/types/websocket-message.types';
 import { EdgeInfo } from '../domain/value-objects/edge-info';
-import { EdgeTerminal } from '../domain/value-objects/edge-terminal';
 
 /**
  * Types of operations that can be performed on the graph
@@ -61,8 +60,6 @@ export interface NodeData {
   readonly label?: string;
   readonly style?: Record<string, any>;
   readonly properties?: Record<string, any>;
-  /** The caller has already re-parented the node; the operation gets it recorded. */
-  readonly parent?: string | null;
 }
 
 /**
@@ -115,10 +112,6 @@ export interface EdgeUpdates {
   readonly style?: { readonly stroke?: string };
   /** Edge `data` properties to shallow-merge onto the existing data. */
   readonly properties?: Record<string, unknown>;
-  /** Source terminal (endpoint reassignment). */
-  readonly source?: EdgeTerminal;
-  /** Target terminal (endpoint reassignment). */
-  readonly target?: EdgeTerminal;
 }
 
 /**
@@ -189,24 +182,6 @@ export interface OperationContext {
 }
 
 /**
- * Validation result for operations
- */
-export interface ValidationResult {
-  readonly valid: boolean;
-  readonly errors: string[];
-  readonly warnings: string[];
-  readonly suggestions?: string[];
-}
-
-/**
- * Interface for operation validators
- */
-export interface OperationValidator {
-  validate(operation: GraphOperation, context: OperationContext): ValidationResult;
-  canValidate(operation: GraphOperation): boolean;
-}
-
-/**
  * Interface for operation executors
  */
 export interface OperationExecutor {
@@ -227,7 +202,6 @@ export interface OperationInterceptor {
  * Configuration for operation processing
  */
 export interface OperationConfig {
-  readonly enableValidation: boolean;
   readonly enableHistory: boolean;
   readonly enableAutoSave: boolean;
   readonly enableVisualEffects: boolean;
@@ -244,7 +218,6 @@ export interface OperationConfig {
  * Default operation configuration
  */
 export const DEFAULT_OPERATION_CONFIG: OperationConfig = {
-  enableValidation: true,
   enableHistory: true,
   enableAutoSave: true,
   enableVisualEffects: true,
@@ -294,7 +267,6 @@ export interface IGraphOperationManager {
     operations: GraphOperation[],
     context: OperationContext,
   ): Observable<OperationResult[]>;
-  validate(operation: GraphOperation, context: OperationContext): Observable<boolean>;
   canExecute(operation: GraphOperation, context: OperationContext): boolean;
 
   // Executor management

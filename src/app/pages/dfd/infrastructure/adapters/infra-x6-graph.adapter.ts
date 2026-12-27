@@ -21,17 +21,7 @@
 
 import { Injectable, Injector } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import {
-  Graph,
-  Node,
-  Edge,
-  Cell,
-  Export,
-  Snapline,
-  Clipboard,
-  EdgeViewEventArgs,
-  TerminalCellData,
-} from '@antv/x6';
+import { Graph, Node, Edge, Cell, Export, Snapline, Clipboard, EdgeViewEventArgs } from '@antv/x6';
 
 import { IGraphAdapter } from '../interfaces/graph-adapter.interface';
 import {
@@ -66,6 +56,8 @@ import { registerCustomShapes } from './infra-x6-shape-definitions';
 import { cleanCellText } from '../../utils/cell-text.util';
 import { getCellLabel, setApplicationMetadata, setCellLabel } from '../../utils/x6-cell-extensions';
 import { Metadata } from '../../domain/value-objects/metadata';
+import { isMacControlClick } from '../../utils/mouse-event.util';
+import { updateEdgeParent } from '../../utils/cell-restore.util';
 
 /**
  * X6 Graph Adapter that provides abstraction over X6 Graph operations
@@ -94,14 +86,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     oldLabel: string;
     newLabel: string;
   }>();
-  private readonly _edgeReconnected$ = new Subject<{
-    edgeId: string;
-    changeType: 'source' | 'target';
-    oldNodeId: string | undefined;
-    oldPortId: string | undefined;
-    newNodeId: string | undefined;
-    newPortId: string | undefined;
-  }>();
+  private readonly _edgeReconnected$ = new Subject<void>();
   private readonly _nodeParentChanged$ = new Subject<{
     nodeId: string;
     oldParentId: string | null;
@@ -195,14 +180,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   /**
    * Observable for edge reconnection events (for history tracking)
    */
-  get edgeReconnected$(): Observable<{
-    edgeId: string;
-    changeType: 'source' | 'target';
-    oldNodeId: string | undefined;
-    oldPortId: string | undefined;
-    newNodeId: string | undefined;
-    newPortId: string | undefined;
-  }> {
+  get edgeReconnected$(): Observable<void> {
     return this._edgeReconnected$.asObservable();
   }
 
@@ -256,13 +234,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       container,
       width: container.clientWidth,
       height: container.clientHeight,
-      // A Control-click on macOS is a right click. X6 would start an edge on the press,
-      // and the context menu would record it before the release removes it.
-      guard: event =>
-        event.type === 'mousedown' &&
-        event.ctrlKey === true &&
-        navigator.userAgent.includes('Macintosh') &&
-        !!(event.target as Element).closest('[magnet]:not([magnet="false"])'),
+      // X6 would start a drag or an edge on the press, and the context menu takes the release
+      guard: event => event.type === 'mousedown' && isMacControlClick(event),
       // Enable grid for visual guidance
       grid: {
         size: DFD_STYLING.GRID.SIZE,
@@ -1071,6 +1044,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       },
     );
 
+    // Not in `node:change:parent`: X6 is then still changing the container's children
+    this._graph.on('node:moved', ({ node }: { node: Node }) => {
+      this._graph!.getConnectedEdges(node, { deep: true }).forEach(updateEdgeParent);
+    });
+
     // Edge lifecycle events for proper edge creation handling
     // Note: X6 doesn't fire 'edge:connecting' reliably, so we handle it in edge:added when target is incomplete
 
@@ -1090,55 +1068,39 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         target: edge.getTarget(),
       });
 
-      // Only emit for edges with valid source and target
-      const sourceId = edge.getSourceCellId();
-      const targetId = edge.getTargetCellId();
+      // X6 has checked that both ends are connected (`allowBlank: false`).
+      // This is emitted at once, so that the edge is named when the release records it
+      this.logger.debugComponent('X6Graph', 'Emitting edge added event');
+      this._edgeAdded$.next(edge);
 
-      if (sourceId && targetId) {
-        // Emitted at once, so that the edge is named when the release records it
-        this.logger.debugComponent('X6Graph', 'Emitting edge added event');
-        this._edgeAdded$.next(edge);
+      // CRITICAL FIX: Add a small delay to ensure X6 has fully established the connection
+      // before setting zIndex and port visibility - may need to revisit this implementation for reliability
+      setTimeout(() => {
+        this.logger.debugComponent(
+          'DFD',
+          '[Edge Creation] Delayed port capture and zIndex setting after connection',
+          {
+            edgeId: edge.id,
+            sourcePortId: edge.getSourcePortId(),
+            targetPortId: edge.getTargetPortId(),
+            source: edge.getSource(),
+            target: edge.getTarget(),
+          },
+        );
 
-        // CRITICAL FIX: Add a small delay to ensure X6 has fully established the connection
-        // before setting zIndex and port visibility - may need to revisit this implementation for reliability
-        setTimeout(() => {
-          this.logger.debugComponent(
-            'DFD',
-            '[Edge Creation] Delayed port capture and zIndex setting after connection',
-            {
-              edgeId: edge.id,
-              sourcePortId: edge.getSourcePortId(),
-              targetPortId: edge.getTargetPortId(),
-              source: edge.getSource(),
-              target: edge.getTarget(),
-            },
-          );
+        // Set edge z-order and update port visibility (all excluded from history as visual effects)
+        this._historyCoordinator.executeVisualEffect(this._graph!, () => {
+          // Set edge z-order to the higher of source or target node z-orders
+          this._zOrderAdapter.setEdgeZOrderFromConnectedNodes(this._graph!, edge);
 
-          // Set edge z-order and update port visibility (all excluded from history as visual effects)
-          this._historyCoordinator.executeVisualEffect(this._graph!, () => {
-            // Set edge z-order to the higher of source or target node z-orders
-            this._zOrderAdapter.setEdgeZOrderFromConnectedNodes(this._graph!, edge);
+          // Update port visibility after connection
+          this._portStateManager.hideUnconnectedPorts(this._graph!);
+          this._portStateManager.ensureConnectedPortsVisible(this._graph!, edge);
 
-            // Update port visibility after connection
-            this._portStateManager.hideUnconnectedPorts(this._graph!);
-            this._portStateManager.ensureConnectedPortsVisible(this._graph!, edge);
-
-            // Recalculate z-order for all cells to fix cascading violations
-            this._zOrderAdapter.recalculateZOrder(this._graph!);
-          });
-        }, 50); // Small delay to ensure connection is fully established
-      } else {
-        this.logger.debugComponent('X6Graph', 'Invalid edge, removing', {
-          hasSource: !!sourceId,
-          hasTarget: !!targetId,
+          // Recalculate z-order for all cells to fix cascading violations
+          this._zOrderAdapter.recalculateZOrder(this._graph!);
         });
-        // Remove invalid edges
-        setTimeout(() => {
-          if (this._graph && this._graph.getCellById(edge.id)) {
-            this._x6CoreOps.removeCellObject(this._graph, edge);
-          }
-        }, 0);
-      }
+      }, 50); // Small delay to ensure connection is fully established
     });
 
     this._graph.on('edge:disconnected', ({ edge }: { edge: Edge }) => {
@@ -1151,6 +1113,14 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         // Recalculate z-order for all cells to fix cascading violations
         this._zOrderAdapter.recalculateZOrder(this._graph!);
       });
+    });
+
+    // X6 removes a drawing in the next frame, and forgets to when a cell with the same id
+    // is added before that, as when a delete and its undo arrive together
+    this._graph.on('cell:added', ({ cell }: { cell: Cell }) => {
+      const scheduler = this._graph!.renderer['schedule'];
+      const old = scheduler['willRemoveViews'][cell.id];
+      if (old) scheduler['removeView'](old.view);
     });
 
     // The embedding adapter handles: node:embedding, node:embedded, node:change:parent, node:moved (embedding-related)
@@ -1351,25 +1321,9 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    * once per drag; `edge:change:source` and `edge:change:target` also fire for
    * every point the end passes over.
    */
-  private _handleEdgeReconnected({
-    edge,
-    type,
-    previousCell,
-    previousPort,
-  }: EdgeViewEventArgs['edge:connected']): void {
-    const terminal = type === 'source' ? edge.getSource() : edge.getTarget();
-    const { cell: newNodeId, port: newPortId } = terminal as TerminalCellData;
-    const oldNodeId = previousCell?.id;
-    const oldPortId = previousPort ?? undefined;
-
-    this._edgeReconnected$.next({
-      edgeId: edge.id,
-      changeType: type,
-      oldNodeId,
-      oldPortId,
-      newNodeId: newNodeId,
-      newPortId,
-    });
+  private _handleEdgeReconnected({ edge }: EdgeViewEventArgs['edge:connected']): void {
+    updateEdgeParent(edge);
+    this._edgeReconnected$.next();
 
     this._historyCoordinator.executeVisualEffect(this._graph!, () => {
       this._portStateManager.onConnectionChange(this._graph!);
@@ -1457,6 +1411,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     // Create a custom textarea element to support multiline text
     const textarea = document.createElement('textarea');
     textarea.value = this.getCellLabel(cell);
+    // shortcut: also counts characters that cleanCellText removes later, so a paste near the
+    // limit can lose a few more; clean on paste if someone notices
     textarea.maxLength = MAX_LABEL_LENGTH;
     textarea.className = 'x6-custom-label-editor';
     textarea.setAttribute('data-testid', 'dfd-label-editor');

@@ -4,12 +4,9 @@ import { NODE_TOOLS, EDGE_TOOLS } from '../constants/tool-configurations';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { SelectionService } from '../services/infra-selection.service';
 import { DFD_STYLING_HELPERS } from '../../constants/styling-constants';
-import {
-  AppOperationStateManager,
-  HISTORY_OPERATION_TYPES,
-} from '../../application/services/app-operation-state-manager.service';
-import { InfraX6CoreOperationsService } from '../services/infra-x6-core-operations.service';
+import { AppOperationStateManager } from '../../application/services/app-operation-state-manager.service';
 import { getNodeTypeInfo } from '../../utils/x6-cell-extensions';
+import { glowAttr } from '../../utils/cell-glow.util';
 
 /**
  * X6 Selection Adapter
@@ -32,7 +29,6 @@ export class InfraX6SelectionAdapter {
     private logger: LoggerService,
     private selectionService: SelectionService,
     private historyCoordinator: AppOperationStateManager,
-    private x6CoreOps: InfraX6CoreOperationsService,
   ) {}
 
   /**
@@ -302,40 +298,6 @@ export class InfraX6SelectionAdapter {
   }
 
   /**
-   * Ungroup selected group using SelectionService business logic
-   */
-  ungroupSelected(graph: Graph): void {
-    const selectedNodes = this.getSelectedNodes(graph);
-
-    // Use centralized history coordinator for atomic ungrouping operation
-    this.historyCoordinator.executeAtomicOperation(
-      graph,
-      () => {
-        selectedNodes.forEach(node => {
-          if (this.selectionService.canUngroupNode(node)) {
-            const children = node.getChildren();
-            if (children) {
-              // Remove children from group
-              children.forEach(child => {
-                node.removeChild(child);
-              });
-
-              // Remove the group node using InfraX6CoreOperationsService
-              this.x6CoreOps.removeCellObject(graph, node);
-
-              this.logger.debugComponent('InfraX6SelectionAdapter', 'Ungrouped node', {
-                groupId: node.id,
-                childCount: children.length,
-              });
-            }
-          }
-        });
-      },
-      HISTORY_OPERATION_TYPES.GROUP_UNGROUP,
-    );
-  }
-
-  /**
    * Align selected nodes using SelectionService business logic
    */
   alignNodes(
@@ -402,99 +364,38 @@ export class InfraX6SelectionAdapter {
    * Apply hover effect to a cell
    */
   private applyHoverEffect(cell: Cell): void {
-    if (cell.isNode()) {
-      // Use getNodeTypeInfo for reliable node type detection
-      const nodeTypeInfo = getNodeTypeInfo(cell);
-      const nodeType = nodeTypeInfo?.type || 'unknown';
-      if (nodeType === 'text-box') {
-        // For text-box shapes, apply hover glow to text element since body is transparent
-        cell.attr('text/filter', DFD_STYLING_HELPERS.getHoverFilter(nodeType));
-      } else {
-        // For all other node types, apply hover glow to body element
-        cell.attr('body/filter', DFD_STYLING_HELPERS.getHoverFilter(nodeType));
-      }
-    } else if (cell.isEdge()) {
-      // Add subtle red glow for edge hover
-      cell.attr('line/filter', DFD_STYLING_HELPERS.getHoverFilter('edge'));
-    }
+    cell.attr(glowAttr(cell), DFD_STYLING_HELPERS.getHoverFilter(this._glowType(cell)));
   }
 
   /**
    * Remove hover effect from a cell
    */
   private removeHoverEffect(cell: Cell): void {
-    if (cell.isNode()) {
-      // Use getNodeTypeInfo for reliable node type detection
-      const nodeTypeInfo = getNodeTypeInfo(cell);
-      const nodeType = nodeTypeInfo?.type || 'unknown';
-      if (nodeType === 'text-box') {
-        // For text-box shapes, remove hover glow from text element
-        cell.attr('text/filter', 'none');
-      } else {
-        // For all other node types, remove hover glow from body element
-        cell.attr('body/filter', 'none');
-      }
-    } else if (cell.isEdge()) {
-      // Remove hover glow
-      cell.attr('line/filter', 'none');
-    }
+    cell.attr(glowAttr(cell), 'none');
   }
 
   /**
-   * Apply selection effect to a cell
+   * Apply selection effect to a cell. The body's stroke and strokeWidth are NOT
+   * overwritten: selection feedback is the glow plus the existing X6 'boundary'
+   * tool. Issue #654.
    */
   private applySelectionEffect(cell: Cell): void {
-    if (cell.isNode()) {
-      // Use getNodeTypeInfo for reliable node type detection
-      const nodeTypeInfo = getNodeTypeInfo(cell);
-      const nodeType = nodeTypeInfo?.type || 'unknown';
-
-      if (nodeType === 'text-box') {
-        // For text-box shapes, apply glow to text element since body is transparent
-        cell.attr('text/filter', DFD_STYLING_HELPERS.getSelectionFilter(nodeType));
-      } else {
-        // Apply the selection glow to the visible element. For cells with a
-        // transparent body (icon-only mode iconned shapes, see #638), the body
-        // has nothing to draw a drop-shadow around, so apply the filter to the
-        // icon element instead. Otherwise apply to body. The body's stroke and
-        // strokeWidth are NOT overwritten — selection feedback is provided by
-        // the filter halo plus the existing X6 'boundary' tool. Issue #654.
-        const bodyStroke = cell.attr('body/stroke');
-        const filter = DFD_STYLING_HELPERS.getSelectionFilter(nodeType);
-        if (bodyStroke === 'transparent') {
-          cell.attr('icon/filter', filter);
-        } else {
-          cell.attr('body/filter', filter);
-        }
-      }
-    } else if (cell.isEdge()) {
-      cell.attr('line/filter', DFD_STYLING_HELPERS.getSelectionFilter('edge'));
-    }
+    cell.attr(glowAttr(cell), DFD_STYLING_HELPERS.getSelectionFilter(this._glowType(cell)));
   }
 
   /**
    * Remove selection effect from a cell
    */
   private removeSelectionEffect(cell: Cell): void {
-    if (cell.isNode()) {
-      // Use getNodeTypeInfo for reliable node type detection
-      const nodeTypeInfo = getNodeTypeInfo(cell);
-      const nodeType = nodeTypeInfo?.type || 'unknown';
-      if (nodeType === 'text-box') {
-        // For text-box shapes, remove glow from text element
-        cell.attr('text/filter', 'none');
-      } else {
-        // Clear the filter from whichever element we set it on. No stroke
-        // restoration needed — we never overwrote it. Issue #654.
-        cell.attr('body/filter', 'none');
-        // Writing to an absent selector would add it to the saved cell.
-        if (cell.attr('icon/filter')) {
-          cell.attr('icon/filter', 'none');
-        }
-      }
-    } else if (cell.isEdge()) {
-      cell.attr('line/filter', 'none');
+    cell.attr(glowAttr(cell), 'none');
+    // The border may have been shown or hidden since the glow was set
+    for (const attr of ['body/filter', 'icon/filter']) {
+      if (cell.attr(attr)) cell.attr(attr, 'none');
     }
+  }
+
+  private _glowType(cell: Cell): string {
+    return cell.isEdge() ? 'edge' : (getNodeTypeInfo(cell)?.type ?? 'unknown');
   }
 
   /**

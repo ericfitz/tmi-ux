@@ -123,7 +123,6 @@ export const HISTORY_OPERATION_TYPES = {
 
   // Grouping operations
   GROUP_CREATE: 'group-create',
-  GROUP_UNGROUP: 'group-ungroup',
 
   // Embedding operations
   NODE_EMBED: 'node-embed',

@@ -274,6 +274,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   sessionElsewhere: { changesLost: boolean } | null = null;
   private _sessionWatch: Subscription | null = null;
   private _rejoin: Subscription | null = null;
+  private _closingSave: Subscription | null = null;
   /** Set while the canvas does not show the whole stored diagram. */
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
   /** The dialog of a save conflict the user has not resolved yet. */
@@ -620,25 +621,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     // this.logger.info('DfdComponent v2 ngOnDestroy called');
 
-    // Save diagram with SVG thumbnail before destroying component
-    if (this.appDfdOrchestrator.getState().hasUnsavedChanges && !this.isReadOnlyMode) {
-      this.logger.info('Saving diagram with SVG thumbnail on component destroy');
-
-      // Fire-and-forget save (component is already being destroyed)
-      const refused = this.appDfdOrchestrator.saveRefused$.subscribe(() =>
-        this.notificationService.showSaveRefused().subscribe(),
-      );
-      this.appDfdOrchestrator
-        .saveOnLeaving(() => this._captureDiagramSvgThumbnail())
-        .pipe(finalize(() => refused.unsubscribe()))
-        .subscribe({
-          next: () => {
-            this.logger.info('Diagram and thumbnail saved on destroy');
-          },
-          error: (error: unknown) => {
-            this.logger.error('Failed to save diagram with thumbnail on destroy', { error });
-          },
-        });
+    // `closeDiagram` has started a save already
+    const saving = this._closingSave && !this._closingSave.closed;
+    if (this.appDfdOrchestrator.getState().hasUnsavedChanges && !this.isReadOnlyMode && !saving) {
+      this._saveWithThumbnail();
     }
 
     // Clean up E2E testing bridge
@@ -706,7 +692,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         .pipe(takeUntil(this._destroy$))
         .subscribe(isCollaborating => {
           this.isCollaborating = isCollaborating;
-          if (isCollaborating) this._leaveSessionElsewhere();
           this.cdr.detectChanges(); // Update UI when collaboration state changes
 
           if (isCollaborating) {
@@ -943,80 +928,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private handleEdgeReconnection(reconnection: any): void {
-    this.logger.info('DFD Component: handleEdgeReconnection called', {
-      edgeId: reconnection?.edgeId,
-      changeType: reconnection?.changeType,
-      hasDfdId: !!this.dfdId,
-    });
-
-    if (!reconnection || !this.dfdId) {
-      this.logger.warn(
-        'Cannot handle edge reconnection - missing reconnection data or diagram ID',
-        {
-          hasReconnection: !!reconnection,
-          hasDfdId: !!this.dfdId,
-        },
-      );
-      return;
-    }
-
-    this.logger.debugComponent('DfdComponent', 'Handling edge reconnection', {
-      edgeId: reconnection.edgeId,
-      changeType: reconnection.changeType,
-      oldNodeId: reconnection.oldNodeId,
-      newNodeId: reconnection.newNodeId,
-    });
-
-    this.dfdInfrastructure.handleEdgeReconnection(reconnection, this.dfdId).subscribe({
-      next: () => {
-        this.logger.debugComponent('DfdComponent', 'Edge reconnection recorded successfully', {
-          edgeId: reconnection.edgeId,
-          changeType: reconnection.changeType,
-        });
-      },
-      error: error => {
-        this.logger.error('Error handling edge reconnection', { error, reconnection });
-      },
-    });
-  }
-
-  private handleNodeParentChange(change: any): void {
-    this.logger.info('DFD Component: handleNodeParentChange called', {
-      nodeId: change?.nodeId,
-      oldParentId: change?.oldParentId,
-      newParentId: change?.newParentId,
-      hasDfdId: !!this.dfdId,
-    });
-
-    if (!change || !this.dfdId) {
-      this.logger.warn('Cannot handle node parent change - missing change data or diagram ID', {
-        hasChange: !!change,
-        hasDfdId: !!this.dfdId,
-      });
-      return;
-    }
-
-    this.logger.debugComponent('DfdComponent', 'Handling node parent change', {
-      nodeId: change.nodeId,
-      oldParentId: change.oldParentId,
-      newParentId: change.newParentId,
-    });
-
-    this.dfdInfrastructure.handleNodeParentChange(change, this.dfdId).subscribe({
-      next: () => {
-        this.logger.debugComponent('DfdComponent', 'Node parent change recorded successfully', {
-          nodeId: change.nodeId,
-          oldParentId: change.oldParentId,
-          newParentId: change.newParentId,
-        });
-      },
-      error: error => {
-        this.logger.error('Error handling node parent change', { error, change });
-      },
-    });
-  }
-
   /** The one place that decides whether the diagram may be edited. */
   private _mayEdit(): boolean {
     return (
@@ -1040,15 +951,21 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private _handleCellsLoaded(outcome: CellLoadOutcome): void {
     const problem = outcome === 'loaded' ? null : outcome;
-    // Each retry of a reload reports again
-    if (problem === this._loadProblem) return;
+    const changed = problem !== this._loadProblem;
     this._loadProblem = problem;
+    // The session has sent its diagram, so this user is connected to it
+    if (this.isCollaborating) this._leaveSessionElsewhere();
+    // Each retry of a reload reports again
+    if (!changed) return;
     this._applyMayEdit();
+    this.notificationService.dismissDiagramLoadProblem();
     if (problem === 'failed') {
       this.logger.error('The diagram did not load; editing is disabled');
       this.notificationService.showDiagramLoadFailed().subscribe();
     } else if (problem === 'incomplete') {
-      this.notificationService.showDiagramCellsNotLoaded().subscribe();
+      const names = this.appDfdOrchestrator.notLoadedCells;
+      const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? ', …' : '');
+      this.notificationService.showDiagramCellsNotLoaded(shown).subscribe();
     }
   }
 
@@ -1475,39 +1392,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    // Generate thumbnail SVG before saving
-    this._captureDiagramSvgThumbnail()
-      .then(base64Svg => {
-        const imageData = {
-          svg: base64Svg || undefined,
-        };
-
-        // Save with thumbnail
-        this.appDfdOrchestrator.saveManuallyWithImage(imageData).subscribe({
-          next: () => {
-            this.logger.info('Manual save with thumbnail completed successfully');
-          },
-          error: error => {
-            this.logger.error('Error during manual save with thumbnail', { error });
-          },
-        });
-      })
-      .catch(error => {
-        this.logger.error('Error capturing SVG thumbnail, saving without image', error);
-        // Fall back to save without thumbnail
-        this.appDfdOrchestrator.saveManually().subscribe({
-          next: saved => {
-            if (saved) {
-              this.logger.info('Manual save completed successfully (without thumbnail)');
-            } else {
-              this.logger.error('Manual save failed');
-            }
-          },
-          error: saveError => {
-            this.logger.error('Error during manual save', { error: saveError });
-          },
-        });
-      });
+    this._saveWithThumbnail();
   }
 
   onDiagramNameChange(newName: string): void {
@@ -1859,59 +1744,24 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   closeDiagram(): void {
     this.logger.info('Closing diagram');
 
-    // Always save with SVG thumbnail before closing (for better diagram previews)
-    // Save even if no unsaved changes to ensure thumbnail is up-to-date
-    if (!this.isReadOnlyMode) {
-      this.logger.info('Saving diagram with SVG thumbnail before closing');
-
-      // Capture SVG thumbnail then save
-      this._captureDiagramSvgThumbnail()
-        .then(base64Svg => {
-          const imageData = {
-            svg: base64Svg || undefined,
-          };
-
-          // Start save request (fire-and-forget - navigate immediately after request is sent)
-          this.appDfdOrchestrator.saveManuallyWithImage(imageData).subscribe({
-            next: () => {
-              // this.logger.info('Diagram and thumbnail save completed successfully');
-            },
-            error: (error: unknown) => {
-              this.logger.error('Failed to save diagram with thumbnail', { error });
-            },
-          });
-
-          // Navigate away immediately after starting the save request
-          this.logger.info('Save request initiated, navigating away');
-          this.dfdCommand.navigateAway(this.threatModelId);
-        })
-        .catch((error: unknown) => {
-          this.logger.error('Error capturing SVG thumbnail, saving without image', error);
-          // Fall back to save without thumbnail
-          this._fallbackSaveAndNavigate();
-        });
-    } else {
-      this.dfdCommand.navigateAway(this.threatModelId);
-    }
+    // Also without unsaved changes, so that the thumbnail is up to date
+    if (!this.isReadOnlyMode) this._closingSave = this._saveWithThumbnail();
+    this.dfdCommand.navigateAway(this.threatModelId);
   }
 
-  /**
-   * Fallback save without thumbnail (used when thumbnail capture fails)
-   */
-  private _fallbackSaveAndNavigate(): void {
-    // Start save request (fire-and-forget - navigate immediately after request is sent)
-    this.appDfdOrchestrator.saveManually().subscribe({
-      next: () => {
-        this.logger.info('Diagram save completed successfully (without thumbnail)');
-      },
-      error: (error: unknown) => {
-        this.logger.error('Failed to save diagram', { error });
-      },
+  private _saveWithThumbnail(): Subscription {
+    const refused = this.appDfdOrchestrator.saveRefused$.subscribe(() => {
+      // The subscription of the editor is gone once it has closed
+      if (this._destroyed) this.notificationService.showSaveRefused().subscribe();
     });
-
-    // Navigate away immediately after starting the save request
-    this.logger.info('Save request initiated (no thumbnail), navigating away');
-    this.dfdCommand.navigateAway(this.threatModelId);
+    return this.appDfdOrchestrator
+      .saveWithThumbnail(() => this._captureDiagramSvgThumbnail())
+      .pipe(finalize(() => refused.unsubscribe()))
+      .subscribe({
+        error: (error: unknown) => {
+          this.logger.error('Failed to save the diagram with its thumbnail', { error });
+        },
+      });
   }
 
   /**
@@ -2346,27 +2196,22 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this._subscriptions.add(
         this.dfdInfrastructure.edgeReconnected$
           .pipe(takeUntil(this._destroy$))
-          .subscribe(reconnection => {
-            this.logger.info('DFD Component: edgeReconnected$ observable fired', {
-              edgeId: reconnection.edgeId,
-              changeType: reconnection.changeType,
-            });
-            this.handleEdgeReconnection(reconnection);
-          }),
+          .subscribe(() =>
+            this.appDfdOrchestrator
+              .getHistoryService()
+              .record('change-edge-endpoint', 'Reconnect Edge'),
+          ),
       );
 
       // Subscribe to node parent change events for history tracking (embedding/unembedding)
       this._subscriptions.add(
         this.dfdInfrastructure.nodeParentChanged$
           .pipe(takeUntil(this._destroy$))
-          .subscribe(change => {
-            this.logger.info('DFD Component: nodeParentChanged$ observable fired', {
-              nodeId: change.nodeId,
-              oldParentId: change.oldParentId,
-              newParentId: change.newParentId,
-            });
-            this.handleNodeParentChange(change);
-          }),
+          .subscribe(({ newParentId }) =>
+            this.appDfdOrchestrator
+              .getHistoryService()
+              .record(newParentId ? 'embed-node' : 'unembed-node', 'Update Node'),
+          ),
       );
 
       // Subscribe to cell deletion requests from the button-remove tool
@@ -2712,6 +2557,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // Keyboard Shortcuts
+
+  /** The browser's Back button does not take the focus from an open label editor. */
+  @HostListener('window:popstate')
+  commitOpenEditor(): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
 
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {

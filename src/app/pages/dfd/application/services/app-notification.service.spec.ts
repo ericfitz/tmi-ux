@@ -3,7 +3,7 @@
 // Do not use Jasmine or Jest, or Jasmine or Jest syntax anywhere in the project
 
 import '@angular/compiler';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 import { AppNotificationService } from './app-notification.service';
@@ -210,5 +210,24 @@ describe('AppNotificationService', () => {
         expect.any(Object),
       );
     });
+  });
+
+  it.each([
+    ['a load problem', 'showDiagramLoadFailed', () => service.dismissDiagramLoadProblem()],
+    [
+      'a lost connection',
+      'showLostConnection',
+      () => service.showWebSocketStatus(WebSocketState.CONNECTED).subscribe(),
+    ],
+  ] as const)('removes the message about %s once it is over (#1130)', (_name, show, dismiss) => {
+    const ref = { onAction: () => NEVER, afterDismissed: () => NEVER, dismiss: vi.fn() };
+    mockSnackBar.open.mockReturnValue(ref);
+    if (show === 'showDiagramLoadFailed') service.showDiagramLoadFailed().subscribe();
+    else service.showWebSocketStatus(WebSocketState.FAILED).subscribe();
+    expect(ref.dismiss).not.toHaveBeenCalled();
+
+    dismiss();
+
+    expect(ref.dismiss).toHaveBeenCalledTimes(1);
   });
 });
