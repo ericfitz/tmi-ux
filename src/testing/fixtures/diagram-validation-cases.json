@@ -1,0 +1,1187 @@
+[
+  {
+    "name": "empty list",
+    "valid": true,
+    "rule": "",
+    "cells": []
+  },
+  {
+    "name": "every node shape and an edge",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000010",
+        "shape": "actor",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000011",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000012",
+        "shape": "store",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000013",
+        "shape": "security-boundary",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000014",
+        "shape": "text-box",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000010"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000011"
+        }
+      }
+    ]
+  },
+  {
+    "name": "flat-form node",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 1,
+        "y": 2,
+        "width": 120,
+        "height": 60
+      }
+    ]
+  },
+  {
+    "name": "nested node with a parent",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "security-boundary",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "11111111-1111-4111-8111-000000000001"
+      }
+    ]
+  },
+  {
+    "name": "null parent",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": null
+      }
+    ]
+  },
+  {
+    "name": "port with a label",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "ports": {
+          "groups": {
+            "in": {
+              "position": "left"
+            }
+          },
+          "items": [
+            {
+              "id": "p1",
+              "group": "in",
+              "label": {
+                "text": "http",
+                "position": {
+                  "name": "outside"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "multi-line label",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "attrs": {
+          "text": {
+            "text": "first\nsecond"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "256-character label",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "attrs": {
+          "text": {
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "32 x 30 node",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 32,
+          "height": 30
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown members inside data and port attrs",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "data": {
+          "custom": {
+            "any": 1
+          }
+        },
+        "ports": {
+          "items": [
+            {
+              "id": "p1",
+              "group": "in",
+              "attrs": {
+                "custom": {
+                  "any": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown member on a node",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "bogus": 1
+      }
+    ]
+  },
+  {
+    "name": "unknown member on an edge",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        },
+        "bogus": 1
+      }
+    ]
+  },
+  {
+    "name": "unknown member on attrs.body",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "attrs": {
+          "body": {
+            "bogus": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown member on a port group",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "ports": {
+          "groups": {
+            "in": {
+              "position": "left",
+              "bogus": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown member on a port item",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "ports": {
+          "items": [
+            {
+              "id": "p1",
+              "group": "in",
+              "bogus": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown shape",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "hexagon",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      }
+    ]
+  },
+  {
+    "name": "missing id",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "shape": "process",
+        "x": 1,
+        "y": 2,
+        "width": 120,
+        "height": 60
+      }
+    ]
+  },
+  {
+    "name": "node without position or size",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process"
+      }
+    ]
+  },
+  {
+    "name": "empty parent",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": ""
+      }
+    ]
+  },
+  {
+    "name": "257-character label",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "attrs": {
+          "text": {
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "tab in a label",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "attrs": {
+          "text": {
+            "text": "a\tb"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "31 px width",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 31,
+          "height": 60
+        }
+      }
+    ]
+  },
+  {
+    "name": "strokeWidth as a string",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "attrs": {
+          "body": {
+            "strokeWidth": "2"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "router oneSide",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        },
+        "router": "oneSide"
+      }
+    ]
+  },
+  {
+    "name": "two nodes with one ID",
+    "valid": false,
+    "rule": "unique_id",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      }
+    ]
+  },
+  {
+    "name": "one ID differing only in letter case",
+    "valid": false,
+    "rule": "unique_id",
+    "cells": [
+      {
+        "id": "abcdefab-cdef-4abc-8def-abcdefabcdef",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      }
+    ]
+  },
+  {
+    "name": "missing source",
+    "valid": false,
+    "rule": "edge_endpoint",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        }
+      }
+    ]
+  },
+  {
+    "name": "missing target",
+    "valid": false,
+    "rule": "edge_endpoint",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        }
+      }
+    ]
+  },
+  {
+    "name": "target is another edge",
+    "valid": false,
+    "rule": "edge_endpoint",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000004",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000003"
+        }
+      }
+    ]
+  },
+  {
+    "name": "absent parent",
+    "valid": false,
+    "rule": "parent_exists",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "11111111-1111-4111-8111-000000000002"
+      }
+    ]
+  },
+  {
+    "name": "parent is an edge",
+    "valid": false,
+    "rule": "parent_exists",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000004",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "11111111-1111-4111-8111-000000000003"
+      }
+    ]
+  },
+  {
+    "name": "cell that is its own parent",
+    "valid": false,
+    "rule": "parent_loop",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "11111111-1111-4111-8111-000000000001"
+      }
+    ]
+  },
+  {
+    "name": "two cells that are each other's parent",
+    "valid": false,
+    "rule": "parent_loop",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "11111111-1111-4111-8111-000000000002"
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "11111111-1111-4111-8111-000000000001"
+      }
+    ]
+  },
+  {
+    "name": "edge reference in upper case",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "abcdefab-cdef-4abc-8def-abcdefabcdef",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "size": {
+          "width": 120,
+          "height": 60
+        },
+        "parent": "ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF"
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        }
+      }
+    ]
+  },
+  {
+    "name": "zero-width character in a label",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 0,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "a\u200bb"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "bidi override in a label",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 0,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "a\u202eb"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "hidden character inside data",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 0,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "data": {
+          "note": "a\u200bb"
+        }
+      }
+    ]
+  },
+  {
+    "name": "emoji joined by U+200D in a label",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 0,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "\ud83d\udc69\u200d\ud83d\udcbb"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "x and y with a size object",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 0,
+        "y": 0,
+        "size": {
+          "width": 120,
+          "height": 60
+        }
+      }
+    ]
+  },
+  {
+    "name": "multi-line edge label",
+    "valid": true,
+    "rule": "",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 0,
+        "y": 0,
+        "width": 120,
+        "height": 60
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "x": 200,
+        "y": 0,
+        "width": 120,
+        "height": 60
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "flow",
+        "source": {
+          "cell": "11111111-1111-4111-8111-000000000001"
+        },
+        "target": {
+          "cell": "11111111-1111-4111-8111-000000000002"
+        },
+        "labels": [
+          {
+            "attrs": {
+              "text": {
+                "text": "a\nb"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Hindi, Sinhala, Persian and Arabic labels",
+    "valid": true,
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 200,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "\u091c\u093c\u093f\u0902\u0926\u0917\u0940"
+          }
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000002",
+        "shape": "process",
+        "x": 400,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "\u0dc1\u0dca\u200d\u0dbb\u0dd3"
+          }
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000003",
+        "shape": "process",
+        "x": 600,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"
+          }
+        }
+      },
+      {
+        "id": "11111111-1111-4111-8111-000000000004",
+        "shape": "process",
+        "x": 800,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "\u0645\u0631\u062d\u0628\u0627\u200f"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "joiner between Latin letters in label",
+    "valid": false,
+    "rule": "schema",
+    "cells": [
+      {
+        "id": "11111111-1111-4111-8111-000000000001",
+        "shape": "process",
+        "x": 200,
+        "y": 0,
+        "width": 120,
+        "height": 60,
+        "attrs": {
+          "text": {
+            "text": "a\u200cb"
+          }
+        }
+      }
+    ]
+  }
+]

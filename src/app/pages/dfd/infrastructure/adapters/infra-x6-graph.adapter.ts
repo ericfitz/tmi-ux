@@ -1483,6 +1483,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Add event handlers
     const commitEdit = (): void => {
+      // Removing the focused editor blurs it, after the edit is committed or canceled
+      if (this._currentEditor !== textarea) return;
       const newText = cleanCellText(textarea.value);
       if (newText !== this.getCellLabel(cell)) {
         this.setCellLabel(cell, newText);
@@ -1516,8 +1518,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
     });
 
     textarea.addEventListener('blur', () => {
-      // Small delay to allow for potential click events
-      setTimeout(commitEdit, 100);
+      // At once: the click that takes the focus can leave a collaboration session
+      commitEdit();
     });
 
     // Add to document and focus
@@ -1538,10 +1540,9 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
    * Remove any existing custom editor
    */
   private _removeExistingEditor(): void {
-    if (this._currentEditor && this._currentEditor.parentNode) {
-      this._currentEditor.parentNode.removeChild(this._currentEditor);
-      this._currentEditor = null;
-    }
+    const editor = this._currentEditor;
+    this._currentEditor = null;
+    editor?.remove();
   }
 
   /**

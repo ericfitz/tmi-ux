@@ -908,6 +908,7 @@
     "manageThreats": "จัดการภัยคุกคาม",
     "metadata": "ข้อมูลเมตา",
     "metadataKey": "คีย์",
+    "metadataKeyInvalid": "คีย์ใช้ได้เฉพาะตัวอักษร A–Z ตัวเลข และอักขระเหล่านี้: _ . / : -",
     "metadataLoadFailed": "ไม่สามารถโหลดเมทาดาทาได้",
     "metadataValue": "ค่า",
     "mitigated": "ลดความรุนแรง",

@@ -17636,13 +17636,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.addMetadata' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 102
+        "line": 107
       },
       {
         "classes": [],
         "context": "{{ 'common.addMetadata' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 105
+        "line": 110
       }
     ]
   },
@@ -18162,13 +18162,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.cancel' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 112
+        "line": 117
       },
       {
         "classes": [],
         "context": "{{ 'common.cancel' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 114
+        "line": 119
       },
       {
         "classes": [],
@@ -21595,6 +21595,24 @@
       }
     ]
   },
+  "common.metadataKeyInvalid": {
+    "ambiguous_word": false,
+    "confidence": "high",
+    "ellipsis_candidate": false,
+    "found_by": "fully-qualified",
+    "needs_translator_comment": false,
+    "surfaces": [
+      "description"
+    ],
+    "uses": [
+      {
+        "classes": [],
+        "context": "{{ 'common.metadataKeyInvalid' | transloco }}",
+        "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
+        "line": 95
+      }
+    ]
+  },
   "common.metadataLoadFailed": {
     "ambiguous_word": false,
     "confidence": "high",
@@ -24879,13 +24897,13 @@
         "classes": [],
         "context": "[attr.aria-label]=\"'common.save' | transloco\"",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 124
+        "line": 129
       },
       {
         "classes": [],
         "context": "{{ 'common.save' | transloco }}",
         "file": "src/app/pages/tm/components/metadata-dialog/metadata-dialog.component.html",
-        "line": 126
+        "line": 131
       },
       {
         "classes": [],

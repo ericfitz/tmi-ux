@@ -910,6 +910,7 @@
     "manageThreats": "खतरे प्रबंधित करें",
     "metadata": "मेटाडेटा",
     "metadataKey": "कुंजी",
+    "metadataKeyInvalid": "कुंजियों में केवल A–Z अक्षर, अंक और ये चिह्न हो सकते हैं: _ . / : -",
     "metadataLoadFailed": "मेटाडेटा लोड नहीं हो सका।",
     "metadataValue": "मान",
     "mitigated": "शमन किया गया",

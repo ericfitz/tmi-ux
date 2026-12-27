@@ -4734,7 +4734,7 @@ export interface components {
        * @description Server-assigned monotonically-increasing integer alias, unique within the parent threat model. Immutable after creation.
        */
       readonly alias?: number;
-      /** @description List of diagram cells (nodes and edges) following X6 structure */
+      /** @description List of diagram cells (nodes and edges) following X6 structure. Cell IDs must be unique (letter case is ignored), every edge source and target must be a node in the list, and every parent must be a node in the list with no parent loop. */
       cells: (components['schemas']['Node'] | components['schemas']['Edge'])[];
       /**
        * Format: int32
@@ -4799,7 +4799,7 @@ export interface components {
       timmy_enabled: boolean;
       /** @description Custom color palette for diagram elements, ordered by position */
       color_palette?: components['schemas']['ColorPaletteEntry'][] | null;
-      /** @description List of diagram cells (nodes and edges) following X6 structure */
+      /** @description List of diagram cells (nodes and edges) following X6 structure. Cell IDs must be unique (letter case is ignored), every edge source and target must be a node in the list, and every parent must be a node in the list with no parent loop. */
       cells: (components['schemas']['Node'] | components['schemas']['Edge'])[];
     };
     /**
@@ -4881,7 +4881,7 @@ export interface components {
     /**
      * @description Diagram edge representing a data flow connection between nodes
      *
-     *     Fully compatible with X6 Edge objects and supports X6 routing algorithms (manhattan, orth, one_side, metro, er), connector styles (normal, rounded, smooth, jumpover), custom markup, tools, and convenience properties (label, style) for easier integration.
+     *     Fully compatible with X6 Edge objects and supports X6 routing algorithms (manhattan, orth, one_side, metro, er), connector styles (normal, rounded, smooth, jumpover), and custom markers. Members this schema does not declare are rejected.
      * @example {
      *       "id": "a90eabcd-e89b-41d4-a716-446655440018",
      *       "shape": "flow",
@@ -5541,7 +5541,7 @@ export interface components {
       };
       /** @description Text/label styling attributes */
       text?: {
-        /** @description Label text content */
+        /** @description Label text content. Line breaks (LF) are allowed; other control characters are not. */
         text?: string;
         /** @description Font size in pixels */
         fontSize?: number;
@@ -5631,7 +5631,7 @@ export interface components {
       attrs?: {
         /** @description Text styling */
         text?: {
-          /** @description Label text content */
+          /** @description Label text content. Line breaks (LF) are allowed; other control characters are not. */
           text?: string;
           /** @description Font size in pixels */
           fontSize?: number;
@@ -5751,6 +5751,19 @@ export interface components {
         group: string;
         /** @description Visual attributes for port rendering (e.g., text visibility, circle styling) */
         attrs?: Record<string, never>;
+        /** @description Label shown next to the port */
+        label?: {
+          /** @description Label text content. Line breaks (LF) are allowed; other control characters are not. */
+          text?: string;
+          /** @description Placement of the label relative to the port */
+          position?: {
+            /**
+             * @description Named label placement
+             * @enum {string}
+             */
+            name: 'outside' | 'inside' | 'top' | 'bottom' | 'left' | 'right';
+          };
+        };
       }[];
     };
     /**

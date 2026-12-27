@@ -25,6 +25,9 @@ export interface MetadataDialogData {
   objectName?: string;
 }
 
+/** The characters the API allows in a metadata key (`Metadata.key` in the OpenAPI spec). */
+const METADATA_KEY_PATTERN = /^[a-zA-Z0-9_./:-]+$/;
+
 @Component({
   selector: 'app-metadata-dialog',
   standalone: true,
@@ -209,6 +212,12 @@ export interface MetadataDialogData {
         border-bottom: 1px solid var(--theme-divider) !important;
       }
 
+      .key-error {
+        color: var(--color-error);
+        padding: 8px 4px;
+        margin: 0;
+      }
+
       .no-items-message {
         text-align: center;
         color: var(--color-text-secondary);
@@ -278,12 +287,17 @@ export class MetadataDialogComponent implements OnInit, OnDestroy {
 
   /**
    * Gets filtered metadata - removes empty entries and validates
-   * @returns Valid metadata entries (both key and value must be non-empty)
+   * @returns Valid metadata entries (both key and value must be non-empty), keys trimmed
    */
   private getValidMetadata(): Metadata[] {
-    return this.dataSource.data.filter(
-      item => item.key && item.key.trim() !== '' && item.value && item.value.trim() !== '',
-    );
+    return this.dataSource.data
+      .filter(item => item.key && item.key.trim() !== '' && item.value && item.value.trim() !== '')
+      .map(item => ({ ...item, key: item.key.trim() }));
+  }
+
+  /** Whether an entry that would be saved has a key the API refuses. */
+  hasInvalidKey(): boolean {
+    return this.getValidMetadata().some(item => !METADATA_KEY_PATTERN.test(item.key));
   }
 
   /**
@@ -317,6 +331,7 @@ export class MetadataDialogComponent implements OnInit, OnDestroy {
    * Only saves valid metadata entries (non-empty key and value pairs)
    */
   save(): void {
+    if (this.hasInvalidKey()) return;
     const validMetadata = this.getValidMetadata();
     this.dialogRef.close(validMetadata);
   }

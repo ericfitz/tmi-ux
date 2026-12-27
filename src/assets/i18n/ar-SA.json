@@ -918,6 +918,7 @@
     "manageThreats": "إدارة التهديدات",
     "metadata": "البيانات الوصفية",
     "metadataKey": "المفتاح",
+    "metadataKeyInvalid": "يمكن أن تحتوي المفاتيح فقط على الأحرف A–Z والأرقام وهذه الرموز: ⁦_ . / : -⁩",
     "metadataLoadFailed": "تعذّر تحميل البيانات الوصفية.",
     "metadataValue": "القيمة",
     "mitigated": "تم التخفيف",

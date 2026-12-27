@@ -908,6 +908,7 @@
     "manageThreats": "脅威を管理",
     "metadata": "メタデータ",
     "metadataKey": "キー",
+    "metadataKeyInvalid": "キーに使用できるのは、英字 A–Z、数字、および次の文字のみです: _ . / : -",
     "metadataLoadFailed": "メタデータを読み込めませんでした。",
     "metadataValue": "値",
     "mitigated": "軽減済み",

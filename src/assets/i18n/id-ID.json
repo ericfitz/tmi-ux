@@ -908,6 +908,7 @@
     "manageThreats": "Kelola Ancaman",
     "metadata": "Metadata",
     "metadataKey": "Kunci",
+    "metadataKeyInvalid": "Kunci hanya boleh berisi huruf A–Z, angka, dan karakter berikut: _ . / : -",
     "metadataLoadFailed": "Tidak dapat memuat metadata.",
     "metadataValue": "Nilai",
     "mitigated": "Dimitigasi",

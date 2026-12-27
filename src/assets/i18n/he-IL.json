@@ -912,6 +912,7 @@
     "manageThreats": "נהל איומים",
     "metadata": "מטא-נתונים",
     "metadataKey": "מפתח",
+    "metadataKeyInvalid": "מפתחות יכולים להכיל רק את האותיות A–Z, ספרות ואת התווים האלה: ⁦_ . / : -⁩",
     "metadataLoadFailed": "לא ניתן לטעון את המטא-נתונים.",
     "metadataValue": "ערך",
     "mitigated": "הופחת",

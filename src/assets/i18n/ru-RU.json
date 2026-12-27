@@ -914,6 +914,7 @@
     "manageThreats": "Управление угрозами",
     "metadata": "Метаданные",
     "metadataKey": "Ключ",
+    "metadataKeyInvalid": "Ключи могут содержать только буквы A–Z, цифры и следующие символы: _ . / : -",
     "metadataLoadFailed": "Не удалось загрузить метаданные.",
     "metadataValue": "Значение",
     "mitigated": "Смягчено",

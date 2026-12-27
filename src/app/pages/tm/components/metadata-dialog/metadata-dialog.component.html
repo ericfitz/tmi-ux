@@ -90,6 +90,11 @@
         {{ 'common.noMetadata' | transloco }}
       </div>
     }
+    @if (!data.isReadOnly && hasInvalidKey()) {
+      <p class="key-error" role="alert" data-testid="metadata-key-error">
+        {{ 'common.metadataKeyInvalid' | transloco }}
+      </p>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end" class="dialog-actions">
@@ -119,7 +124,7 @@
       cdkFocusInitial
       data-testid="metadata-save-button"
       (click)="save()"
-      [disabled]="data.isReadOnly"
+      [disabled]="data.isReadOnly || hasInvalidKey()"
       [attr.tabindex]="getSaveButtonTabIndex()"
       [attr.aria-label]="'common.save' | transloco"
     >

@@ -910,6 +910,7 @@
     "manageThreats": "হুমকি পরিচালনা করুন",
     "metadata": "মেটাডেটা",
     "metadataKey": "কী",
+    "metadataKeyInvalid": "কী-তে শুধু A–Z অক্ষর, সংখ্যা এবং এই চিহ্নগুলি থাকতে পারে: _ . / : -",
     "metadataLoadFailed": "মেটাডেটা লোড করা যায়নি",
     "metadataValue": "মান",
     "mitigated": "প্রশমিত",
