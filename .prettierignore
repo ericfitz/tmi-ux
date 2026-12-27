@@ -8,3 +8,6 @@ pnpm-lock.yaml
 # json.dump(indent=2), which prettier would reformat and the next regeneration
 # would undo.
 src/assets/i18n/*.usage.json
+
+# Must stay identical to tmi's file (pnpm run check:diagram-cases)
+src/testing/fixtures/diagram-validation-cases.json

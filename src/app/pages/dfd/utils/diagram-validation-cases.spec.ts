@@ -10,6 +10,9 @@ import cases from '../../../../testing/fixtures/diagram-validation-cases.json';
 import { sanitizeCellsForApi } from './cell-property-filter.util';
 import { cleanCellText } from './cell-text.util';
 
+const UNKNOWN_MEMBER = /^unknown member/;
+const REFUSED_CHARACTER = /in a label$|in label$/;
+
 const named = (pattern: RegExp): [string, Cell[]][] =>
   cases
     .filter(c => !c.valid && pattern.test(c.name))
@@ -26,6 +29,11 @@ function labelTexts(cells: Cell[]): string[] {
 }
 
 describe('diagram validation cases shared with tmi', () => {
+  it('still finds the cases that are picked by name', () => {
+    expect(named(UNKNOWN_MEMBER)).not.toHaveLength(0);
+    expect(named(REFUSED_CHARACTER)).not.toHaveLength(0);
+  });
+
   it.each(cases.filter(c => c.valid).map(c => [c.name, c.cells as unknown as Cell[]] as const))(
     'sends a valid diagram unchanged: %s',
     (_name, cells) => {
@@ -34,12 +42,12 @@ describe('diagram validation cases shared with tmi', () => {
     },
   );
 
-  it.each(named(/^unknown member/))('removes an %s', (_name, cells) => {
+  it.each(named(UNKNOWN_MEMBER))('removes an %s', (_name, cells) => {
     expect(JSON.stringify(cells)).toContain('bogus');
     expect(JSON.stringify(sanitizeCellsForApi(cells))).not.toContain('bogus');
   });
 
-  it.each(named(/in a label$|in label$/))('cleans a %s', (_name, cells) => {
+  it.each(named(REFUSED_CHARACTER))('cleans a %s', (_name, cells) => {
     const texts = labelTexts(cells);
     expect(texts.map(cleanCellText)).not.toEqual(texts);
   });

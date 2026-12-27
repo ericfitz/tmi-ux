@@ -1517,10 +1517,8 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
       }
     });
 
-    textarea.addEventListener('blur', () => {
-      // At once: the click that takes the focus can leave a collaboration session
-      commitEdit();
-    });
+    // At once: the click that takes the focus can leave a collaboration session
+    textarea.addEventListener('blur', commitEdit);
 
     // Add to document and focus
     document.body.appendChild(textarea);

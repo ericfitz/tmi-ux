@@ -92,6 +92,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
   });
 
   afterEach(() => {
+    document.querySelector('textarea')?.remove();
     if (container && container.parentNode) {
       container.parentNode.removeChild(container);
     }
