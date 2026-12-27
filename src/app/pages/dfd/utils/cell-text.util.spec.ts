@@ -12,6 +12,7 @@ describe('cleanCellText', () => {
     ['Hangul fillers', 'a\u3164\uFFA0b', 'ab'],
     ['joiners between Latin letters', 'a\u200Cb\u200Dc', 'abc'],
     ['a joiner at the end', '\u{1F469}\u200D', '\u{1F469}'],
+    ['a repeated joiner at the end', '\u{1F469}\u200D\u200D', '\u{1F469}'],
     ['direction marks between Latin letters', 'a\u200Eb\u200F', 'ab'],
     ['a doubled direction mark', '\u05D0\u200F\u200F', '\u05D0\u200F'],
     ['more than three stacked marks', 'x\u0301\u0302\u0303\u0304\u0305y', 'x\u0301\u0302\u0303y'],

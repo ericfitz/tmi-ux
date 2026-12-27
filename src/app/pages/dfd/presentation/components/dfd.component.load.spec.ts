@@ -225,7 +225,7 @@ describe('DfdComponent cell metadata', () => {
   it('cleans the text and drops an entry that has none left (#1130)', () => {
     const executeOperation = vi.fn(() => of({ success: true }));
     const result = [
-      { key: 'a\tb', value: 'c\u200Bd' },
+      { key: 'a\u200Bb', value: 'c\td' },
       { key: 'empty', value: '\u200B' },
     ];
     const component = Object.assign(Object.create(DfdComponent.prototype), {
@@ -246,7 +246,7 @@ describe('DfdComponent cell metadata', () => {
 
     expect(executeOperation).toHaveBeenCalledWith(
       expect.objectContaining({
-        updates: { properties: { _metadata: [{ key: 'a b', value: 'cd' }] } },
+        updates: { properties: { _metadata: [{ key: 'ab', value: 'c d' }] } },
       }),
     );
   });

@@ -54,7 +54,9 @@ export function cleanCellText(text: string): string {
     }
     kept.push(char);
   });
-  return kept.join('');
+  const cleaned = kept.join('');
+  // Removing a character gives the ones beside it new neighbors
+  return cleaned === text ? cleaned : cleanCellText(cleaned);
 }
 
 /** Whether a joiner or a direction mark is allowed between these neighbors; true for other characters. */
