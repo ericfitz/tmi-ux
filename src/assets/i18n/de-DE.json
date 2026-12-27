@@ -781,6 +781,7 @@
     "collaboratorsHeader": "Teilnehmer",
     "copyLink": "Link kopieren",
     "denyPresenterRequest": "Präsentator-Anfrage ablehnen",
+    "editRefused": "Der Server hat eine oder mehrere Ihrer Änderungen abgelehnt. Das Diagramm wurde ohne diese neu geladen.",
     "endCollaboration": "Zusammenarbeit beenden",
     "endConfirm": {
       "confirm": "Sitzung beenden",

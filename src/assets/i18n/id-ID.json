@@ -780,6 +780,7 @@
     "collaboratorsHeader": "Peserta",
     "copyLink": "Salin Tautan",
     "denyPresenterRequest": "Tolak Permintaan Presenter",
+    "editRefused": "Server menolak satu atau beberapa perubahan Anda. Diagram telah dimuat ulang tanpa perubahan tersebut.",
     "endCollaboration": "Akhiri Kolaborasi",
     "endConfirm": {
       "confirm": "Akhiri Sesi",

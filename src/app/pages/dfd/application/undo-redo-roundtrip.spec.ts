@@ -603,6 +603,7 @@ describe('undo/redo round trip', () => {
         partialMock<WebSocketAdapter>({ isConnected: true }),
         partialMock<InfraWebsocketCollaborationAdapter>({ sendDiagramOperation }),
         history,
+        partialMock<DfdCollaborationService>({ leavingSession$: new Subject<void>() }),
       );
       history.clear();
 
@@ -619,6 +620,30 @@ describe('undo/redo round trip', () => {
       const [entry] = history.getUndoStack();
       expect(entry.previousCells).toMatchObject([{ position: { x: 10, y: 20 } }]);
       expect(entry.cells).toMatchObject([{ position: { x: 70, y: 80 } }]);
+      expect(sendDiagramOperation).toHaveBeenCalledTimes(1);
+      strategy.ngOnDestroy();
+    });
+
+    it('sends an edit made just before leaving a session (#1130)', () => {
+      vi.useFakeTimers();
+      const sendDiagramOperation = vi.fn((_operations: CellOperation[]) => of(undefined));
+      const leavingSession$ = new Subject<void>();
+      const strategy = new WebSocketPersistenceStrategy(
+        createTypedMockLoggerService(),
+        partialMock<WebSocketAdapter>({ isConnected: true }),
+        partialMock<InfraWebsocketCollaborationAdapter>({ sendDiagramOperation }),
+        history,
+        partialMock<DfdCollaborationService>({ leavingSession$ }),
+      );
+      history.clear();
+
+      press();
+      node.setPosition(40, 50, { ui: true });
+      release();
+      leavingSession$.next();
+
+      expect(sendDiagramOperation).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1000);
       expect(sendDiagramOperation).toHaveBeenCalledTimes(1);
       strategy.ngOnDestroy();
     });

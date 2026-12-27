@@ -133,6 +133,17 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     editor?.remove();
   });
 
+  it('cleans a pasted label and keeps its line breaks (#1130)', () => {
+    const node = graph.addNode({ shape: 'rect', x: 0, y: 0, width: 80, height: 40 });
+    adapter.startLabelEditing(node, new MouseEvent('dblclick'));
+    const editor = document.querySelector('textarea')!;
+
+    editor.value = 'a\tb\u200B\nc';
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    expect(adapter.getCellLabel(node)).toBe('a b\nc');
+  });
+
   describe('setReadOnlyMode()', () => {
     it('should disable all interactions when set to read-only', () => {
       adapter.setReadOnlyMode(true);

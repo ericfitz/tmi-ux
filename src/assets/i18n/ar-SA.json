@@ -785,6 +785,7 @@
     "collaboratorsHeader": "المشاركون",
     "copyLink": "نسخ الرابط",
     "denyPresenterRequest": "رفض طلب المقدم",
+    "editRefused": "رفض الخادم تعديلًا واحدًا أو أكثر من تعديلاتك. تمت إعادة تحميل المخطط بدونها.",
     "endCollaboration": "إنهاء التعاون",
     "endConfirm": {
       "confirm": "إنهاء الجلسة",

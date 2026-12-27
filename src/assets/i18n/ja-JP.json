@@ -780,6 +780,7 @@
     "collaboratorsHeader": "参加者",
     "copyLink": "リンクをコピー",
     "denyPresenterRequest": "プレゼンターリクエストを拒否",
+    "editRefused": "サーバーが 1 つ以上の編集を拒否しました。図はそれらの編集を除いて再読み込みされました。",
     "endCollaboration": "コラボレーションを終了",
     "endConfirm": {
       "confirm": "セッションを終了",

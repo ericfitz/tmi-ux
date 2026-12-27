@@ -782,6 +782,7 @@
     "collaboratorsHeader": "Participants",
     "copyLink": "Copier le lien",
     "denyPresenterRequest": "Refuser la demande de présentateur",
+    "editRefused": "Le serveur a rejeté une ou plusieurs de vos modifications. Le diagramme a été rechargé sans celles-ci.",
     "endCollaboration": "Terminer la collaboration",
     "endConfirm": {
       "confirm": "Terminer la session",
