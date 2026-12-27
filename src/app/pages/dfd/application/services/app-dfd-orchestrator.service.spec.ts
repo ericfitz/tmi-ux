@@ -1361,6 +1361,21 @@ describe('AppDfdOrchestrator', () => {
         });
       });
 
+      it.each([5, 8])(
+        'keeps the version of a resync (%s) that a save in flight outlives',
+        version => {
+          edit();
+          mockAppDiagramResyncService.resyncCompleted$.next({
+            success: true,
+            diagram: { version },
+          });
+          respond(0, { success: true, version: 6 });
+          edit();
+
+          expect(sent(1).ifMatch).toBe(version);
+        },
+      );
+
       it('sends no version over the WebSocket and keeps the held one', () => {
         mockCollaborationService.isCollaborating.mockReturnValue(true);
         edit();

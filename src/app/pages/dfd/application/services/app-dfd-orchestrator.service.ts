@@ -146,6 +146,8 @@ export class AppDfdOrchestrator implements OnDestroy {
   private readonly _pendingProperties: QueuedPropertyEdit[] = [];
   /** Version of the stored diagram that the canvas is based on */
   private _baseVersion: IfMatch | null = null;
+  /** Resyncs so far: the answer to a save sent before one says nothing about the canvas after it. */
+  private _resyncCount = 0;
   /** Thumbnail of the save refused by a conflict, for the overwrite */
   private _refusedImage: SaveOperation['imageData'];
   private readonly _saveConflict$ = new Subject<void>();
@@ -1287,6 +1289,7 @@ export class AppDfdOrchestrator implements OnDestroy {
     this.appDiagramResyncService.resyncCompleted$.subscribe(({ success, diagram }) => {
       if (!success || !diagram) return;
       this._baseVersion = diagram.version ?? null;
+      this._resyncCount++;
       this._updateState({
         diagramName: diagram.name,
         diagramDescription: diagram.description,
@@ -1592,10 +1595,13 @@ export class AppDfdOrchestrator implements OnDestroy {
     const operation = save.useWebSocket
       ? save.operation
       : { ...save.operation, ifMatch: this._baseVersion };
+    const resyncCount = this._resyncCount;
     return this.appPersistenceCoordinator.save(operation, save.useWebSocket).pipe(
       map(result => {
         if (result.success) {
-          if (!save.useWebSocket) this._baseVersion = result.version ?? null;
+          if (!save.useWebSocket && resyncCount === this._resyncCount) {
+            this._baseVersion = result.version ?? null;
+          }
           this._stats.autoSaves++;
           this._updateState({
             // A waiting save holds newer edits, which are not stored yet
