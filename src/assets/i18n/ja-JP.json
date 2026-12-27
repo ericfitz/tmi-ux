@@ -1401,6 +1401,13 @@
       "textbox": "テキスト"
     },
     "pageTitle": "データフローダイアグラムエディター",
+    "saveConflict": {
+      "discard": "自分の変更を破棄",
+      "loadLatest": "最新版を読み込む",
+      "message": "編集中に他のユーザーが新しいバージョンを保存したため、最新の変更は保存されませんでした。",
+      "overwrite": "自分の内容で上書き",
+      "title": "この図は変更されています"
+    },
     "showDiagramDetails": "ダイアグラムの詳細を表示",
     "toolbar": {
       "tooltips": {

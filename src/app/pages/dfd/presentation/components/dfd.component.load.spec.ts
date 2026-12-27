@@ -34,6 +34,7 @@ describe('DfdComponent when the diagram does not load', () => {
       _destroy$: new Subject<void>(),
       setupOrchestratorSubscriptions: vi.fn(),
       sessionElsewhere: null,
+      _saveConflict: null,
     }) as {
       isReadOnlyMode: boolean;
       initializeWithPermission(permission: string): void;
@@ -72,6 +73,7 @@ describe('DfdComponent when the diagram does not load', () => {
     Object.assign(orchestrator, {
       cellsLoaded$,
       saveRefused$: new Subject(),
+      saveConflict$: new Subject(),
       state$: new Subject(),
       selectionChanged$: new Subject(),
       historyChanged$: new Subject(),
@@ -113,6 +115,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       reload: vi.fn(() => of(true)),
       cellsLoaded$: new Subject(),
       saveRefused$: new Subject<void>(),
+      saveConflict$: new Subject(),
       state$: new Subject(),
       selectionChanged$: new Subject(),
       historyChanged$: new Subject(),
@@ -136,6 +139,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       _sessionWatch: null,
       _rejoin: null,
       _loadProblem: null,
+      _saveConflict: null,
       _destroy$: new Subject<void>(),
       _subscriptions: new Subscription(),
       setupContextMenuHandlers: vi.fn(),

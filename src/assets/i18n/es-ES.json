@@ -1403,6 +1403,13 @@
       "textbox": "Texto"
     },
     "pageTitle": "Editor de diagramas de flujo de datos",
+    "saveConflict": {
+      "discard": "Descartar mis cambios",
+      "loadLatest": "Cargar la versión más reciente",
+      "message": "Otra persona guardó una versión más reciente mientras usted editaba, por lo que sus últimos cambios no se guardaron.",
+      "overwrite": "Sobrescribir con la mía",
+      "title": "Este diagrama ha cambiado"
+    },
     "showDiagramDetails": "Mostrar detalles del diagrama",
     "toolbar": {
       "tooltips": {

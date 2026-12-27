@@ -1401,6 +1401,13 @@
       "textbox": "Text"
     },
     "pageTitle": "Datenflussdiagramm-Editor",
+    "saveConflict": {
+      "discard": "Meine Änderungen verwerfen",
+      "loadLatest": "Neueste Version laden",
+      "message": "Jemand anderes hat während Ihrer Bearbeitung eine neuere Version gespeichert, daher wurden Ihre letzten Änderungen nicht gespeichert.",
+      "overwrite": "Mit meiner Version überschreiben",
+      "title": "Dieses Diagramm wurde geändert"
+    },
     "showDiagramDetails": "Diagrammdetails anzeigen",
     "toolbar": {
       "tooltips": {

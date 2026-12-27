@@ -282,6 +282,7 @@ describe('AppDiagramResyncService', () => {
       expect(completedEvents[0]).toMatchObject({
         success: true,
         cellsUpdated: 2,
+        diagram: { id: 'diagram-1', update_vector: 42 },
       });
       expect(completedEvents[0].timestamp).toBeDefined();
     });

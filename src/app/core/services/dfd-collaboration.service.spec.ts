@@ -744,17 +744,20 @@ describe('DfdCollaborationService', () => {
 
     it.each([
       ['a participant leaving', 1, false],
-      ['a host ending the session', 0, true],
-    ])('reports a session left running for %s (#1138)', (_, times, isHost) => {
-      if (isHost) arrangeHostSession();
-      else arrangeParticipantSession();
-      let left = 0;
-      service.leftActiveSession$.subscribe(() => left++);
+      ['a host ending the session', 1, true],
+    ])(
+      'reports a session left, so the canvas is reloaded, for %s (#1138, #1152)',
+      (_, times, isHost) => {
+        if (isHost) arrangeHostSession();
+        else arrangeParticipantSession();
+        let left = 0;
+        service.leftActiveSession$.subscribe(() => left++);
 
-      (isHost ? service.endCollaboration() : service.leaveSession()).subscribe();
+        (isHost ? service.endCollaboration() : service.leaveSession()).subscribe();
 
-      expect(left).toBe(times);
-    });
+        expect(left).toBe(times);
+      },
+    );
 
     it('fails the check for a session rather than answer that there is none (#1138)', () => {
       arrangeParticipantSession();

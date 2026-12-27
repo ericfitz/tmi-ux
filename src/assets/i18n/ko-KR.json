@@ -1397,6 +1397,13 @@
       "textbox": "텍스트"
     },
     "pageTitle": "데이터 흐름 다이어그램 편집기",
+    "saveConflict": {
+      "discard": "내 변경 사항 버리기",
+      "loadLatest": "최신 버전 불러오기",
+      "message": "편집하는 동안 다른 사용자가 새 버전을 저장하여 최근 변경 사항이 저장되지 않았습니다.",
+      "overwrite": "내 버전으로 덮어쓰기",
+      "title": "이 다이어그램이 변경되었습니다"
+    },
     "showDiagramDetails": "다이어그램 세부 정보 표시",
     "toolbar": {
       "tooltips": {

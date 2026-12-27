@@ -124,6 +124,7 @@ describe('AppDiagramService', () => {
         name: 'Test Diagram',
         cells: [{ id: 'cell-1' }],
         update_vector: 5,
+        version: 3,
       };
       const mockThreatModel = {
         name: 'Test Threat Model',
@@ -144,6 +145,7 @@ describe('AppDiagramService', () => {
       expect(results[0].diagram?.threatModelName).toBe('Test Threat Model');
       expect(results[0].diagram?.cells).toHaveLength(1);
       expect(results[0].diagram?.update_vector).toBe(5);
+      expect(results[0].diagram?.version).toBe(3);
     });
 
     it('should return error when threat model ID is missing', () => {

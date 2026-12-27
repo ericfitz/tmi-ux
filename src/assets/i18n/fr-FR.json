@@ -1403,6 +1403,13 @@
       "textbox": "Texte"
     },
     "pageTitle": "Éditeur de diagrammes de flux de données",
+    "saveConflict": {
+      "discard": "Abandonner mes modifications",
+      "loadLatest": "Charger la dernière version",
+      "message": "Une autre personne a enregistré une version plus récente pendant que vous modifiiez le diagramme ; vos dernières modifications n'ont donc pas été enregistrées.",
+      "overwrite": "Écraser avec la mienne",
+      "title": "Ce diagramme a changé"
+    },
     "showDiagramDetails": "Afficher les détails du diagramme",
     "toolbar": {
       "tooltips": {

@@ -31,6 +31,9 @@ import {
 } from '../components/validation-error-dialog/validation-error-dialog.component';
 import { extractHttpErrorDetails } from '@app/shared/utils/http-error.utils';
 
+/** Version a PATCH is based on: a resource version number, or '*' for any version */
+export type IfMatch = number | '*';
+
 /**
  * Service for making API requests
  * Uses environment configuration for API URL
@@ -212,11 +215,13 @@ export class ApiService {
    * @param endpoint The API endpoint (without the base URL)
    * @param operations Array of JSON Patch operations
    * @param timeoutMs Optional timeout in milliseconds (defaults to SAVE_TIMEOUT for save operations)
+   * @param ifMatch Optional version to send as If-Match; omitted when null or undefined
    */
   patch<T>(
     endpoint: string,
     operations: Array<{ op: string; path: string; value?: unknown }>,
     timeoutMs?: number,
+    ifMatch?: IfMatch | null,
   ): Observable<T> {
     const url = this.buildUrl(endpoint);
     const requestTimeout = timeoutMs || this.SAVE_TIMEOUT;
@@ -225,7 +230,12 @@ export class ApiService {
 
     return this.http
       .patch<T>(url, operations, {
-        headers: { 'Content-Type': 'application/json-patch+json' },
+        headers: {
+          'Content-Type': 'application/json-patch+json',
+          ...(ifMatch === null || ifMatch === undefined
+            ? {}
+            : { 'If-Match': ifMatch === '*' ? '*' : `"${ifMatch}"` }),
+        },
       })
       .pipe(
         timeout(requestTimeout),

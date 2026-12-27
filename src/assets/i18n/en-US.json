@@ -1669,6 +1669,20 @@
       "textbox": "Text"
     },
     "pageTitle": "Data flow diagram editor",
+    "saveConflict": {
+      "discard": "Discard my changes",
+      "discard.comment": "Button label shown after the user has left the diagram editor. Gives up the unsaved changes.",
+      "discard.lint-skip": "Button label referenced only from TypeScript, so read as a sentence; it takes no period.",
+      "loadLatest": "Load latest version",
+      "loadLatest.comment": "Button label. Loads the stored diagram, discarding the user's unsaved changes.",
+      "loadLatest.lint-skip": "Button label referenced only from TypeScript, so read as a sentence; it takes no period.",
+      "message": "Someone else saved a newer version while you were editing, so your latest changes were not saved.",
+      "overwrite": "Overwrite with mine",
+      "overwrite.comment": "Button label. Replaces the stored diagram with the user's version.",
+      "title": "This diagram has changed",
+      "title.comment": "Title of a dialog shown when a diagram save is refused because the stored diagram is newer.",
+      "title.lint-skip": "Dialog title referenced only from TypeScript, so read as a sentence; it takes no period."
+    },
     "showDiagramDetails": "Show diagram details",
     "showDiagramDetails.comment": "Tooltip and accessible label on the chevron button in the diagram editor header that expands the diagram description and the include-in-report and include-in-Timmy-chat options.",
     "toolbar": {

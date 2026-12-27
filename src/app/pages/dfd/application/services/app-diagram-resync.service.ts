@@ -14,6 +14,7 @@ import { Graph } from '@antv/x6';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
+import { Diagram } from '../../../tm/models/diagram.model';
 import { AppStateService } from './app-state.service';
 import { AppDiagramLoadingService } from './app-diagram-loading.service';
 import { InfraX6GraphAdapter } from '../../infrastructure/adapters/infra-x6-graph.adapter';
@@ -35,6 +36,8 @@ export interface ResyncResult {
   success: boolean;
   error?: string;
   cellsUpdated?: number;
+  /** The diagram put on the canvas, on success */
+  diagram?: Diagram;
   timestamp: number;
 }
 
@@ -151,7 +154,11 @@ export class AppDiagramResyncService implements OnDestroy {
       )
       .subscribe({
         next: result => {
-          this.logger.info('Resynchronization completed', result);
+          this.logger.info('Resynchronization completed', {
+            success: result.success,
+            cellsUpdated: result.cellsUpdated,
+            error: result.error,
+          });
           this._resyncCompleted$.next(result);
         },
         error: error => {
@@ -253,7 +260,7 @@ export class AppDiagramResyncService implements OnDestroy {
   /**
    * Update the local diagram with fetched data without triggering WebSocket operations
    */
-  private _updateLocalDiagram(diagram: any): Observable<ResyncResult> {
+  private _updateLocalDiagram(diagram: Diagram): Observable<ResyncResult> {
     return new Observable<ResyncResult>(observer => {
       try {
         if (!this._currentGraph || !this._currentX6GraphAdapter) {
@@ -296,10 +303,11 @@ export class AppDiagramResyncService implements OnDestroy {
           const result: ResyncResult = {
             success: true,
             cellsUpdated: cells.length,
+            diagram,
             timestamp: Date.now(),
           };
 
-          this.logger.info('Local diagram updated successfully', result);
+          this.logger.info('Local diagram updated successfully', { cellsUpdated: cells.length });
           observer.next(result);
           observer.complete();
         } catch (updateError) {

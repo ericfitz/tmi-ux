@@ -37,6 +37,9 @@ import { AppPendingSavesService } from './app-pending-saves.service';
 import { AppExportService } from './app-export.service';
 import { AppStateService } from './app-state.service';
 import { AppDiagramResyncService } from './app-diagram-resync.service';
+import { IfMatch } from '../../../../core/services/api.service';
+import { ThreatModelService } from '../../../tm/services/threat-model.service';
+import { Diagram } from '../../../tm/models/diagram.model';
 import type { CellLoadOutcome } from './app-diagram-loading.service';
 import { AppDfdFacade } from '../facades/app-dfd.facade';
 import { InfraDfdWebsocketAdapter } from '../../infrastructure/adapters/infra-dfd-websocket.adapter';
@@ -71,6 +74,15 @@ interface QueuedSave {
   readonly retryOnFailure: boolean;
   /** Whether the save succeeded. A replaced save shares the result of its replacement. */
   readonly result$: AsyncSubject<boolean>;
+}
+
+type DiagramProperties = Parameters<ThreatModelService['patchDiagramProperties']>[2];
+
+interface QueuedPropertyEdit {
+  readonly threatModelId: string;
+  readonly diagramId: string;
+  readonly properties: DiagramProperties;
+  readonly result$: AsyncSubject<Diagram>;
 }
 
 // Simple interfaces that match what the tests expect
@@ -128,8 +140,17 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _autoSaveEnabled = true;
 
   // One save is sent at a time, so that an older diagram cannot be stored over a newer one.
+  // Property edits wait in the same queue, because each write increases the version.
   private _saveInFlight = false;
   private _pendingSave: QueuedSave | null = null;
+  private readonly _pendingProperties: QueuedPropertyEdit[] = [];
+  /** Version of the stored diagram that the canvas is based on */
+  private _baseVersion: IfMatch | null = null;
+  /** Resyncs so far: the answer to a save sent before one says nothing about the canvas after it. */
+  private _resyncCount = 0;
+  /** Thumbnail of the save refused by a conflict, for the overwrite */
+  private _refusedImage: SaveOperation['imageData'];
+  private readonly _saveConflict$ = new Subject<void>();
   private _autoSaveRetryTimer: ReturnType<typeof setTimeout> | undefined;
   private _destroyed = false;
   private readonly _saveRefused$ = new Subject<void>();
@@ -188,6 +209,7 @@ export class AppDfdOrchestrator implements OnDestroy {
     private readonly appDiagramResyncService: AppDiagramResyncService,
     private readonly appOperationRejectionHandler: AppOperationRejectionHandler,
     private readonly appPendingSaves: AppPendingSavesService,
+    private readonly threatModelService: ThreatModelService,
   ) {
     // this.logger.debugComponent('AppDfdOrchestrator', 'AppDfdOrchestrator initialized (simplified autosave)');
     this._setupEventIntegration();
@@ -873,6 +895,35 @@ export class AppDfdOrchestrator implements OnDestroy {
     return this._saveRefused$.asObservable();
   }
 
+  /**
+   * Emits when a save with unsaved changes is refused because the stored diagram is newer.
+   * The orchestrator is read-only from then on.
+   */
+  get saveConflict$(): Observable<void> {
+    return this._saveConflict$.asObservable();
+  }
+
+  /** Save the canvas over whatever is stored, after a conflict. */
+  overwriteStoredDiagram(): Observable<boolean> {
+    this._baseVersion = '*';
+    // Not setReadOnlyMode: it would turn the canvas shortcuts back on outside the editor
+    if (this._destroyed) this._updateState({ readOnly: false });
+    return this._requestSave('manual', { imageData: this._refusedImage, retryOnFailure: true });
+  }
+
+  /** Save the name, description or flags; the request outlives the caller. */
+  saveProperties(properties: DiagramProperties): Observable<Diagram> {
+    if (!this._initParams) {
+      return throwError(() => new Error('DFD system not initialized'));
+    }
+    const { threatModelId, diagramId } = this._initParams;
+    const result$ = new AsyncSubject<Diagram>();
+    this._pendingProperties.push({ threatModelId, diagramId, properties, result$ });
+    this.appPendingSaves.track(diagramId, result$);
+    this._sendPendingSave();
+    return result$.asObservable();
+  }
+
   /** Reload the diagram from the server through the resync; emits whether it succeeded. */
   reload(): Observable<boolean> {
     return new Observable<boolean>(subscriber => {
@@ -965,6 +1016,7 @@ export class AppDfdOrchestrator implements OnDestroy {
               source: 'orchestrator-loadDiagram',
             },
           );
+          this._baseVersion = result.data.version ?? null;
 
           // Update the state store with the server's update vector to prevent resync loops
           if (result.data.update_vector !== undefined && result.data.update_vector !== null) {
@@ -1233,6 +1285,19 @@ export class AppDfdOrchestrator implements OnDestroy {
   }
 
   private _setupEventIntegration(): void {
+    // A resync puts the stored diagram on the canvas
+    this.appDiagramResyncService.resyncCompleted$.subscribe(({ success, diagram }) => {
+      if (!success || !diagram) return;
+      this._baseVersion = diagram.version ?? null;
+      this._resyncCount++;
+      this._updateState({
+        diagramName: diagram.name,
+        diagramDescription: diagram.description,
+        includeInReport: diagram.include_in_report,
+        timmyEnabled: diagram.timmy_enabled,
+      });
+    });
+
     // Subscribe to operation completion events for history recording
     this.appGraphOperationManager.operationCompleted$.subscribe(event => {
       this._handleOperationCompleted(event);
@@ -1482,43 +1547,101 @@ export class AppDfdOrchestrator implements OnDestroy {
     return result$.asObservable();
   }
 
+  /** Send the next write, unless one is in flight: property edits first. */
   private _sendPendingSave(): void {
+    if (this._saveInFlight) {
+      return;
+    }
+    const edit = this._pendingProperties.shift();
+    if (edit) {
+      this._send(() => this._patchProperties(edit), edit.result$);
+      return;
+    }
     const save = this._pendingSave;
-    if (this._saveInFlight || !save) {
+    if (!save) {
       return;
     }
     this._pendingSave = null;
-    this._saveInFlight = true;
+    this._send(() => this._saveCells(save), save.result$);
+  }
 
-    defer(() => this.appPersistenceCoordinator.save(save.operation, save.useWebSocket))
+  private _send<T>(request: () => Observable<T>, result$: AsyncSubject<T>): void {
+    this._saveInFlight = true;
+    defer(request)
       .pipe(
-        map(result => {
-          if (result.success) {
-            this._stats.autoSaves++;
-            this._updateState({
-              // A waiting save holds newer edits, which are not stored yet
-              ...(this._pendingSave ? {} : { hasUnsavedChanges: false }),
-              lastSaved: new Date(),
-            });
-          } else {
-            if (result.errorStatus === 409) this._saveRefused$.next();
-            this._scheduleAutoSaveRetry(save, result);
-          }
-          return result.success;
-        }),
-        catchError((error: unknown) => {
-          this.logger.error('Diagram save failed', {
-            error,
-            saveType: save.operation.metadata?.['saveType'],
-          });
-          return throwError(() => error);
-        }),
         finalize(() => {
           this._saveInFlight = false;
           this._sendPendingSave();
         }),
       )
-      .subscribe(save.result$);
+      .subscribe(result$);
+  }
+
+  private _patchProperties(edit: QueuedPropertyEdit): Observable<Diagram> {
+    return this.threatModelService
+      .patchDiagramProperties(edit.threatModelId, edit.diagramId, edit.properties)
+      .pipe(
+        tap(diagram => {
+          // A bigger step means someone else also wrote, which the next cell save must find out
+          const held = this._baseVersion;
+          if (typeof held === 'number' && diagram.version === held + 1) {
+            this._baseVersion = diagram.version;
+          }
+        }),
+      );
+  }
+
+  private _saveCells(save: QueuedSave): Observable<boolean> {
+    const operation = save.useWebSocket
+      ? save.operation
+      : { ...save.operation, ifMatch: this._baseVersion };
+    const resyncCount = this._resyncCount;
+    return this.appPersistenceCoordinator.save(operation, save.useWebSocket).pipe(
+      map(result => {
+        if (result.success) {
+          if (!save.useWebSocket && resyncCount === this._resyncCount) {
+            this._baseVersion = result.version ?? null;
+          }
+          this._stats.autoSaves++;
+          this._updateState({
+            // A waiting save holds newer edits, which are not stored yet
+            ...(this._pendingSave ? {} : { hasUnsavedChanges: false }),
+            lastSaved: new Date(),
+          });
+        } else if (result.errorStatus === 409 && result.errorCode === 'version_mismatch') {
+          this._handleConflict(save);
+        } else {
+          if (result.errorStatus === 409) this._saveRefused$.next();
+          this._scheduleAutoSaveRetry(save, result);
+        }
+        return result.success;
+      }),
+      catchError((error: unknown) => {
+        this.logger.error('Diagram save failed', {
+          error,
+          saveType: save.operation.metadata?.['saveType'],
+        });
+        return throwError(() => error);
+      }),
+    );
+  }
+
+  /**
+   * Stop saving and ask, if the refused save would lose changes.
+   * shortcut: a save stored without its answer arriving is reported as someone else's change;
+   * upgrade if users report it.
+   */
+  private _handleConflict(refused: QueuedSave): void {
+    if (!this._state$.value.hasUnsavedChanges) {
+      return;
+    }
+    const waiting = this._pendingSave;
+    this._pendingSave = null;
+    this._refusedImage = waiting?.operation.imageData ?? refused.operation.imageData;
+    this._updateState({ readOnly: true });
+    waiting?.result$.next(false);
+    waiting?.result$.complete();
+    this._saveConflict$.next();
   }
 
   /** Retry a failed autosave once, unless the server refused it or a newer save is waiting. */

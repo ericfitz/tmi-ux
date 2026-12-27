@@ -103,6 +103,11 @@ import { ColorPaletteEntry } from '../../types/color-palette.types';
 import { DfdCollaborationComponent } from './collaboration/collaboration.component';
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
 import { MatDialog } from '@angular/material/dialog';
+import {
+  ConfirmActionDialogComponent,
+  ConfirmActionDialogData,
+  ConfirmActionDialogResult,
+} from '../../../../shared/components/confirm-action-dialog/confirm-action-dialog.component';
 import { DfdCollaborationService } from '../../../../core/services/dfd-collaboration.service';
 import { ThreatModelAuthorizationService } from '../../../tm/services/threat-model-authorization.service';
 import { MetadataDialogData } from '../../../tm/components/metadata-dialog/metadata-dialog.component';
@@ -259,6 +264,9 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private _rejoin: Subscription | null = null;
   /** Set while the canvas does not show the whole stored diagram. */
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
+  /** The dialog of a save conflict the user has not resolved yet. */
+  private _saveConflict: ConfirmActionDialogData | null = null;
+  private _destroyed = false;
 
   // Undo/redo state properties
   canUndo = false;
@@ -626,6 +634,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       delete window.__e2e.dfd;
     }
 
+    this._destroyed = true;
+    // An open conflict dialog stays, and there is no editor left to load into
+    if (this._saveConflict) this._saveConflict.cancelLabel = 'editor.saveConflict.discard';
+
     this._graphResizeObserver?.disconnect();
     this._graphResizeObserver = null;
     if (this._graphResizeFrame) {
@@ -673,6 +685,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._subscriptions.add(
       this.appDfdOrchestrator.saveRefused$.subscribe(() => this._handleSaveRefused()),
     );
+    // Not in _subscriptions: the save made on leaving can be refused after ngOnDestroy
+    this.appDfdOrchestrator.saveConflict$.subscribe(() => this._handleSaveConflict());
 
     // Subscribe to collaboration state changes to initialize services when collaboration starts
     this._subscriptions.add(
@@ -996,7 +1010,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     return (
       this.threatModelPermission !== 'reader' &&
       this._loadProblem === null &&
-      this.sessionElsewhere === null
+      this.sessionElsewhere === null &&
+      this._saveConflict === null
     );
   }
 
@@ -1094,6 +1109,71 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this.notificationService.showSaveRefused().subscribe();
     // In the session, edits are shared over the WebSocket instead
     if (!this.isCollaborating) this._enterSessionElsewhere(true);
+  }
+
+  /** The stored diagram is newer than the canvas: stop editing and ask what to keep. */
+  private _handleSaveConflict(): void {
+    if (this._saveConflict) return;
+    const left = this._destroyed;
+    this._saveConflict = {
+      title: 'editor.saveConflict.title',
+      message: 'editor.saveConflict.message',
+      confirmLabel: 'editor.saveConflict.overwrite',
+      cancelLabel: left ? 'editor.saveConflict.discard' : 'editor.saveConflict.loadLatest',
+    };
+    if (!left) this._applyMayEdit();
+    this._askAboutSaveConflict(this._saveConflict);
+  }
+
+  /** Open the dialog and act on the choice; after the editor closed, only an overwrite is left to do. */
+  private _askAboutSaveConflict(data: ConfirmActionDialogData): void {
+    this.dialog
+      .open<ConfirmActionDialogComponent, ConfirmActionDialogData, ConfirmActionDialogResult>(
+        ConfirmActionDialogComponent,
+        { width: '450px', disableClose: true, closeOnNavigation: false, data },
+      )
+      .afterClosed()
+      .subscribe(result => {
+        if (result?.confirmed) {
+          this._overwriteStoredDiagram();
+        } else if (!this._destroyed) {
+          this._loadLatestDiagram(data);
+        }
+      });
+  }
+
+  /** Replace the canvas with the stored diagram; ask again if it does not load. */
+  private _loadLatestDiagram(data: ConfirmActionDialogData): void {
+    this.appDfdOrchestrator
+      .reload()
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(reloaded => {
+        if (!reloaded) {
+          this._askAboutSaveConflict(data);
+          return;
+        }
+        this._saveConflict = null;
+        this._applyMayEdit();
+      });
+  }
+
+  /** Store the canvas over the newer diagram. */
+  private _overwriteStoredDiagram(): void {
+    this._saveConflict = null;
+    if (!this._destroyed) this._applyMayEdit();
+    // Without the editor, nothing but the dialog would tell the user of a failure
+    const askAgain = (): void => {
+      if (this._destroyed) this._handleSaveConflict();
+    };
+    this.appDfdOrchestrator.overwriteStoredDiagram().subscribe({
+      next: saved => {
+        if (!saved) askAgain();
+      },
+      error: (error: unknown) => {
+        this.logger.error('Failed to overwrite the stored diagram', { error });
+        askAgain();
+      },
+    });
   }
 
   private loadDiagramData(dfdId: string): void {
@@ -1427,8 +1507,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.logger.info('Updating diagram name', { oldName: this.diagramName, newName });
 
-    this.threatModelService
-      .patchDiagramProperties(this.threatModelId, this.dfdId, { name: newName })
+    this.appDfdOrchestrator
+      .saveProperties({ name: newName })
       .pipe(takeUntil(this._destroy$))
       .subscribe({
         next: updatedDiagram => {
@@ -1460,8 +1540,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       newDescription,
     });
 
-    this.threatModelService
-      .patchDiagramProperties(this.threatModelId, this.dfdId, { description: newDescription })
+    this.appDfdOrchestrator
+      .saveProperties({ description: newDescription })
       .pipe(takeUntil(this._destroy$))
       .subscribe({
         next: updatedDiagram => {
@@ -1493,10 +1573,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const previous = this.includeInReport;
     this.includeInReport = event.checked;
 
-    this.threatModelService
-      .patchDiagramProperties(this.threatModelId, this.dfdId, {
-        include_in_report: event.checked,
-      })
+    this.appDfdOrchestrator
+      .saveProperties({ include_in_report: event.checked })
       .pipe(takeUntil(this._destroy$))
       .subscribe({
         next: updatedDiagram => {
@@ -1530,10 +1608,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     const previous = this.timmyEnabled;
     this.timmyEnabled = event.checked;
 
-    this.threatModelService
-      .patchDiagramProperties(this.threatModelId, this.dfdId, {
-        timmy_enabled: event.checked,
-      })
+    this.appDfdOrchestrator
+      .saveProperties({ timmy_enabled: event.checked })
       .pipe(takeUntil(this._destroy$))
       .subscribe({
         next: updatedDiagram => {

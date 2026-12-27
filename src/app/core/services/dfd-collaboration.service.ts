@@ -149,7 +149,7 @@ export class DfdCollaborationService implements OnDestroy {
   private _sessionEndedSubject = new Subject<{ reason: 'user_ended' | 'disconnected' | 'error' }>();
   public sessionEnded$ = this._sessionEndedSubject.asObservable();
 
-  // Emits when this client drops out of a session that may go on without it
+  // Emits when this client drops out of a session, or ends it: the canvas may be behind
   private _leftActiveSession$ = new Subject<void>();
   public leftActiveSession$ = this._leftActiveSession$.asObservable();
 
@@ -721,6 +721,7 @@ export class DfdCollaborationService implements OnDestroy {
 
           // Show solo transition notification
           this._notificationService?.showSoloTransition(reason).subscribe();
+          this._leftActiveSession$.next();
         }),
         map(() => true),
         catchError((error: unknown) => {

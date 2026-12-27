@@ -1399,6 +1399,13 @@
       "textbox": "Teks"
     },
     "pageTitle": "Editor Diagram Aliran Data",
+    "saveConflict": {
+      "discard": "Buang perubahan saya",
+      "loadLatest": "Muat versi terbaru",
+      "message": "Orang lain menyimpan versi yang lebih baru saat Anda mengedit, sehingga perubahan terbaru Anda tidak disimpan.",
+      "overwrite": "Timpa dengan versi saya",
+      "title": "Diagram ini telah berubah"
+    },
     "showDiagramDetails": "Tampilkan detail diagram",
     "toolbar": {
       "tooltips": {
