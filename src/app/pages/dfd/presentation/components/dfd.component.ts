@@ -2199,7 +2199,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           .subscribe(() =>
             this.appDfdOrchestrator
               .getHistoryService()
-              .record('change-edge-endpoint', 'Update Edge'),
+              .record('change-edge-endpoint', 'Reconnect Edge'),
           ),
       );
 

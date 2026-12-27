@@ -1170,8 +1170,9 @@ export class AppDfdOrchestrator implements OnDestroy {
    */
 
   /**
-   * A gesture runs from a press in the diagram to the release anywhere, or to what
-   * can swallow the release: the window losing focus. The listeners are capture-phase because X6's vertex handles stop these events.
+   * A gesture runs from a press in the diagram to the release anywhere, or to the
+   * window losing focus, which can swallow the release. The listeners are
+   * capture-phase because X6's vertex handles stop these events.
    */
   private _gestureListeners(
     container: HTMLElement,
@@ -1451,7 +1452,6 @@ export class AppDfdOrchestrator implements OnDestroy {
     if (operation.type === 'update-edge') {
       const { updates } = operation as UpdateEdgeOperation;
       if (updates.label !== undefined) return 'Edit Label';
-      if (updates.source || updates.target) return 'Reconnect Edge';
     }
 
     return null;

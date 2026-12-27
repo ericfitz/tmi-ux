@@ -6,7 +6,6 @@ import { Graph } from '@antv/x6';
 import { Observable } from 'rxjs';
 import { Cell } from '../../../core/types/websocket-message.types';
 import { EdgeInfo } from '../domain/value-objects/edge-info';
-import { EdgeTerminal } from '../domain/value-objects/edge-terminal';
 
 /**
  * Types of operations that can be performed on the graph
@@ -61,8 +60,6 @@ export interface NodeData {
   readonly label?: string;
   readonly style?: Record<string, any>;
   readonly properties?: Record<string, any>;
-  /** The caller has already re-parented the node; the operation gets it recorded. */
-  readonly parent?: string | null;
 }
 
 /**
@@ -115,10 +112,6 @@ export interface EdgeUpdates {
   readonly style?: { readonly stroke?: string };
   /** Edge `data` properties to shallow-merge onto the existing data. */
   readonly properties?: Record<string, unknown>;
-  /** Source terminal (endpoint reassignment). */
-  readonly source?: EdgeTerminal;
-  /** Target terminal (endpoint reassignment). */
-  readonly target?: EdgeTerminal;
 }
 
 /**
@@ -186,16 +179,6 @@ export interface OperationContext {
   readonly lastOperationTime?: number;
   readonly sessionId?: string;
   readonly originProviderId?: string;
-}
-
-/**
- * Validation result for operations
- */
-export interface ValidationResult {
-  readonly valid: boolean;
-  readonly errors: string[];
-  readonly warnings: string[];
-  readonly suggestions?: string[];
 }
 
 /**

@@ -6,7 +6,7 @@
 import '@angular/compiler';
 import '../../../../testing/x6-jsdom';
 
-import { Clipboard, Edge, Graph, Node } from '@antv/x6';
+import { CellView, Clipboard, Dom, Edge, Graph, Node, NodeView } from '@antv/x6';
 import { firstValueFrom, of, Subject, Subscription } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -876,7 +876,7 @@ describe('undo/redo round trip', () => {
       adapter.edgeAdded$.subscribe(added);
       adapter.edgeReconnected$.subscribe(() => {
         reconnected();
-        history.record('change-edge-endpoint', 'Update Edge');
+        history.record('change-edge-endpoint', 'Reconnect Edge');
       });
 
       const entry = await expectOneEntry(() =>
@@ -921,7 +921,18 @@ describe('undo/redo round trip', () => {
       listeningAdapter();
       const box = graph.addNode({ id: 'box', shape: 'security-boundary', width: 500, height: 300 });
       const other = graph.addNode({ id: 'c', shape: 'process', x: 600, y: 20 });
-      const holds = (): boolean => edge.getParent() === box;
+      const holds = (): boolean => {
+        const listed = !!box.getChildren()?.includes(edge);
+        expect(edge.getParent() === box).toBe(listed);
+        return listed;
+      };
+      /** Drop node `a` as X6 does at the end of a drag. */
+      const drop = (candidateEmbedView: CellView | null): void => {
+        const view = graph.findViewByCell(node) as NodeView;
+        const event = { type: 'mouseup', clientX: 0, clientY: 0, data: {} } as Dom.MouseUpEvent;
+        view.setEventData(event, { moving: true, embedding: true, candidateEmbedView });
+        view['stopNodeDragging'](event, 0, 0);
+      };
       box.embed(node);
       box.embed(graph.getCellById('b'));
       edge.updateParent();
@@ -935,7 +946,11 @@ describe('undo/redo round trip', () => {
       edge.setTarget({ cell: 'b' });
       edge.updateParent();
       expect(holds()).toBe(true);
-      box.unembed(node, { ui: true });
+      drop(null);
+      expect(holds()).toBe(false);
+      drop(graph.findViewByCell(box));
+      expect(holds()).toBe(true);
+      drop(null);
       expect(holds()).toBe(false);
 
       setCellParent(graph, 'a', 'box');

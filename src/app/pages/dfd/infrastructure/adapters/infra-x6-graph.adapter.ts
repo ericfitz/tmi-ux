@@ -1036,7 +1036,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         if (!options?.ui || oldParentId === newParentId) return;
         if (this._isApplyingHistoryOrRemoteChange()) return;
 
-        this._graph!.getConnectedEdges(node, { deep: true }).forEach(updateEdgeParent);
         this._nodeParentChanged$.next({
           nodeId: node.id,
           oldParentId,
@@ -1044,6 +1043,11 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
         });
       },
     );
+
+    // Not in `node:change:parent`: X6 is then still changing the container's children
+    this._graph.on('node:moved', ({ node }: { node: Node }) => {
+      this._graph!.getConnectedEdges(node, { deep: true }).forEach(updateEdgeParent);
+    });
 
     // Edge lifecycle events for proper edge creation handling
     // Note: X6 doesn't fire 'edge:connecting' reliably, so we handle it in edge:added when target is incomplete
