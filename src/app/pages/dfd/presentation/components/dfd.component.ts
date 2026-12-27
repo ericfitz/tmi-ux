@@ -2655,7 +2655,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       if (result) {
         const _metadata = (result as Metadata[])
           .map(({ key, value }) => ({ key: cleanCellText(key), value: cleanCellText(value) }))
-          .filter(({ key, value }) => key.trim() && value.trim());
+          .filter(({ key, value }) => key && value);
 
         // Determine if cell is a node or edge and use the appropriate operation type
         const isEdge = cell.isEdge();

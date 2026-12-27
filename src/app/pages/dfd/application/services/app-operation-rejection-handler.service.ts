@@ -125,9 +125,10 @@ export class AppOperationRejectionHandler implements OnDestroy {
     }
   }
 
-  /** A failed reload and leaving the session have messages of their own. */
+  /** After a failed reload the edit is still on the canvas; leaving has a message of its own. */
   private _reportRefusedEdit(reloaded: boolean): void {
-    if (this._editRefused && reloaded && !this._leavingSession) {
+    if (!reloaded) return;
+    if (this._editRefused && !this._leavingSession) {
       this.notificationService.showEditRefused().subscribe();
     }
     this._editRefused = false;

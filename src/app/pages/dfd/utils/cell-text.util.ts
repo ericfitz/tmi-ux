@@ -30,7 +30,8 @@ const ZWJ = '\u200D';
 const DIRECTION_MARK = /[\u200E\u200F]/;
 
 /**
- * Clean the text of a label or a metadata entry. Line breaks stay and a tab becomes a space.
+ * Clean the text of a label or a metadata entry. Line breaks inside it stay, a tab
+ * becomes a space, and space around it goes.
  * Joiners and direction marks stay where Indic, Arabic, Hebrew and emoji text needs them.
  */
 export function cleanCellText(text: string): string {
@@ -39,7 +40,8 @@ export function cleanCellText(text: string): string {
       .normalize('NFC')
       .replace(/\r\n?/g, '\n')
       .replace(/\t/g, ' ')
-      .replace(REFUSED_ANYWHERE, ''),
+      .replace(REFUSED_ANYWHERE, '')
+      .trim(),
   ];
   const kept: string[] = [];
   let stackedMarks = 0;

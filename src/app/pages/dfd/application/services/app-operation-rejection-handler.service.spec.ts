@@ -164,9 +164,17 @@ describe('AppOperationRejectionHandler', () => {
       expect(mockNotificationService.showEditRefused).toHaveBeenCalledTimes(1);
     });
 
+    it('should say it after a later reload when the first one failed', () => {
+      reject('conflict_detected');
+      mockResyncService.resyncCompleted$.next({ success: false });
+      expect(mockNotificationService.showEditRefused).not.toHaveBeenCalled();
+
+      mockResyncService.resyncCompleted$.next({ success: true });
+      expect(mockNotificationService.showEditRefused).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       ['the operation changed nothing', ['no_state_change'], true],
-      ['the reload failed', ['conflict_detected'], false],
       ['the user leaves the session', Array(4).fill('conflict_detected') as string[], true],
     ])('should say nothing when %s', (_name, reasons, success) => {
       reasons.forEach(reject);

@@ -1483,7 +1483,7 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
 
     // Add event handlers
     const commitEdit = (): void => {
-      const newText = cleanCellText(textarea.value).trim();
+      const newText = cleanCellText(textarea.value);
       if (newText !== this.getCellLabel(cell)) {
         this.setCellLabel(cell, newText);
         this.logger.debugComponent('X6Graph', 'Label updated via custom editor', {
