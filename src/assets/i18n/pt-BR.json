@@ -912,6 +912,7 @@
     "manageThreats": "Gerenciar ameaças",
     "metadata": "Metadados",
     "metadataKey": "Chave",
+    "metadataKeyInvalid": "As chaves só podem conter as letras A–Z, dígitos e estes caracteres: _ . / : -",
     "metadataLoadFailed": "Não foi possível carregar os metadados.",
     "metadataValue": "Valor",
     "mitigated": "Mitigado",

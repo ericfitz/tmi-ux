@@ -69,6 +69,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm run validate-jsonc:tsconfig
 
+      # A copy of tmi's file; when tmi changes it, copy it again and run the tests.
+      - name: Diagram validation cases match tmi main
+        if: ${{ !cancelled() }}
+        run: pnpm run check:diagram-cases
+
   test:
     name: Unit tests
     runs-on: ubuntu-latest

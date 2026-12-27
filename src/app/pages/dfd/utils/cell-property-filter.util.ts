@@ -464,6 +464,16 @@ const PORT_CONFIGURATION_KEYS = { groups: true, items: true } as const satisfies
   keyof ApiPortConfiguration,
   true
 >;
+const PORT_GROUP_KEYS = { position: true, attrs: true } as const satisfies Record<
+  keyof NonNullable<ApiPortConfiguration['groups']>[string],
+  true
+>;
+const PORT_ITEM_KEYS = {
+  id: true,
+  group: true,
+  attrs: true,
+  label: true,
+} as const satisfies Record<keyof NonNullable<ApiPortConfiguration['items']>[number], true>;
 /** EdgeRouter and EdgeConnector objects are {name, args}; args is open (additionalProperties: true). */
 const NAME_ARGS_KEYS = { name: true, args: true } as const satisfies Record<
   keyof (ApiEdgeRouter & ApiEdgeConnector),
@@ -552,9 +562,19 @@ function filterNestedCellValue(key: string, value: unknown): unknown {
     case 'ports': {
       if (!isPlainObject(value)) return undefined;
       const ports = pickKeys(value, Object.keys(PORT_CONFIGURATION_KEYS));
-      if (!isPlainObject(ports['groups'])) delete ports['groups'];
+      if (isPlainObject(ports['groups'])) {
+        ports['groups'] = Object.fromEntries(
+          Object.entries(ports['groups'])
+            .filter((entry): entry is [string, Record<string, unknown>] => isPlainObject(entry[1]))
+            .map(([name, group]) => [name, pickKeys(group, Object.keys(PORT_GROUP_KEYS))]),
+        );
+      } else {
+        delete ports['groups'];
+      }
       if (Array.isArray(ports['items'])) {
-        ports['items'] = ports['items'].filter(isPlainObject);
+        ports['items'] = ports['items']
+          .filter(isPlainObject)
+          .map(item => pickKeys(item, Object.keys(PORT_ITEM_KEYS)));
       } else {
         delete ports['items'];
       }

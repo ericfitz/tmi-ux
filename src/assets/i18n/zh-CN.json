@@ -908,6 +908,7 @@
     "manageThreats": "管理威胁",
     "metadata": "元数据",
     "metadataKey": "键",
+    "metadataKeyInvalid": "键只能包含字母 A–Z、数字和以下字符：_ . / : -",
     "metadataLoadFailed": "无法加载元数据。",
     "metadataValue": "值",
     "mitigated": "已缓解",

@@ -910,6 +910,7 @@
     "manageThreats": "Bedrohungen verwalten",
     "metadata": "Metadaten",
     "metadataKey": "Schlüssel",
+    "metadataKeyInvalid": "Schlüssel dürfen nur die Buchstaben A–Z, Ziffern und diese Zeichen enthalten: _ . / : -",
     "metadataLoadFailed": "Metadaten konnten nicht geladen werden.",
     "metadataValue": "Wert",
     "mitigated": "Gemildert",

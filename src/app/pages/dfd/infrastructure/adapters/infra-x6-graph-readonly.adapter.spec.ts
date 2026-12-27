@@ -92,6 +92,7 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
   });
 
   afterEach(() => {
+    document.querySelector('textarea')?.remove();
     if (container && container.parentNode) {
       container.parentNode.removeChild(container);
     }
@@ -142,6 +143,35 @@ describe('InfraX6GraphAdapter - Read-Only Mode', () => {
     editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
     expect(adapter.getCellLabel(node)).toBe('a b\nc');
+  });
+
+  it('commits a label as soon as its editor loses focus (#1130)', () => {
+    const node = graph.addNode({ shape: 'rect', x: 0, y: 0, width: 80, height: 40 });
+    adapter.startLabelEditing(node, new MouseEvent('dblclick'));
+    const editor = document.querySelector('textarea')!;
+
+    editor.value = 'New';
+    editor.dispatchEvent(new FocusEvent('blur'));
+
+    expect(adapter.getCellLabel(node)).toBe('New');
+    expect(document.querySelector('textarea')).toBeNull();
+  });
+
+  it('keeps the old label when Escape removes the focused editor', () => {
+    const node = graph.addNode({ shape: 'rect', x: 0, y: 0, width: 80, height: 40 });
+    adapter.setCellLabel(node, 'Old');
+    adapter.startLabelEditing(node, new MouseEvent('dblclick'));
+    const editor = document.querySelector('textarea')!;
+
+    vi.useFakeTimers();
+    editor.value = 'New';
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    // Browsers blur a focused element that is removed
+    editor.dispatchEvent(new FocusEvent('blur'));
+    vi.advanceTimersByTime(200);
+    vi.useRealTimers();
+
+    expect(adapter.getCellLabel(node)).toBe('Old');
   });
 
   describe('setReadOnlyMode()', () => {

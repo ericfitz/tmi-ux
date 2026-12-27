@@ -106,6 +106,26 @@ describe('MetadataDialogComponent', () => {
     });
   });
 
+  describe('key check', () => {
+    it.each(['my key', 'clé', 'a,b'])('does not save the key "%s", which the API refuses', key => {
+      const component = build({ metadata: [{ key, value: 'v' }] });
+
+      expect(component.hasInvalidKey()).toBe(true);
+      component.save();
+
+      expect(mockDialogRef.close).not.toHaveBeenCalled();
+    });
+
+    it('accepts every character the API allows, and trims the key', () => {
+      const component = build({ metadata: [{ key: ' aZ0_./:- ', value: 'v' }] });
+
+      expect(component.hasInvalidKey()).toBe(false);
+      component.save();
+
+      expect(mockDialogRef.close).toHaveBeenCalledWith([{ key: 'aZ0_./:-', value: 'v' }]);
+    });
+  });
+
   describe('cancel', () => {
     it('closes the dialog without a result', () => {
       const component = build({ metadata });
