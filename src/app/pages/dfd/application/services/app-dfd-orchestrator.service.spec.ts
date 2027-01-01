@@ -81,6 +81,7 @@ describe('AppDfdOrchestrator', () => {
   let mockAppHistoryService: any;
   let mockAppOperationRejectionHandler: any;
   let mockThreatModelService: any;
+  let diagramStateSyncSubject: Subject<unknown>;
   let pendingSaves: AppPendingSavesService;
 
   beforeEach(() => {
@@ -188,7 +189,7 @@ describe('AppDfdOrchestrator', () => {
 
     const historyModifiedSubject = new Subject();
     const triggerResyncSubject = new Subject();
-    const diagramStateSyncSubject = new Subject();
+    diagramStateSyncSubject = new Subject();
 
     mockDfdFacade = {
       initializeGraph: vi.fn().mockReturnValue(of(true)),
@@ -252,6 +253,7 @@ describe('AppDfdOrchestrator', () => {
     mockDfdStateStore = {
       getState: vi.fn(),
       setState: vi.fn(),
+      updateState: vi.fn(),
       reset: vi.fn(),
     };
 
@@ -1526,6 +1528,21 @@ describe('AppDfdOrchestrator', () => {
         patches[0].next({ version: 6 });
         patches[0].complete();
         expect(mockAppDiagramResyncService.triggerResync).toHaveBeenCalledTimes(1);
+      });
+
+      it('ends a reload when a session sends its diagram, also while it waits for a save', () => {
+        mockDiagramLoadingService.loadCellsIntoGraph = vi.fn();
+        mockAppDiagramResyncService.triggerResync.mockClear();
+        const done = vi.fn();
+        service.saveProperties({ name: 'New' }).subscribe();
+        service.reload().subscribe(done);
+
+        diagramStateSyncSubject.next({ diagram_id: 'test-diagram', update_vector: 7, cells: [] });
+        respondPatch(0, 6);
+
+        expect(done).toHaveBeenCalledExactlyOnceWith(true);
+        expect(mockAppDiagramResyncService.supersedeResync).toHaveBeenCalled();
+        expect(mockAppDiagramResyncService.triggerResync).not.toHaveBeenCalled();
       });
 
       it('retries a failed overwrite with any version', () => {

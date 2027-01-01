@@ -19,6 +19,7 @@ import {
   defer,
   of,
   throwError,
+  merge,
 } from 'rxjs';
 import { map, catchError, tap, switchMap, filter, finalize, take, timeout } from 'rxjs/operators';
 
@@ -151,6 +152,7 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _resyncCount = 0;
   /** Thumbnail of the save refused by a conflict, for the overwrite */
   private _refusedImage: SaveOperation['imageData'];
+  private readonly _sessionDiagramLoaded$ = new Subject<void>();
   private readonly _saveConflict$ = new Subject<void>();
   private _autoSaveRetryTimer: ReturnType<typeof setTimeout> | undefined;
   private _destroyed = false;
@@ -947,9 +949,17 @@ export class AppDfdOrchestrator implements OnDestroy {
   /**
    * Reload the diagram from the server through the resync; emits whether it succeeded.
    * Waits for saves in flight: the answer could otherwise be older than what they store.
+   * A session that sends its diagram meanwhile ends the reload, which would replace it.
    */
   reload(): Observable<boolean> {
-    return this.whenSettled().pipe(switchMap(() => this._resync()));
+    return merge(
+      this.whenSettled().pipe(switchMap(() => this._resync())),
+      this._sessionDiagramLoaded$.pipe(map(() => true)),
+    ).pipe(
+      take(1),
+      // The canvas is the stored diagram again
+      tap(success => success && this._updateState({ hasUnsavedChanges: false })),
+    );
   }
 
   private _resync(): Observable<boolean> {
@@ -958,8 +968,6 @@ export class AppDfdOrchestrator implements OnDestroy {
         .pipe(
           take(1),
           map(result => result.success),
-          // The canvas is the stored diagram again
-          tap(success => success && this._updateState({ hasUnsavedChanges: false })),
         )
         .subscribe(subscriber);
       this.appDiagramResyncService.triggerResync();
@@ -1418,6 +1426,7 @@ export class AppDfdOrchestrator implements OnDestroy {
       },
     );
     this.appDiagramResyncService.supersedeResync();
+    this._sessionDiagramLoaded$.next();
 
     // Update the state store with the server's update vector (if provided)
     if (event.update_vector !== null && event.update_vector !== undefined) {
