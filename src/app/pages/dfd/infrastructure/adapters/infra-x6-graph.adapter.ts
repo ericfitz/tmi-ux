@@ -786,18 +786,6 @@ export class InfraX6GraphAdapter implements IGraphAdapter {
   }
 
   /**
-   * Clear the clipboard
-   */
-  clearClipboard(): void {
-    if (!this._graph) {
-      this.logger.warn('Cannot clear clipboard: Graph not initialized');
-      return;
-    }
-    this._graph.cleanClipboard();
-    this.logger.debugComponent('X6Graph', 'Clipboard cleared');
-  }
-
-  /**
    * Get clipboard cells (for debugging/display)
    */
   getClipboardCells(): Cell[] {

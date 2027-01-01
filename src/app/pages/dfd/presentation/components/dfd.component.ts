@@ -1471,75 +1471,49 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onIncludeInReportChange(event: { checked: boolean }): void {
-    if (!this.threatModelId || !this.dfdId || this.isReadOnlyMode || this.isCollaborating) {
-      return;
-    }
-
-    // Record what the checkbox now shows, so a failed save can put it back
-    const previous = this.includeInReport;
-    this.appDfdOrchestrator.updateDiagramMetadata({ includeInReport: event.checked });
-    this.includeInReport = event.checked;
-
-    this.appDfdOrchestrator
-      .saveProperties({ include_in_report: event.checked })
-      .pipe(takeUntil(this._destroy$))
-      .subscribe({
-        next: updatedDiagram => {
-          this.includeInReport = updatedDiagram.include_in_report ?? event.checked;
-          this.appDfdOrchestrator.updateDiagramMetadata({
-            includeInReport: this.includeInReport,
-          });
-          this.cdr.detectChanges();
-          this.logger.info('Diagram include_in_report updated', {
-            include_in_report: this.includeInReport,
-          });
-        },
-        error: error => {
-          this._handleMetadataSaveError(
-            'common.includeInReport',
-            'Failed to update diagram include_in_report',
-            error,
-          );
-          this.appDfdOrchestrator.updateDiagramMetadata({ includeInReport: previous });
-          this.includeInReport = previous;
-          this.cdr.detectChanges();
-        },
-      });
+    this._saveCheckbox(
+      'includeInReport',
+      'include_in_report',
+      'common.includeInReport',
+      event.checked,
+    );
   }
 
   onTimmyEnabledChange(event: { checked: boolean }): void {
+    this._saveCheckbox('timmyEnabled', 'timmy_enabled', 'common.includeInTimmyChat', event.checked);
+  }
+
+  /** Save a checkbox of the diagram; if that fails, show its old value again. */
+  private _saveCheckbox(
+    field: 'includeInReport' | 'timmyEnabled',
+    property: 'include_in_report' | 'timmy_enabled',
+    itemKey: string,
+    checked: boolean,
+  ): void {
     if (!this.threatModelId || !this.dfdId || this.isReadOnlyMode || this.isCollaborating) {
       return;
     }
 
-    // Record what the checkbox now shows, so a failed save can put it back
-    const previous = this.timmyEnabled;
-    this.appDfdOrchestrator.updateDiagramMetadata({ timmyEnabled: event.checked });
-    this.timmyEnabled = event.checked;
+    const previous = this[field];
+    // In the shared state too: its next change would otherwise put the old value back
+    const show = (value: boolean): void => {
+      this.appDfdOrchestrator.updateDiagramMetadata({ [field]: value });
+      this[field] = value;
+      this.cdr.detectChanges();
+    };
+    show(checked);
 
     this.appDfdOrchestrator
-      .saveProperties({ timmy_enabled: event.checked })
+      .saveProperties({ [property]: checked })
       .pipe(takeUntil(this._destroy$))
       .subscribe({
         next: updatedDiagram => {
-          this.timmyEnabled = updatedDiagram.timmy_enabled ?? event.checked;
-          this.appDfdOrchestrator.updateDiagramMetadata({
-            timmyEnabled: this.timmyEnabled,
-          });
-          this.cdr.detectChanges();
-          this.logger.info('Diagram timmy_enabled updated', {
-            timmy_enabled: this.timmyEnabled,
-          });
+          show(updatedDiagram[property] ?? checked);
+          this.logger.info(`Diagram ${property} updated`, { [property]: this[field] });
         },
         error: error => {
-          this._handleMetadataSaveError(
-            'common.includeInTimmyChat',
-            'Failed to update diagram timmy_enabled',
-            error,
-          );
-          this.appDfdOrchestrator.updateDiagramMetadata({ timmyEnabled: previous });
-          this.timmyEnabled = previous;
-          this.cdr.detectChanges();
+          this._handleMetadataSaveError(itemKey, `Failed to update diagram ${property}`, error);
+          show(previous);
         },
       });
   }

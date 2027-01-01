@@ -938,11 +938,10 @@ export class AppDfdOrchestrator implements OnDestroy {
 
   /** Emits once, when no save is waiting or in flight, whether the canvas is stored. */
   whenSettled(): Observable<boolean> {
-    return this._whenSaved().pipe(map(() => !this._state$.value.hasUnsavedChanges));
-  }
-
-  private _whenSaved(): Observable<unknown> {
-    return this._initParams ? this.appPendingSaves.whenSaved(this._initParams.diagramId) : of(null);
+    const saved$ = this._initParams
+      ? this.appPendingSaves.whenSaved(this._initParams.diagramId)
+      : of(null);
+    return saved$.pipe(map(() => !this._state$.value.hasUnsavedChanges));
   }
 
   /**
@@ -950,7 +949,7 @@ export class AppDfdOrchestrator implements OnDestroy {
    * Waits for saves in flight: the answer could otherwise be older than what they store.
    */
   reload(): Observable<boolean> {
-    return this._whenSaved().pipe(switchMap(() => this._resync()));
+    return this.whenSettled().pipe(switchMap(() => this._resync()));
   }
 
   private _resync(): Observable<boolean> {
