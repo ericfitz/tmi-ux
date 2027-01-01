@@ -21,6 +21,7 @@ import {
   ListProjectNotesResponse,
 } from '@app/types/project.types';
 import { TeamProjectNoteInput } from '@app/types/team.types';
+import { completeOnLoadLatest } from '@app/shared/utils/http-error.utils';
 
 /**
  * Service for project operations via non-admin API endpoints
@@ -90,7 +91,8 @@ export class ProjectService {
    * Patch a project (partial update using JSON Patch operations)
    * @param id Project ID
    * @param changes Partial project changes to apply as JSON Patch replace operations
-   * @param version Version the changes are based on
+   * @param version Version the changes are based on. Completes without a value if the user
+   *   wants the newer version instead
    */
   patch(id: string, changes: ProjectPatch, version: number | undefined): Observable<Project> {
     const operations = (
@@ -105,6 +107,7 @@ export class ProjectService {
         this.apiService.patch<Project>(`projects/${id}`, operations, undefined, ifMatch),
       )
       .pipe(
+        completeOnLoadLatest(),
         tap(result => this.logger.info('Project patched', { id: result.id })),
         catchError(error => {
           this.logger.error('Failed to patch project', error);

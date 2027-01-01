@@ -15,16 +15,15 @@
  * - Handles timeout and network connectivity issues gracefully
  */
 
-import { HttpClient, HttpErrorResponse, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { defer, Observable, of, throwError, timer, TimeoutError } from 'rxjs';
+import { Observable, of, throwError, timer, TimeoutError } from 'rxjs';
 import { catchError, finalize, retry, switchMap, timeout } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 
 import { LoggerService } from './logger.service';
 import { environment } from '../../../environments/environment';
-import { SKIP_ERROR_HANDLING } from '../tokens/http-context.tokens';
 import {
   ValidationErrorDialogComponent,
   ValidationErrorData,
@@ -183,25 +182,20 @@ export class ApiService {
    * Generic PUT request
    * @param endpoint The API endpoint (without the base URL)
    * @param body The request body
-   * @param context Optional HttpContext for advanced request configuration
+   * @param ifMatch Optional version to send as If-Match
    */
-  put<T>(
-    endpoint: string,
-    body: Record<string, unknown>,
-    context?: HttpContext,
-    ifMatch?: IfMatch,
-  ): Observable<T> {
+  put<T>(endpoint: string, body: Record<string, unknown>, ifMatch?: IfMatch): Observable<T> {
     const url = this.buildUrl(endpoint);
 
     // Request logging handled by JWT interceptor
 
-    const options = {
-      ...(context ? { context } : {}),
-      ...(ifMatch === undefined ? {} : { headers: this._ifMatchHeader(ifMatch) }),
-    };
+    const options = ifMatch === undefined ? {} : { headers: this._ifMatchHeader(ifMatch) };
     return this.http.put<T>(url, body, options).pipe(
+      timeout(this.SAVE_TIMEOUT),
       // Response logging handled by JWT interceptor
-      catchError((error: HttpErrorResponse) => this.handleError(error, 'PUT', endpoint, context)),
+      catchError((error: HttpErrorResponse | TimeoutError) =>
+        this.handleError(error, 'PUT', endpoint),
+      ),
     );
   }
 
@@ -229,28 +223,26 @@ export class ApiService {
   }
 
   private _askToOverwrite(): Observable<boolean> {
-    return defer(() => {
-      const dialogRef = this.dialog.open<
-        ConfirmActionDialogComponent,
-        ConfirmActionDialogData,
-        ConfirmActionDialogResult
-      >(ConfirmActionDialogComponent, {
-        width: '450px',
-        disableClose: true,
-        data: {
-          title: 'common.saveConflictTitle',
-          message: 'editor.saveConflict.message',
-          confirmLabel: 'editor.saveConflict.overwrite',
-          cancelLabel: 'editor.saveConflict.loadLatest',
-        },
-      });
-      return dialogRef.afterClosed().pipe(
-        // Closed without a choice, by a navigation or a change of the text direction: ask again
-        switchMap(result => (result ? of(result.confirmed) : this._askToOverwrite())),
-        // Whoever asked for the save is gone: an answer would do nothing
-        finalize(() => dialogRef.close()),
-      );
+    const dialogRef = this.dialog.open<
+      ConfirmActionDialogComponent,
+      ConfirmActionDialogData,
+      ConfirmActionDialogResult
+    >(ConfirmActionDialogComponent, {
+      width: '450px',
+      disableClose: true,
+      data: {
+        title: 'common.saveConflictTitle',
+        message: 'editor.saveConflict.message',
+        confirmLabel: 'editor.saveConflict.overwrite',
+        cancelLabel: 'editor.saveConflict.loadLatest',
+      },
     });
+    return dialogRef.afterClosed().pipe(
+      // Closed without a choice, by a navigation or a change of the text direction: ask again
+      switchMap(result => (result ? of(result.confirmed) : this._askToOverwrite())),
+      // Whoever asked for the save is gone: an answer would do nothing
+      finalize(() => dialogRef.close()),
+    );
   }
 
   private _ifMatchHeader(ifMatch: IfMatch): Record<string, string> {
@@ -367,12 +359,8 @@ export class ApiService {
     error: HttpErrorResponse | TimeoutError | Error,
     method: string,
     endpoint: string,
-    context?: HttpContext,
   ): Observable<never> {
     let errorMessage = '';
-
-    // Check if error handling should be skipped
-    const skipErrorHandling = context?.get(SKIP_ERROR_HANDLING) ?? false;
 
     if (error instanceof TimeoutError) {
       // Request timeout
@@ -388,18 +376,15 @@ export class ApiService {
         errorMessage = `Server Error: ${error.status} ${error.statusText} for ${method} ${endpoint}`;
         this.logger.error(errorMessage, error);
 
-        // Only handle specific error types if not skipped
         // Note: 401 errors are handled exclusively by JwtInterceptor
-        if (!skipErrorHandling) {
-          if (error.status === 400) {
-            // Handle validation errors
-            this.handleValidationError(error);
-          } else if (error.status === 403) {
-            this.logger.warn('API returned 403 Forbidden. Redirecting to unauthorized page.');
-            void this.router.navigate(['/unauthorized'], {
-              queryParams: { currentUrl: this.router.url, reason: 'forbidden_api' },
-            });
-          }
+        if (error.status === 400) {
+          // Handle validation errors
+          this.handleValidationError(error);
+        } else if (error.status === 403) {
+          this.logger.warn('API returned 403 Forbidden. Redirecting to unauthorized page.');
+          void this.router.navigate(['/unauthorized'], {
+            queryParams: { currentUrl: this.router.url, reason: 'forbidden_api' },
+          });
         }
 
         // Log more details in debug mode

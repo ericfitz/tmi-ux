@@ -8,7 +8,7 @@
 import '@angular/compiler';
 
 import { vi, expect, beforeEach, describe, it } from 'vitest';
-import { NEVER, of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { SurveyResponseService } from './survey-response.service';
 import { ApiService } from '@app/core/services/api.service';
 import { LoggerService } from '@app/core/services/logger.service';
@@ -372,7 +372,7 @@ describe('SurveyResponseService', () => {
               ui_state: uiState,
               survey_id: 'template-456',
             },
-            undefined,
+
             3,
           );
           expect(response).toEqual(mockResponse);
@@ -390,7 +390,7 @@ describe('SurveyResponseService', () => {
             ui_state: uiState,
             survey_id: 'template-456',
           },
-          undefined,
+
           3,
         );
       });
@@ -445,23 +445,6 @@ describe('SurveyResponseService', () => {
         survey_id: 'template-456',
         project_id: null,
       });
-    });
-
-    it('gives up on a save that gets no answer, because later saves wait for it', () => {
-      vi.useFakeTimers();
-      try {
-        mockApiService.put.mockReturnValue(NEVER);
-        const error = vi.fn();
-
-        service
-          .updateDraft('response-123', answers, uiState, 'template-456', {}, 3)
-          .subscribe({ error });
-        vi.advanceTimersByTime(45000);
-
-        expect(error).toHaveBeenCalledTimes(1);
-      } finally {
-        vi.useRealTimers();
-      }
     });
 
     it('should handle API errors and log them', () => {

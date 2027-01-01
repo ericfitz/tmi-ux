@@ -280,22 +280,19 @@ describe('SurveyDraftService', () => {
   });
 
   describe('draft links', () => {
+    const loadDraft = (project_id: string | null, id = 'response-123'): void =>
+      service.setDraft({
+        ...mockResponse,
+        id,
+        project_id,
+        linked_threat_model_id: 'tm1',
+        version: 3,
+      });
+
     it('sends the links current at fire time, not at queue time', () => {
-      service.setDraft({
-        ...mockResponse,
-        id: 'response-123',
-        project_id: 'p1',
-        linked_threat_model_id: 'tm1',
-        version: 3,
-      });
+      loadDraft('p1');
       service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
-      service.setDraft({
-        ...mockResponse,
-        id: 'response-123',
-        project_id: 'p2',
-        linked_threat_model_id: 'tm1',
-        version: 3,
-      });
+      loadDraft('p2');
 
       vi.advanceTimersByTime(2000);
 
@@ -310,13 +307,7 @@ describe('SurveyDraftService', () => {
     });
 
     it('includes the links on an immediate save', () => {
-      service.setDraft({
-        ...mockResponse,
-        id: 'response-123',
-        project_id: null,
-        linked_threat_model_id: 'tm1',
-        version: 3,
-      });
+      loadDraft(null);
       service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
@@ -330,13 +321,7 @@ describe('SurveyDraftService', () => {
     });
 
     it('still carries the links on a save queued before clearState (component teardown)', () => {
-      service.setDraft({
-        ...mockResponse,
-        id: 'response-123',
-        project_id: 'p1',
-        linked_threat_model_id: 'tm1',
-        version: 3,
-      });
+      loadDraft('p1');
       service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
       service.clearState();
 
@@ -353,13 +338,7 @@ describe('SurveyDraftService', () => {
     });
 
     it('does not apply links recorded for another response', () => {
-      service.setDraft({
-        ...mockResponse,
-        id: 'other-response',
-        project_id: 'p1',
-        linked_threat_model_id: 'tm1',
-        version: 3,
-      });
+      loadDraft('p1', 'other-response');
       service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
@@ -392,6 +371,25 @@ describe('SurveyDraftService', () => {
       first$.next({ ...mockResponse, version: 4 });
       first$.complete();
       expect(sentVersions()).toEqual([3, 4]);
+    });
+
+    it('goes on from the version of an overwrite', () => {
+      // Held 3, stored 4: the user chose to overwrite it
+      mockResponseService.updateDraft.mockReturnValueOnce(of({ ...mockResponse, version: 5 }));
+
+      save().subscribe();
+      save().subscribe();
+
+      expect(sentVersions()).toEqual([3, 5]);
+    });
+
+    it('still checks the answers after a project change that followed a save by someone else', () => {
+      mockResponseService.patchProjectId.mockReturnValue(of({ ...mockResponse, version: 5 }));
+
+      service.saveProject('response-123', 'p2').subscribe();
+      save().subscribe();
+
+      expect(sentVersions()).toEqual([3]);
     });
 
     it('counts the version and project of a project change', () => {

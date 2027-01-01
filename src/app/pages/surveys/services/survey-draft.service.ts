@@ -48,12 +48,10 @@ export class SurveyDraftService implements OnDestroy {
   private requests$ = new Subject<Observable<unknown>>();
 
   /**
-   * project_id / linked_threat_model_id and version of the response being edited. The
-   * draft PUT replaces the links, so every save carries the current values; they are
-   * read when the save fires, not when it is queued.
+   * The response being edited, as stored. The draft PUT replaces its project and threat model
+   * links, so every save carries them; they are read when the save fires, not when it is queued.
    */
-  private draft: { responseId: string; links: DraftLinks; version: number | undefined } | null =
-    null;
+  private draft: Readonly<SurveyResponse> | null = null;
 
   /** Times the latest version replaced the answers; a save queued before that is dropped. */
   private loads = 0;
@@ -99,36 +97,24 @@ export class SurveyDraftService implements OnDestroy {
    * destroyed still fires and must carry them; the next response replaces them.
    */
   public setDraft(response: SurveyResponse): void {
-    this.draft = {
-      responseId: response.id,
-      links: this.linksOf(response),
-      version: response.version,
-    };
+    this.draft = { ...response };
   }
 
   /** Change the project of a response, in turn with the draft saves. */
   public saveProject(responseId: string, projectId: string | null): Observable<SurveyResponse> {
     return this.inTurn(() =>
-      this.responseService
-        .patchProjectId(responseId, projectId)
-        .pipe(tap(response => this.recordSaved(response))),
+      this.responseService.patchProjectId(responseId, projectId).pipe(
+        tap(response => {
+          // Sent without a version check, so someone else may have saved the answers before it
+          const version = versionAfterSave(this.draft?.version, response.version);
+          this.recordSaved({ ...response, version });
+        }),
+      ),
     );
   }
 
-  private linksOf(response: SurveyResponse): DraftLinks {
-    return {
-      projectId: response.project_id,
-      linkedThreatModelId: response.linked_threat_model_id,
-    };
-  }
-
   private recordSaved(response: SurveyResponse): void {
-    if (this.draft?.responseId !== response.id) return;
-    this.draft = {
-      ...this.draft,
-      links: this.linksOf(response),
-      version: versionAfterSave(this.draft.version, response.version),
-    };
+    if (this.draft?.id === response.id) this.draft = response;
   }
 
   /** Send a request once the earlier ones are done; it is sent even if nobody waits for it. */
@@ -152,9 +138,12 @@ export class SurveyDraftService implements OnDestroy {
       if (payload.loads !== this.loads) return EMPTY;
       this.isSavingSubject$.next(true);
       this.saveErrorSubject$.next(null);
-      const draft = this.draft?.responseId === responseId ? this.draft : null;
+      const draft = this.draft?.id === responseId ? this.draft : null;
+      const links: DraftLinks = draft
+        ? { projectId: draft.project_id, linkedThreatModelId: draft.linked_threat_model_id }
+        : {};
       return this.responseService
-        .updateDraft(responseId, answers, uiState, surveyId, draft?.links ?? {}, draft?.version)
+        .updateDraft(responseId, answers, uiState, surveyId, links, draft?.version)
         .pipe(
           tap(response => {
             this.recordSaved(response);

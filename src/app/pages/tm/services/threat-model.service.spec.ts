@@ -598,7 +598,7 @@ describe('ThreatModelService', () => {
           expect(apiService.put).toHaveBeenCalledWith(
             `threat_models/${testThreatModel1.id}/threats/${threatId}`,
             threatData,
-            undefined,
+
             3,
           );
           expect(result).toEqual(expectedThreat);
@@ -743,7 +743,7 @@ describe('ThreatModelService', () => {
             expect(apiService.put).toHaveBeenCalledWith(
               `threat_models/${testThreatModel1.id}/documents/${documentId}`,
               documentData,
-              undefined,
+
               3,
             );
             expect(result).toEqual(expectedDocument);
@@ -1906,7 +1906,7 @@ describe('ThreatModelService', () => {
                 {
                   name: 'Updated',
                 },
-                undefined,
+
                 3,
               );
               resolve();
@@ -2173,7 +2173,7 @@ describe('ThreatModelService', () => {
               expect(apiService.put).toHaveBeenCalledWith(
                 `threat_models/${tmId}/diagrams/${diagramId}`,
                 { name: 'Replaced' },
-                undefined,
+
                 '*',
               );
               resolve();
@@ -2524,7 +2524,7 @@ describe('ThreatModelService', () => {
                 {
                   name: 'Updated',
                 },
-                undefined,
+
                 3,
               );
               resolve();

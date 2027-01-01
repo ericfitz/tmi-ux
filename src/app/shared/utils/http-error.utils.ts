@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { EMPTY, MonoTypeOperatorFunction, catchError, throwError } from 'rxjs';
 
 /**
  * Extract a human-readable error message from any error type.
@@ -29,6 +30,13 @@ export class LoadLatestError extends Error {
   constructor() {
     super('Not saved: the user chose to load the latest version');
   }
+}
+
+/** For callers that reload in any case: complete instead of failing with LoadLatestError. */
+export function completeOnLoadLatest<T>(): MonoTypeOperatorFunction<T> {
+  return catchError((error: unknown) =>
+    error instanceof LoadLatestError ? EMPTY : throwError(() => error),
+  );
 }
 
 /** The user already knows: 400 (dialog), 403 (page) or a version conflict; a second message is noise. */

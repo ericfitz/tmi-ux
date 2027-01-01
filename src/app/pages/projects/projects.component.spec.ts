@@ -12,7 +12,7 @@ import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { of, Subject, throwError } from 'rxjs';
+import { of, Subject, EMPTY } from 'rxjs';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { PageEvent } from '@angular/material/paginator';
 
@@ -28,7 +28,6 @@ import { ResponsiblePartiesDialogComponent } from '@app/shared/components/respon
 import { RelatedProjectsDialogComponent } from '@app/shared/components/related-projects-dialog/related-projects-dialog.component';
 import { MetadataDialogComponent } from '@app/pages/tm/components/metadata-dialog/metadata-dialog.component';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../testing/mocks';
-import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 // ---------------------------------------------------------------------------
 // Mock interfaces
@@ -615,7 +614,7 @@ describe('ProjectsComponent', () => {
     it('reloads the list when the user wants the metadata that someone else saved', () => {
       const { afterClosed$, dialogRef } = createDialogRef<unknown[]>();
       mockDialog.open.mockReturnValue(dialogRef);
-      mockProjectService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+      mockProjectService.patch.mockReturnValue(EMPTY);
 
       component.onMetadata(mockProjectListItem);
       mockProjectService.list.mockClear();

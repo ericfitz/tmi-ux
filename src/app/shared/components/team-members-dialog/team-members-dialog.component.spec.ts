@@ -9,12 +9,11 @@ import {
   createEnvironmentInjector,
   runInInjectionContext,
 } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError, EMPTY } from 'rxjs';
 import type { TranslocoService } from '@jsverse/transloco';
 
 import { TeamMembersDialogComponent, TeamMembersDialogData } from './team-members-dialog.component';
 import type { Team, TeamMember } from '@app/types/team.types';
-import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 describe('TeamMembersDialogComponent', () => {
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
@@ -147,7 +146,7 @@ describe('TeamMembersDialogComponent', () => {
     });
 
     it('closes, so that the list reloads, when the user wants the newer version', () => {
-      mockTeamService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+      mockTeamService.patch.mockReturnValue(EMPTY);
       const component = build({ team: makeTeam() });
       component.dirty = true;
 

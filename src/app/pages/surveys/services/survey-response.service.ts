@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { catchError, map, tap, timeout } from 'rxjs/operators';
+import { catchError, map, tap } from 'rxjs/operators';
 import { ApiService } from '@app/core/services/api.service';
 import { LoggerService } from '@app/core/services/logger.service';
 import { buildHttpParams } from '@app/shared/utils/http-params.util';
@@ -16,8 +16,6 @@ import {
   ResponseStatus,
   DraftLinks,
 } from '@app/types/survey.types';
-
-const DRAFT_SAVE_TIMEOUT_MS = 45000;
 
 /**
  * Service for managing survey responses
@@ -166,15 +164,11 @@ export class SurveyResponseService {
     };
     return this.apiService
       .saveVersioned(version, ifMatch =>
-        this.apiService
-          .put<SurveyResponse>(
-            `intake/survey_responses/${responseId}`,
-            request as unknown as Record<string, unknown>,
-            undefined,
-            ifMatch,
-          )
-          // Later saves wait for this one, so it must not hang
-          .pipe(timeout(DRAFT_SAVE_TIMEOUT_MS)),
+        this.apiService.put<SurveyResponse>(
+          `intake/survey_responses/${responseId}`,
+          request as unknown as Record<string, unknown>,
+          ifMatch,
+        ),
       )
       .pipe(
         tap(response => {

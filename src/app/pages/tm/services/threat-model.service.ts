@@ -1041,7 +1041,6 @@ export class ThreatModelService implements OnDestroy {
         this.apiService.put<Threat>(
           `threat_models/${threatModelId}/threats/${threatId}`,
           threat as Record<string, unknown>,
-          undefined,
           ifMatch,
         ),
       )
@@ -1117,7 +1116,6 @@ export class ThreatModelService implements OnDestroy {
         this.apiService.put<TMDocument>(
           `threat_models/${threatModelId}/documents/${documentId}`,
           document as Record<string, unknown>,
-          undefined,
           ifMatch,
         ),
       )
@@ -1268,7 +1266,6 @@ export class ThreatModelService implements OnDestroy {
       .put<Diagram>(
         `threat_models/${threatModelId}/diagrams/${diagramId}`,
         body as Record<string, unknown>,
-        undefined,
         // The import created this diagram a moment ago
         '*',
       )
@@ -1834,7 +1831,6 @@ export class ThreatModelService implements OnDestroy {
         this.apiService.put<Asset>(
           `threat_models/${threatModelId}/assets/${assetId}`,
           asset as Record<string, unknown>,
-          undefined,
           ifMatch,
         ),
       )

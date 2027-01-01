@@ -21,6 +21,7 @@ import {
   TeamProjectNoteInput,
   ListTeamNotesResponse,
 } from '@app/types/team.types';
+import { completeOnLoadLatest } from '@app/shared/utils/http-error.utils';
 
 /**
  * Service for full team CRUD operations via non-admin API endpoints
@@ -88,7 +89,8 @@ export class TeamService {
    * Patch a team (partial update using JSON Patch operations)
    * @param id Team ID
    * @param changes Partial team changes to apply as JSON Patch replace operations
-   * @param version Version the changes are based on
+   * @param version Version the changes are based on. Completes without a value if the user
+   *   wants the newer version instead
    */
   patch(id: string, changes: TeamPatch, version: number | undefined): Observable<Team> {
     const operations = (Object.entries(changes) as [string, TeamPatch[keyof TeamPatch]][]).map(
@@ -103,6 +105,7 @@ export class TeamService {
         this.apiService.patch<Team>(`teams/${id}`, operations, undefined, ifMatch),
       )
       .pipe(
+        completeOnLoadLatest(),
         tap(result => this.logger.info('Team patched', { id: result.id })),
         catchError(error => {
           this.logger.error('Failed to patch team', error);

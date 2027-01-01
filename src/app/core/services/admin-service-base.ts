@@ -121,13 +121,11 @@ export abstract class AdminServiceBase<T, F extends object = object> {
    * Partially update an existing item with JSON Patch operations.
    * @param id The item's ID
    * @param operations JSON Patch operations (application/json-patch+json)
-   * @param refreshAfter Whether to refresh the list after the update (default: true)
    * @param ifMatch Version check, for the endpoints that have one
    */
   protected patchItem(
     id: string,
     operations: JsonPatchOperation[],
-    refreshAfter = true,
     ifMatch?: IfMatch,
   ): Observable<T> {
     return this.apiService
@@ -137,9 +135,7 @@ export abstract class AdminServiceBase<T, F extends object = object> {
           this.logger.info(`${this.capitalize(this.config.entityName)} updated`, {
             id: this.getItemId(item),
           });
-          if (refreshAfter) {
-            this.refreshList();
-          }
+          this.refreshList();
         }),
         catchError(error => {
           this.logger.error(`Failed to update ${this.config.entityName}`, error);

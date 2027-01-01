@@ -11,14 +11,13 @@ import {
 } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import type { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
-import { of, throwError } from 'rxjs';
+import { of, throwError, EMPTY } from 'rxjs';
 
 import {
   RelatedTeamsDialogComponent,
   RelatedTeamsDialogData,
 } from './related-teams-dialog.component';
 import type { Team, RelatedTeam, TeamListItem } from '@app/types/team.types';
-import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 describe('RelatedTeamsDialogComponent', () => {
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
@@ -186,7 +185,7 @@ describe('RelatedTeamsDialogComponent', () => {
     });
 
     it('closes, so that the list reloads, when the user wants the newer version', () => {
-      mockTeamService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+      mockTeamService.patch.mockReturnValue(EMPTY);
       const component = build({ team: makeTeam() });
       component.dirty = true;
 

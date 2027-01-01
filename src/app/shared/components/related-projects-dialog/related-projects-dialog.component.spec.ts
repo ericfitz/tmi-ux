@@ -11,14 +11,13 @@ import {
 } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import type { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
-import { of, throwError } from 'rxjs';
+import { of, throwError, EMPTY } from 'rxjs';
 
 import {
   RelatedProjectsDialogComponent,
   RelatedProjectsDialogData,
 } from './related-projects-dialog.component';
 import type { Project, RelatedProject, ProjectListItem } from '@app/types/project.types';
-import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 describe('RelatedProjectsDialogComponent', () => {
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
@@ -188,7 +187,7 @@ describe('RelatedProjectsDialogComponent', () => {
     });
 
     it('closes, so that the list reloads, when the user wants the newer version', () => {
-      mockProjectService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+      mockProjectService.patch.mockReturnValue(EMPTY);
       const component = build({ project: makeProject() });
       component.dirty = true;
 
