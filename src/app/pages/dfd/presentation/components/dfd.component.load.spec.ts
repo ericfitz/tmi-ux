@@ -81,7 +81,11 @@ describe('DfdComponent when the diagram does not load', () => {
     });
     orchestrator.initialize.mockReturnValue(of(true));
     Object.assign(component, {
-      collaborationService: { isCollaborating$: new Subject(), leftActiveSession$: new Subject() },
+      collaborationService: {
+        isCollaborating$: new Subject(),
+        leavingSession$: new Subject(),
+        leftActiveSession$: new Subject(),
+      },
       appPersistenceCoordinator: { saveStatus$: new Subject() },
       _subscriptions: new Subscription(),
       setupContextMenuHandlers: vi.fn(),
@@ -118,7 +122,6 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       disableAutoSave: vi.fn(),
       enableAutoSave: vi.fn(),
       reload: vi.fn(() => of(true)),
-      loadDiagram: vi.fn(() => new Subject()),
       cellsLoaded$: new Subject(),
       saveRefused$: new Subject<void>(),
       saveConflict$: new Subject(),
@@ -128,6 +131,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
     };
     const collaborationService = {
       isCollaborating$: new Subject<boolean>(),
+      leavingSession$: new Subject<void>(),
       leftActiveSession$: new Subject<void>(),
       checkForExistingSession: vi.fn<() => Observable<object | null>>(() => of({})),
       joinCollaboration: vi.fn(() => of(true)),
@@ -218,10 +222,10 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
   it('loads the stored diagram when the user leaves before the session has sent it (#1130)', () => {
     vi.useFakeTimers();
     const { component, orchestrator, collaborationService } = setup('writer', true);
-    expect(orchestrator.loadDiagram).not.toHaveBeenCalled();
+    expect(orchestrator.reload).not.toHaveBeenCalled();
 
     collaborationService.leftActiveSession$.next();
-    expect(orchestrator.loadDiagram).toHaveBeenCalledExactlyOnceWith('diagram', true);
+    expect(orchestrator.reload).toHaveBeenCalledTimes(1);
     expect(component.isReadOnlyMode).toBe(true);
   });
 
@@ -231,7 +235,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
 
     orchestrator.cellsLoaded$.next('loaded');
     collaborationService.leftActiveSession$.next();
-    expect(orchestrator.loadDiagram).not.toHaveBeenCalled();
+    expect(orchestrator.reload).not.toHaveBeenCalled();
   });
 
   it('loads it once when the connection fails, which is also reported as leaving (#1130)', () => {
@@ -244,7 +248,20 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
 
     collaborationService.leftActiveSession$.next();
     join$.error(new Error('no ticket'));
-    expect(orchestrator.loadDiagram).toHaveBeenCalledTimes(1);
+    expect(orchestrator.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks the editor while the session closes (#1157)', () => {
+    vi.useFakeTimers();
+    const { component, collaborationService } = setup();
+
+    collaborationService.leavingSession$.next();
+    expect(component.isReadOnlyMode).toBe(true);
+
+    collaborationService.checkForExistingSession.mockReturnValue(of(null));
+    collaborationService.leftActiveSession$.next();
+    vi.advanceTimersByTime(0);
+    expect(component.isReadOnlyMode).toBe(false);
   });
 
   it('says so when a save is refused, and rejoins the session', () => {

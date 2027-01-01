@@ -14,7 +14,7 @@
 import '@angular/compiler';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
 import { Subject, of, throwError } from 'rxjs';
-import { AppDiagramResyncService } from './app-diagram-resync.service';
+import { AppDiagramResyncService, type ResyncResult } from './app-diagram-resync.service';
 import {
   createMockLogger,
   createMockAppStateService,
@@ -177,6 +177,22 @@ describe('AppDiagramResyncService', () => {
 
       // Should fetch only once
       expect(mockThreatModelService.getDiagramById).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a reload under way once a session has sent its diagram', async () => {
+      service.initialize('diagram-1', 'tm-1', mockGraph, mockX6GraphAdapter);
+      const completed: ResyncResult[] = [];
+      service.resyncCompleted$.subscribe(result => completed.push(result));
+
+      service.supersedeResync();
+      expect(completed).toHaveLength(0);
+
+      service.triggerResync();
+      service.supersedeResync();
+      await vi.advanceTimersByTimeAsync(20000);
+
+      expect(mockThreatModelService.getDiagramById).not.toHaveBeenCalled();
+      expect(completed).toEqual([{ success: true, timestamp: expect.any(Number) }]);
     });
 
     it('should restart debounce timer on new trigger', async () => {

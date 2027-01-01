@@ -1409,6 +1409,7 @@
       "loadLatest": "Neueste Version laden",
       "message": "Jemand anderes hat während Ihrer Bearbeitung eine neuere Version gespeichert, daher wurden Ihre letzten Änderungen nicht gespeichert.",
       "overwrite": "Mit meiner Version überschreiben",
+      "overwriteFailed": "Ihre Version des Diagramms konnte nicht gespeichert werden. Versuchen Sie es erneut oder verwerfen Sie Ihre Änderungen.",
       "title": "Dieses Diagramm wurde geändert"
     },
     "showDiagramDetails": "Diagrammdetails anzeigen",

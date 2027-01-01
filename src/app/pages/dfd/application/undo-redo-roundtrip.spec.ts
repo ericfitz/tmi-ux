@@ -245,6 +245,7 @@ describe('undo/redo round trip', () => {
       partialMock<AppDiagramResyncService>({
         initialize: vi.fn(),
         resyncCompleted$: new Subject(),
+        supersedeResync: vi.fn(),
       }),
       partialMock<AppOperationRejectionHandler>({ initialize: vi.fn() }),
       new AppPendingSavesService(),

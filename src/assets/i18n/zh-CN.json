@@ -1407,6 +1407,7 @@
       "loadLatest": "加载最新版本",
       "message": "在您编辑期间，其他人保存了更新的版本，因此您的最新更改未保存。",
       "overwrite": "用我的版本覆盖",
+      "overwriteFailed": "无法保存您的图表版本。请重试，或放弃您的更改。",
       "title": "此图表已更改"
     },
     "showDiagramDetails": "显示图表详细信息",

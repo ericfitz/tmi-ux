@@ -1411,6 +1411,7 @@
       "loadLatest": "Cargar la versión más reciente",
       "message": "Otra persona guardó una versión más reciente mientras usted editaba, por lo que sus últimos cambios no se guardaron.",
       "overwrite": "Sobrescribir con la mía",
+      "overwriteFailed": "No se pudo guardar su versión del diagrama. Inténtelo de nuevo o descarte sus cambios.",
       "title": "Este diagrama ha cambiado"
     },
     "showDiagramDetails": "Mostrar detalles del diagrama",

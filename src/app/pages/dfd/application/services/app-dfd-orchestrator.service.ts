@@ -910,6 +910,11 @@ export class AppDfdOrchestrator implements OnDestroy {
     return this._saveConflict$.asObservable();
   }
 
+  /** Use this thumbnail if the user overwrites the stored diagram after leaving the editor. */
+  keepThumbnailForOverwrite(svg: string): void {
+    this._refusedImage = { svg };
+  }
+
   /** Save the canvas over whatever is stored, after a conflict. */
   overwriteStoredDiagram(): Observable<boolean> {
     this._baseVersion = '*';
@@ -931,8 +936,24 @@ export class AppDfdOrchestrator implements OnDestroy {
     return result$.asObservable();
   }
 
-  /** Reload the diagram from the server through the resync; emits whether it succeeded. */
+  /** Emits once, when no save is waiting or in flight, whether the canvas is stored. */
+  whenSettled(): Observable<boolean> {
+    return this._whenSaved().pipe(map(() => !this._state$.value.hasUnsavedChanges));
+  }
+
+  private _whenSaved(): Observable<unknown> {
+    return this._initParams ? this.appPendingSaves.whenSaved(this._initParams.diagramId) : of(null);
+  }
+
+  /**
+   * Reload the diagram from the server through the resync; emits whether it succeeded.
+   * Waits for saves in flight: the answer could otherwise be older than what they store.
+   */
   reload(): Observable<boolean> {
+    return this._whenSaved().pipe(switchMap(() => this._resync()));
+  }
+
+  private _resync(): Observable<boolean> {
     return new Observable<boolean>(subscriber => {
       const subscription = this.appDiagramResyncService.resyncCompleted$
         .pipe(
@@ -1397,6 +1418,7 @@ export class AppDfdOrchestrator implements OnDestroy {
         source: 'collaboration-sync', // Mark source for logging
       },
     );
+    this.appDiagramResyncService.supersedeResync();
 
     // Update the state store with the server's update vector (if provided)
     if (event.update_vector !== null && event.update_vector !== undefined) {
@@ -1496,11 +1518,11 @@ export class AppDfdOrchestrator implements OnDestroy {
     return typeMap[operation.type] || 'change-properties';
   }
 
-  private _triggerAutoSave(retryOnFailure = true): void {
+  private _triggerAutoSave(retryOnFailure = true, imageData?: SaveOperation['imageData']): void {
     if (!this._autoSaveEnabled) {
       return;
     }
-    this._requestSave('auto', { retryOnFailure });
+    this._requestSave('auto', { retryOnFailure, imageData });
   }
 
   /**
@@ -1663,7 +1685,7 @@ export class AppDfdOrchestrator implements OnDestroy {
         !this.appHistoryService.isGestureActive &&
         !this.collaborationService.isCollaborating()
       ) {
-        this._triggerAutoSave(false);
+        this._triggerAutoSave(false, save.operation.imageData);
       }
     }, AUTO_SAVE_RETRY_DELAY_MS);
   }

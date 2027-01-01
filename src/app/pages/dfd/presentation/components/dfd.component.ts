@@ -28,6 +28,7 @@ import {
 } from '@angular/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -176,6 +177,7 @@ const SESSION_CHECK_INTERVAL_MS = 15000;
     ...COMMON_IMPORTS,
     ...CORE_MATERIAL_IMPORTS,
     ...FEEDBACK_MATERIAL_IMPORTS,
+    MatProgressBarModule,
     MatCheckboxModule,
     MatMenuModule,
     MatTooltipModule,
@@ -282,6 +284,9 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   /** The dialog of a save conflict the user has not resolved yet. */
   private _saveConflict: ConfirmActionDialogData | null = null;
   private _destroyed = false;
+  private _leavingSession = false;
+  /** Set while "Load latest version" replaces the canvas. */
+  loadingLatest = false;
 
   // Undo/redo state properties
   canUndo = false;
@@ -578,7 +583,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                     // in setupOrchestratorSubscriptions()
 
                     // Note: The diagram will be loaded automatically when the server sends
-                    // a diagram_state_sync message. We must NOT call loadDiagramData() here
+                    // a diagram_state_sync message. We must NOT load it here
                     // to avoid duplicate cell creation.
                   } else {
                     this.logger.error('Failed to join collaboration session');
@@ -594,7 +599,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           }
           // Note: For normal flow (not joinCollaboration), the orchestrator's initialize()
           // method already loads the diagram via _continueInitialization() -> load()
-          // so we don't need to call loadDiagramData() here to avoid double-loading
+          // so we don't need to load it here
         } else {
           this._handleCellsLoaded('failed');
         }
@@ -625,7 +630,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this._destroyed = true;
     // An open conflict dialog stays, and there is no editor left to load into
-    if (this._saveConflict) this._saveConflict.cancelLabel = 'editor.saveConflict.discard';
+    if (this._saveConflict) {
+      this._saveConflict.cancelLabel = 'editor.saveConflict.discard';
+      // The canvas cannot be captured any more once the user has chosen to overwrite
+      void this._captureDiagramSvgThumbnail().then(svg => {
+        if (svg) this.appDfdOrchestrator.keepThumbnailForOverwrite(svg);
+      });
+    }
 
     this._graphResizeObserver?.disconnect();
     this._graphResizeObserver = null;
@@ -667,7 +678,15 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     );
 
     this._subscriptions.add(
+      // An edit made while the session closes would reach neither the session nor the server
+      this.collaborationService.leavingSession$.subscribe(() => {
+        this._leavingSession = true;
+        this._applyMayEdit();
+      }),
+    );
+    this._subscriptions.add(
       this.collaborationService.leftActiveSession$.subscribe(() => {
+        this._leavingSession = false;
         this._enterSessionElsewhere(false);
         this._loadWithoutSession();
       }),
@@ -926,7 +945,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       this.threatModelPermission !== 'reader' &&
       this._loadProblem === null &&
       this.sessionElsewhere === null &&
-      this._saveConflict === null
+      this._saveConflict === null &&
+      !this._leavingSession
     );
   }
 
@@ -986,7 +1006,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           this.collaborationService.checkForExistingSession().pipe(
             // Not knowing is not the same as ended
             catchError(() => EMPTY),
-            switchMap(session => (session ? EMPTY : this.appDfdOrchestrator.reload())),
+            switchMap(session => {
+              if (session) return EMPTY;
+              // The canvas holds the changes that the open dialog offers to keep
+              return this._saveConflict ? of(true) : this.appDfdOrchestrator.reload();
+            }),
           ),
         ),
         filter(reloaded => reloaded),
@@ -1037,12 +1061,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /** The stored diagram is newer than the canvas: stop editing and ask what to keep. */
-  private _handleSaveConflict(): void {
+  private _handleSaveConflict(message = 'editor.saveConflict.message'): void {
     if (this._saveConflict) return;
     const left = this._destroyed;
     this._saveConflict = {
       title: 'editor.saveConflict.title',
-      message: 'editor.saveConflict.message',
+      message,
       confirmLabel: 'editor.saveConflict.overwrite',
       cancelLabel: left ? 'editor.saveConflict.discard' : 'editor.saveConflict.loadLatest',
     };
@@ -1059,7 +1083,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       )
       .afterClosed()
       .subscribe(result => {
-        if (result?.confirmed) {
+        if (!result) {
+          // Closed without a choice, as a change of the text direction does
+          this._askAboutSaveConflict(data);
+        } else if (result.confirmed) {
           this._overwriteStoredDiagram();
         } else if (!this._destroyed) {
           this._loadLatestDiagram(data);
@@ -1069,10 +1096,14 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Replace the canvas with the stored diagram; ask again if it does not load. */
   private _loadLatestDiagram(data: ConfirmActionDialogData): void {
+    this.loadingLatest = true;
+    this.cdr.detectChanges();
     this.appDfdOrchestrator
       .reload()
       .pipe(takeUntil(this._destroy$))
       .subscribe(reloaded => {
+        this.loadingLatest = false;
+        this.cdr.detectChanges();
         if (!reloaded) {
           this._askAboutSaveConflict(data);
           return;
@@ -1088,7 +1119,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this._destroyed) this._applyMayEdit();
     // Without the editor, nothing but the dialog would tell the user of a failure
     const askAgain = (): void => {
-      if (this._destroyed) this._handleSaveConflict();
+      if (!this._destroyed) return;
+      // The save made on leaving may still store the canvas
+      this.appDfdOrchestrator.whenSettled().subscribe(stored => {
+        if (!stored) this._handleSaveConflict('editor.saveConflict.overwriteFailed');
+      });
     };
     this.appDfdOrchestrator.overwriteStoredDiagram().subscribe({
       next: saved => {
@@ -1107,47 +1142,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     // A failed connection reports both as leaving and as an error
     this._awaitingSessionDiagram = false;
     this.logger.info('Falling back to non-collaborative load via REST API');
-    this.loadDiagramData(this.dfdId);
-  }
-
-  private loadDiagramData(dfdId: string): void {
-    // Use AppDfdOrchestrator to load diagram
-    // Forced: what was drawn while waiting for the session could not be saved
-    const loaded$ = this.appDfdOrchestrator
-      .loadDiagram(dfdId, true)
-      .pipe(takeUntil(this._destroy$));
-    loaded$.subscribe({
-      next: result => {
-        if (result.success) {
-          this.logger.debugComponent(
-            'DfdComponent',
-            'Diagram loaded successfully via AppDfdOrchestrator',
-          );
-
-          // Clear selection and clipboard after successful diagram load
-          // Note: History is already cleared by AppDiagramLoadingService before re-enabling history recording
-          const graphAdapter = this.dfdInfrastructure.graphAdapter;
-          if (graphAdapter) {
-            // Clear selection
-            const graph = this.appDfdOrchestrator.getGraph;
-            if (graph) {
-              graph.unselect(graph.getSelectedCells());
-              this.logger.debugComponent('DfdComponent', 'Cleared selection after diagram load');
-            }
-
-            // Clear clipboard
-            graphAdapter.clearClipboard();
-            this.logger.debugComponent('DfdComponent', 'Cleared clipboard after diagram load');
-          }
-        } else {
-          this._handleCellsLoaded('failed');
-        }
-      },
-      error: error => {
-        this.logger.error('Error loading diagram', { error });
-        this._handleCellsLoaded('failed');
-      },
-    });
+    // What was drawn while waiting for the session is lost: it could not be saved
+    this.appDfdOrchestrator
+      .reload()
+      .pipe(takeUntil(this._destroy$))
+      .subscribe(loaded => {
+        if (!loaded) this._handleCellsLoaded('failed');
+      });
   }
 
   // Toolbar Methods - Using AppDfdOrchestrator
@@ -1476,6 +1477,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Record what the checkbox now shows, so a failed save can put it back
     const previous = this.includeInReport;
+    this.appDfdOrchestrator.updateDiagramMetadata({ includeInReport: event.checked });
     this.includeInReport = event.checked;
 
     this.appDfdOrchestrator
@@ -1498,6 +1500,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             'Failed to update diagram include_in_report',
             error,
           );
+          this.appDfdOrchestrator.updateDiagramMetadata({ includeInReport: previous });
           this.includeInReport = previous;
           this.cdr.detectChanges();
         },
@@ -1511,6 +1514,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Record what the checkbox now shows, so a failed save can put it back
     const previous = this.timmyEnabled;
+    this.appDfdOrchestrator.updateDiagramMetadata({ timmyEnabled: event.checked });
     this.timmyEnabled = event.checked;
 
     this.appDfdOrchestrator
@@ -1533,6 +1537,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             'Failed to update diagram timmy_enabled',
             error,
           );
+          this.appDfdOrchestrator.updateDiagramMetadata({ timmyEnabled: previous });
           this.timmyEnabled = previous;
           this.cdr.detectChanges();
         },

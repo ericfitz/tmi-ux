@@ -1411,6 +1411,7 @@
       "loadLatest": "Charger la dernière version",
       "message": "Une autre personne a enregistré une version plus récente pendant que vous modifiiez le diagramme ; vos dernières modifications n'ont donc pas été enregistrées.",
       "overwrite": "Écraser avec la mienne",
+      "overwriteFailed": "Votre version du diagramme n'a pas pu être enregistrée. Réessayez ou abandonnez vos modifications.",
       "title": "Ce diagramme a changé"
     },
     "showDiagramDetails": "Afficher les détails du diagramme",
