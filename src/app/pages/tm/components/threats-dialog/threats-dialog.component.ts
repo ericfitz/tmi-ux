@@ -122,12 +122,6 @@ export class ThreatsDialogComponent implements OnInit {
       .pipe(take(1))
       .subscribe({
         next: threatModel => {
-          if (!threatModel) {
-            this.logger.error('Threat model not found for edit', { id: this.data.threatModelId });
-            this.showError('threatEditor.openFailed');
-            return;
-          }
-
           const currentFrameworkName = threatModel.threat_model_framework;
 
           // Load frameworks to find the matching one

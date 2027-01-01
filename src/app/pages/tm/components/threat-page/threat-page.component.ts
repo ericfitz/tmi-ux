@@ -519,16 +519,17 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       .getDiagramById(this.threatModelId, diagramId)
       .pipe(this.untilDestroyed())
       .subscribe({
-        next: (diagram: Diagram | undefined) => {
+        next: (diagram: Diagram) => {
           this.isLoadingCells = false;
-          this.loadedDiagram = diagram ?? null;
+          this.loadedDiagram = diagram;
           const diagramForExtract: ThreatModel = {
             ...(this.threatModel as ThreatModel),
-            diagrams: diagram ? [diagram] : [],
+            diagrams: [diagram],
           };
-          const cellData = diagram
-            ? this.cellDataExtractionService.extractFromThreatModel(diagramForExtract, diagram.id)
-            : { diagrams: [], cells: [] };
+          const cellData = this.cellDataExtractionService.extractFromThreatModel(
+            diagramForExtract,
+            diagram.id,
+          );
           this.cellOptions = [notAssociatedOption, ...cellData.cells];
           this.selectedDiagramHasNoCells = cellData.cells.length === 0;
           this.keepSelectedCellListed();

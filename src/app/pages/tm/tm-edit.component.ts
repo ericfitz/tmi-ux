@@ -29,7 +29,6 @@ import { Observable, Subscription, Subject } from 'rxjs';
 import { debounceTime, filter, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { LanguageService } from '../../i18n/language.service';
 import { LoggerService } from '../../core/services/logger.service';
-import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
 import { NotificationService } from '../../shared/services/notification.service';
 import { SvgCacheService } from './services/svg-cache.service';
 import { BrandingConfigService } from '../../core/services/branding-config.service';
@@ -1017,12 +1016,11 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           this.updateFrameworkControlState();
         },
         error: error => {
-          this.logger.error('Failed to create threat', error);
-          if (isReportedByApiService(error)) return;
-          this.snackBar.open(
-            this.transloco.translate('threatEditor.saveFailed'),
-            this.transloco.translate('common.close'),
-            { duration: 5000 },
+          this.notificationService.showRequestFailed(
+            'save',
+            'common.objectTypes.threat',
+            'Failed to create threat',
+            error,
           );
         },
       }),

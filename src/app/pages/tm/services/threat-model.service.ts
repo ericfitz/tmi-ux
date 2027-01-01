@@ -19,16 +19,7 @@
 
 import { Injectable, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Observable,
-  of,
-  BehaviorSubject,
-  MonoTypeOperatorFunction,
-  throwError,
-  timer,
-  forkJoin,
-  EMPTY,
-} from 'rxjs';
+import { Observable, of, MonoTypeOperatorFunction, throwError, timer, forkJoin, EMPTY } from 'rxjs';
 import {
   catchError,
   switchMap,
@@ -49,7 +40,6 @@ import {
   Metadata,
   Threat,
 } from '../models/threat-model.model';
-import { TMListItem } from '../models/tm-list-item.model';
 import { Diagram, Cell } from '../models/diagram.model';
 import {
   ListThreatModelsResponse,
@@ -182,9 +172,7 @@ export interface ThreatListParams {
   providedIn: 'root',
 })
 export class ThreatModelService implements OnDestroy {
-  private _threatModelList: TMListItem[] = [];
   private _cachedThreatModels = new Map<string, ThreatModel>();
-  private _threatModelListSubject = new BehaviorSubject<TMListItem[]>([]);
 
   constructor(
     private apiService: ApiService,
@@ -227,36 +215,11 @@ export class ThreatModelService implements OnDestroy {
     }
 
     return this.apiService.get<ListThreatModelsResponse>('threat_models', params).pipe(
-      tap(response => {
-        // Update internal cache with fetched items
-        const threatModelList = response.threat_models || [];
-        this._threatModelList = threatModelList;
-        this._threatModelListSubject.next(threatModelList);
-      }),
       catchError(error => {
         this.logger.error('Error fetching threat model list', error);
         throw error;
       }),
     );
-  }
-
-  /**
-   * Get threat model list items (lightweight data for dashboard)
-   * Always fetches fresh data from API to minimize stale data issues
-   * @deprecated Use fetchThreatModels() for pagination support
-   */
-  getThreatModelList(_forceRefresh: boolean = false): Observable<TMListItem[]> {
-    // Trigger a fetch and update the internal subject
-    this.fetchThreatModels().subscribe({ error: () => undefined }); // already logged
-    // Return the reactive subject for backward compatibility
-    return this._threatModelListSubject.asObservable();
-  }
-
-  /**
-   * Force refresh the threat model list from the API
-   */
-  refreshThreatModelList(): void {
-    this.fetchThreatModels().subscribe({ error: () => undefined }); // already logged
   }
 
   /**
@@ -493,54 +456,6 @@ export class ThreatModelService implements OnDestroy {
   }
 
   /**
-   * Get basic threat model info (name, id, etc.) without loading full data
-   * This is more efficient than getThreatModelById when you only need basic info
-   */
-  // Note: This method is currently unused but kept for potential future use
-  getThreatModelBasicInfo(
-    threatModelId: string,
-  ): Observable<
-    | Pick<ThreatModel, 'id' | 'name' | 'description' | 'owner' | 'created_at' | 'modified_at'>
-    | undefined
-  > {
-    // For real API, we could use a dedicated lightweight endpoint if available
-    // For now, fall back to the list endpoint and find the specific threat model
-    return this.getThreatModelList().pipe(
-      map(threatModels => {
-        const listItem = threatModels.find(tm => tm.id === threatModelId);
-        if (!listItem) {
-          return undefined;
-        }
-        return {
-          id: listItem.id,
-          name: listItem.name,
-          description: listItem.description,
-          owner: listItem.owner,
-          created_at: listItem.created_at,
-          modified_at: listItem.modified_at,
-        };
-      }),
-      catchError(error => {
-        this.logger.error(`Error getting basic info for threat model ID: ${threatModelId}`, error);
-        // Fallback to full getThreatModelById if list approach fails
-        return this.getThreatModelById(threatModelId).pipe(
-          map(threatModel => {
-            if (!threatModel) return undefined;
-            return {
-              id: threatModel.id,
-              name: threatModel.name,
-              description: threatModel.description,
-              owner: threatModel.owner,
-              created_at: threatModel.created_at,
-              modified_at: threatModel.modified_at,
-            };
-          }),
-        );
-      }),
-    );
-  }
-
-  /**
    * Get diagrams for a threat model with optional pagination
    */
   getDiagramsForThreatModel(
@@ -713,18 +628,12 @@ export class ThreatModelService implements OnDestroy {
             newThreatModel.owner,
           );
 
-          // Add the new threat model to the list cache and notify subscribers
-          const listItem = this.convertToListItem(newThreatModel);
-          this._threatModelList.push(listItem);
-          this._threatModelListSubject.next([...this._threatModelList]);
-
           // Cache the full model
           this._cachedThreatModels.set(newThreatModel.id, newThreatModel);
 
           // this.logger.debugComponent('ThreatModelService', 'Added new threat model to cache', {
           // id: newThreatModel.id,
           // name: newThreatModel.name,
-          // totalInList: this._threatModelList.length,
           // });
         }
       }),
@@ -979,13 +888,6 @@ export class ThreatModelService implements OnDestroy {
         if (updatedModel) {
           this._cachedThreatModels.set(threatModelId, updatedModel);
 
-          // Update in list
-          const listIndex = this._threatModelList.findIndex(tm => tm.id === threatModelId);
-          if (listIndex !== -1) {
-            this._threatModelList[listIndex] = this.convertToListItem(updatedModel);
-            this._threatModelListSubject.next([...this._threatModelList]);
-          }
-
           // Notify authorization service if authorization was updated
           if (updates.authorization && updatedModel.authorization) {
             this.authorizationService.updateAuthorization(updatedModel.authorization);
@@ -1013,15 +915,12 @@ export class ThreatModelService implements OnDestroy {
     // );
     return this.apiService.delete<void>(`threat_models/${id}`).pipe(
       tap(() => {
-        // Successful delete (204 No Content) - remove from local cache and notify subscribers
-        this._threatModelList = this._threatModelList.filter(tm => tm.id !== id);
+        // Successful delete (204 No Content) - remove from local cache
         this._cachedThreatModels.delete(id);
-        this._threatModelListSubject.next([...this._threatModelList]);
         // this.logger.debugComponent(
         // 'ThreatModelService',
         // 'Updated threat model list after API deletion',
         // {
-        // remainingCount: this._threatModelList.length,
         // deletedId: id,
         // },
         // );
@@ -1984,35 +1883,7 @@ export class ThreatModelService implements OnDestroy {
    * Clean up resources when the service is destroyed
    */
   ngOnDestroy(): void {
-    this._threatModelListSubject.complete();
     this._cachedThreatModels.clear();
-  }
-
-  /**
-   * Convert a full ThreatModel to a TMListItem
-   * Note: TMListItem uses string for owner/created_by (email addresses),
-   * Both ThreatModel and TMListItem now use User objects for owner/created_by.
-   */
-  private convertToListItem(threatModel: ThreatModel): TMListItem {
-    return {
-      id: threatModel.id,
-      name: threatModel.name,
-      description: threatModel.description,
-      created_at: threatModel.created_at,
-      modified_at: threatModel.modified_at,
-      owner: threatModel.owner,
-      created_by: threatModel.created_by,
-      threat_model_framework: threatModel.threat_model_framework,
-      issue_uri: threatModel.issue_uri,
-      status: threatModel.status,
-      status_updated: threatModel.status_updated,
-      document_count: threatModel.documents?.length || 0,
-      repo_count: threatModel.repositories?.length || 0,
-      diagram_count: threatModel.diagrams?.length || 0,
-      threat_count: threatModel.threats?.length || 0,
-      asset_count: threatModel.assets?.length || 0,
-      note_count: threatModel.notes?.length || 0,
-    };
   }
 
   /**

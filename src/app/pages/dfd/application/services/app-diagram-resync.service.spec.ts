@@ -378,25 +378,6 @@ describe('AppDiagramResyncService', () => {
       service.initialize('diagram-1', 'tm-1', mockGraph, mockX6GraphAdapter);
     });
 
-    it('should handle diagram not found error', async () => {
-      mockThreatModelService.getDiagramById.mockReturnValue(of(null));
-
-      const completedEvents: any[] = [];
-      service.resyncCompleted$.subscribe(event => completedEvents.push(event));
-
-      service.triggerResync();
-      await vi.advanceTimersByTimeAsync(1000); // Initial debounce
-
-      // Need to advance timers for all retry attempts
-      await vi.advanceTimersByTimeAsync(2000); // Retry 1
-      await vi.advanceTimersByTimeAsync(4000); // Retry 2
-      await vi.advanceTimersByTimeAsync(8000); // Retry 3
-
-      expect(completedEvents).toHaveLength(1);
-      expect(completedEvents[0].success).toBe(false);
-      expect(completedEvents[0].error).toContain('Diagram diagram-1 not found');
-    });
-
     it('should handle server fetch error', async () => {
       const error = new Error('Network error');
       mockThreatModelService.getDiagramById.mockReturnValue(throwError(() => error));

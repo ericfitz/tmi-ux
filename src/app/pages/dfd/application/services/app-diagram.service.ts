@@ -86,14 +86,6 @@ export class AppDiagramService {
     // Load both diagram and threat model data to get diagram name and threat model name
     return this.threatModelService.getDiagramById(threatModelId, diagramId).pipe(
       switchMap(diagram => {
-        if (!diagram) {
-          this.logger.warn('Diagram not found', { diagramId, threatModelId });
-          return of({
-            success: false,
-            error: `Diagram with ID ${diagramId} not found`,
-          });
-        }
-
         // Also load threat model to get its name
         return this.threatModelService.getThreatModelById(threatModelId).pipe(
           catchError(() => of(undefined)), // only its name is needed; already logged

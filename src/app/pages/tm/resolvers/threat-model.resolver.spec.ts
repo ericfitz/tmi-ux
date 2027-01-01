@@ -234,30 +234,6 @@ describe('threatModelResolver', () => {
         });
       });
     });
-
-    it('should map null threat model to null', () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(of(null));
-      const route = createMockRoute('tm-123');
-      const state = createMockState('/threat-models/tm-123');
-
-      runInInjectionContext(envInjector, () => {
-        expectObservableResult(threatModelResolver(route, state)).subscribe(result => {
-          expect(result).toBeNull();
-        });
-      });
-    });
-
-    it('should map undefined threat model to null', () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(of(undefined));
-      const route = createMockRoute('tm-123');
-      const state = createMockState('/threat-models/tm-123');
-
-      runInInjectionContext(envInjector, () => {
-        expectObservableResult(threatModelResolver(route, state)).subscribe(result => {
-          expect(result).toBeNull();
-        });
-      });
-    });
   });
 
   describe('error handling', () => {

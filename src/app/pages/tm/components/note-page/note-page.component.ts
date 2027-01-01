@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -29,6 +30,7 @@ import {
 } from '@app/shared/imports';
 
 import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
+import { NotificationService } from '@app/shared/services/notification.service';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
@@ -138,6 +140,7 @@ export class NotePageComponent
     private threatModelService: ThreatModelService,
     private authorizationService: ThreatModelAuthorizationService,
     private addonService: AddonService,
+    private notificationService: NotificationService,
     @Optional() destroyRef?: DestroyRef,
     protected mermaidViewerService?: MermaidViewerService,
   ) {
@@ -194,17 +197,15 @@ export class NotePageComponent
           this.initializeAfterNoteLoaded();
         },
         error: (error: unknown) => {
-          this.logger.error('Failed to load note', error);
           // Not the cached list item: it has no content, and saving it would erase the note
-          if (!isReportedByApiService(error)) {
-            this.snackBar.open(
-              this.translocoService.translate('common.requestFailed.load', {
-                item: this.translocoService.translate<string>('common.objectTypes.note'),
-              }),
-              this.translocoService.translate('common.close'),
-              { duration: 5000 },
-            );
-          }
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.note',
+            'Failed to load note',
+            error,
+          );
+          // ApiService has opened the "unauthorized" page
+          if (error instanceof HttpErrorResponse && error.status === 403) return;
           void this.router.navigate(['/tm', this.threatModelId]);
         },
       });

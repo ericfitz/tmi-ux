@@ -548,13 +548,12 @@ export class ThreatEditorDialogComponent implements OnInit, OnDestroy, AfterView
     }
 
     return this.threatModelService.getDiagramById(this.data.threatModelId, diagramId).pipe(
-      map(diagram =>
-        diagram
-          ? this.cellDataExtractionService.extractFromThreatModel({
-              id: this.data.threatModelId,
-              diagrams: [diagram],
-            } as ThreatModel).cells
-          : [],
+      map(
+        diagram =>
+          this.cellDataExtractionService.extractFromThreatModel({
+            id: this.data.threatModelId,
+            diagrams: [diagram],
+          } as ThreatModel).cells,
       ),
       catchError(error => {
         this.logger.error('Failed to load diagram cells', error);

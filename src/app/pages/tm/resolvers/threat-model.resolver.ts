@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { ResolveFn, Router } from '@angular/router';
 import { Observable, of, EMPTY } from 'rxjs';
-import { map, catchError, tap } from 'rxjs/operators';
+import { catchError, tap } from 'rxjs/operators';
 import { ThreatModel } from '../models/threat-model.model';
 import { ThreatModelService } from '../services/threat-model.service';
 import { ThreatModelAuthorizationService } from '../services/threat-model-authorization.service';
@@ -57,17 +57,12 @@ export const threatModelResolver: ResolveFn<ThreatModel | null> = (
   // Load threat model with forced refresh to ensure fresh authorization data
   // Note: ThreatModelService.getThreatModelById() already calls setAuthorization internally
   return threatModelService.getThreatModelById(threatModelId, forceRefresh).pipe(
-    tap(threatModel => {
-      if (threatModel) {
-        // Log current user permission
-        const userPermission = authorizationService.getCurrentUserPermission();
-        logger.info('User permission determined', {
-          threatModelId: threatModel.id,
-          permission: userPermission,
-        });
-      }
-    }),
-    map(threatModel => threatModel || null),
+    tap(threatModel =>
+      logger.info('User permission determined', {
+        threatModelId: threatModel.id,
+        permission: authorizationService.getCurrentUserPermission(),
+      }),
+    ),
     catchError((error: unknown) => {
       // ApiService shows the "unauthorized" page on 403, and JwtInterceptor signs out on 401
       const status = error instanceof HttpErrorResponse ? error.status : undefined;

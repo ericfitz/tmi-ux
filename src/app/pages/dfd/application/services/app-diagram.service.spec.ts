@@ -160,21 +160,6 @@ describe('AppDiagramService', () => {
       expect(mockLogger.error).toHaveBeenCalled();
     });
 
-    it('should handle diagram not found', () => {
-      const diagramId = 'diagram-1';
-      const threatModelId = 'tm-1';
-
-      mockThreatModelService.getDiagramById.mockReturnValue(of(null));
-
-      const results: any[] = [];
-      service.loadDiagram(diagramId, threatModelId).subscribe(result => results.push(result));
-
-      expect(results).toHaveLength(1);
-      expect(results[0].success).toBe(false);
-      expect(results[0].error).toBe('Diagram with ID diagram-1 not found');
-      expect(mockLogger.warn).toHaveBeenCalled();
-    });
-
     it('should handle errors during loading', () => {
       const diagramId = 'diagram-1';
       const threatModelId = 'tm-1';

@@ -193,35 +193,6 @@ describe('ThreatModelService', () => {
       );
     });
 
-    it('should return threat model list from API', waitForAsync(() => {
-      return new Promise<void>((resolve, reject) => {
-        service.getThreatModelList().subscribe({
-          next: threatModelList => {
-            // Skip empty array emissions (BehaviorSubject initial value)
-            if (threatModelList.length === 0) {
-              return;
-            }
-
-            try {
-              expect(threatModelList.length).toBe(3);
-              expect(threatModelList[0].id).toBe(testThreatModel1.id);
-              expect(threatModelList[0].name).toBe(testThreatModel1.name);
-              expect(threatModelList[0].document_count).toBeDefined();
-              expect(threatModelList[0].diagram_count).toBeDefined();
-              expect(threatModelList[0].threat_count).toBeDefined();
-              expect(threatModelList[0].repo_count).toBeDefined();
-              resolve();
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
-          error: error => {
-            reject(error instanceof Error ? error : new Error(String(error)));
-          },
-        });
-      });
-    }));
-
     it('should return a specific threat model by ID from API', waitForAsync(() => {
       // Mock the API call for getting a specific threat model
       vi.mocked(apiService.get).mockReturnValue(of(testThreatModel1));
@@ -2299,71 +2270,6 @@ describe('ThreatModelService', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // getThreatModelBasicInfo — derives a lightweight projection from the list
-  // ---------------------------------------------------------------------------
-  describe('getThreatModelBasicInfo', () => {
-    it('returns a basic-info projection for a known threat model', () =>
-      new Promise<void>((resolve, reject) => {
-        const tm = testThreatModel1;
-        vi.mocked(apiService.get).mockReturnValue(
-          of({
-            threat_models: [
-              {
-                id: tm.id,
-                name: tm.name,
-                description: tm.description,
-                owner: tm.owner,
-                created_at: tm.created_at,
-                modified_at: tm.modified_at,
-              },
-            ],
-            total: 1,
-            limit: 100,
-            offset: 0,
-          }),
-        );
-
-        service.getThreatModelBasicInfo(tm.id).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({
-                id: tm.id,
-                name: tm.name,
-                description: tm.description,
-                owner: tm.owner,
-                created_at: tm.created_at,
-                modified_at: tm.modified_at,
-              });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-
-    it('returns undefined when the threat model is not in the list', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(
-          of({ threat_models: [], total: 0, limit: 100, offset: 0 }),
-        );
-
-        service.getThreatModelBasicInfo('does-not-exist').subscribe({
-          next: result => {
-            try {
-              expect(result).toBeUndefined();
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-  });
-
-  // ---------------------------------------------------------------------------
   // Collaboration session lifecycle
   // ---------------------------------------------------------------------------
   describe('Collaboration session methods', () => {
@@ -3280,16 +3186,6 @@ describe('ThreatModelService', () => {
             error: err => reject(err instanceof Error ? err : new Error(String(err))),
           });
       }));
-
-    it('refreshThreatModelList triggers a fetch', () => {
-      vi.mocked(apiService.get).mockReturnValue(
-        of({ threat_models: [], total: 0, limit: 0, offset: 0 }),
-      );
-
-      service.refreshThreatModelList();
-
-      expect(apiService.get).toHaveBeenCalledWith('threat_models', {});
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -3403,31 +3299,6 @@ describe('ThreatModelService', () => {
           },
           error: err => reject(err instanceof Error ? err : new Error(String(err))),
         });
-      }));
-  });
-
-  // ---------------------------------------------------------------------------
-  // ngOnDestroy — completes the list subject
-  // ---------------------------------------------------------------------------
-  describe('ngOnDestroy', () => {
-    it('completes the threat model list subject', () =>
-      new Promise<void>((resolve, reject) => {
-        let completed = false;
-        service.getThreatModelList().subscribe({
-          complete: () => {
-            completed = true;
-          },
-        });
-
-        service.ngOnDestroy();
-
-        // The subject completes synchronously on ngOnDestroy.
-        try {
-          expect(completed).toBe(true);
-          resolve();
-        } catch (e) {
-          reject(e instanceof Error ? e : new Error(String(e)));
-        }
       }));
   });
 

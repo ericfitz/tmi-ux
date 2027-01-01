@@ -445,20 +445,16 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         this._subscriptions.add(
           this.threatModelService.getThreatModelById(this.threatModelId, true).subscribe({
             next: threatModel => {
-              if (threatModel) {
-                this.logger.info('Manually loaded threat model successfully', {
-                  id: threatModel.id,
-                  name: threatModel.name,
-                });
-                // The service should have called setAuthorization, check again
-                const permission = this.authorizationService.getCurrentUserPermission();
-                if (permission) {
-                  this.initializeWithPermission(permission);
-                } else {
-                  this.logger.error('Threat model loaded but authorization still null');
-                }
+              this.logger.info('Manually loaded threat model successfully', {
+                id: threatModel.id,
+                name: threatModel.name,
+              });
+              // The service should have called setAuthorization, check again
+              const permission = this.authorizationService.getCurrentUserPermission();
+              if (permission) {
+                this.initializeWithPermission(permission);
               } else {
-                this.logger.error('Failed to manually load threat model - received null');
+                this.logger.error('Threat model loaded but authorization still null');
               }
             },
             error: error => {
@@ -1598,12 +1594,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._subscriptions.add(
       this.threatModelService.getThreatModelById(this.threatModelId).subscribe({
         next: threatModel => {
-          if (!threatModel) {
-            this.logger.error('Threat model not found', { id: this.threatModelId });
-            this.notificationService.showThreatError('openFailed').subscribe();
-            return;
-          }
-
           const frameworkName = threatModel.threat_model_framework;
 
           // Load framework to get threat types
@@ -1694,15 +1684,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._subscriptions.add(
       this.threatModelService.getThreatModelById(this.threatModelId).subscribe({
         next: threatModel => {
-          if (!threatModel) {
-            this.requestErrors.showRequestFailed(
-              'load',
-              'common.objectTypes.threatModel',
-              'Threat model not found',
-            );
-            return;
-          }
-
           // Filter threats for this specific cell
           const cellThreats = (threatModel.threats || []).filter(
             threat => threat.cell_id === cellId,
