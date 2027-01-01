@@ -979,6 +979,7 @@
     },
     "save": "محفوظ کریں",
     "saveAndClose": "محفوظ کریں اور بند کریں",
+    "saveConflictTitle": "یہ آئٹم تبدیل ہو چکا ہے",
     "saveFailed": "محفوظ کرنا ناکام",
     "savedSuccessfully": "کامیابی سے محفوظ ہو گیا",
     "score": "سکور",

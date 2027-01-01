@@ -13,6 +13,7 @@ import { AddonService } from './addon.service';
 import { ApiService } from './api.service';
 import { LoggerService } from './logger.service';
 import { Addon, AddonFilter, CreateAddonRequest, ListAddonsResponse } from '@app/types/addon.types';
+import type { IfMatch } from '@app/core/services/api.service';
 
 describe('AddonService', () => {
   let service: AddonService;
@@ -21,6 +22,7 @@ describe('AddonService', () => {
     post: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
+    saveVersioned: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
   let mockLoggerService: {
@@ -61,6 +63,10 @@ describe('AddonService', () => {
       post: vi.fn(),
       put: vi.fn(),
       patch: vi.fn(),
+      // A save without a conflict
+      saveVersioned: vi.fn((version: IfMatch | undefined, send: (ifMatch: IfMatch) => unknown) =>
+        send(version ?? '*'),
+      ),
       delete: vi.fn(),
     };
 
@@ -348,8 +354,13 @@ describe('AddonService', () => {
       mockApiService.patch.mockReturnValue(of(mockAddon));
       mockApiService.get.mockReturnValue(of(mockListResponse));
 
-      service.patch(testId, operations).subscribe(result => {
-        expect(mockApiService.patch).toHaveBeenCalledWith('addons/addon-123', operations);
+      service.patch(testId, operations, 3).subscribe(result => {
+        expect(mockApiService.patch).toHaveBeenCalledWith(
+          'addons/addon-123',
+          operations,
+          undefined,
+          3,
+        );
         expect(result).toEqual(mockAddon);
       });
     });
@@ -358,7 +369,7 @@ describe('AddonService', () => {
       mockApiService.patch.mockReturnValue(of(mockAddon));
       mockApiService.get.mockReturnValue(of(mockListResponse));
 
-      service.patch(testId, operations).subscribe(() => {
+      service.patch(testId, operations, 3).subscribe(() => {
         expect(mockLoggerService.info).toHaveBeenCalledWith('Addon updated', { id: mockAddon.id });
         expect(mockApiService.get).toHaveBeenCalledWith('addons', undefined);
       });
@@ -368,7 +379,7 @@ describe('AddonService', () => {
       const error = new Error('Update failed');
       mockApiService.patch.mockReturnValue(throwError(() => error));
 
-      service.patch(testId, operations).subscribe({
+      service.patch(testId, operations, 3).subscribe({
         error: (err: unknown) => {
           expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to update addon', error);
           expect(err).toBe(error);

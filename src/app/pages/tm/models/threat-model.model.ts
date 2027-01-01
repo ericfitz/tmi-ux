@@ -38,6 +38,8 @@ export interface Authorization {
 
 export interface Document {
   id: string;
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  version?: number;
   name: string;
   uri: string;
   description?: string;
@@ -87,6 +89,8 @@ export interface Note {
 
 export interface Asset {
   id: string;
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  version?: number;
   name: string;
   description?: string;
   type: 'data' | 'hardware' | 'software' | 'infrastructure' | 'service' | 'personnel';
@@ -120,6 +124,8 @@ export interface SSVCScore {
 
 export interface Threat {
   id: string;
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  version?: number;
   threat_model_id: string;
   name: string;
   description?: string;
@@ -148,6 +154,8 @@ export interface Threat {
 
 export interface ThreatModel {
   id: string;
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  version?: number;
   name: string;
   description?: string;
   created_at: string;

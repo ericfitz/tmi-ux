@@ -9,6 +9,7 @@ import { of, throwError } from 'rxjs';
 
 import { ThreatsDialogComponent, ThreatsDialogData } from './threats-dialog.component';
 import type { Threat } from '../../models/threat-model.model';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 describe('ThreatsDialogComponent', () => {
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
@@ -192,7 +193,7 @@ describe('ThreatsDialogComponent', () => {
     });
 
     it('sends the stored metadata, not the empty list copy, when saving an edit', () => {
-      const threat = makeThreat('t1', { metadata: [] });
+      const threat = makeThreat('t1', { metadata: [], version: 3 });
       mockDialog.open.mockReturnValue({
         afterClosed: vi.fn().mockReturnValue(of({ name: 'Renamed', threat_type: [] })),
       });
@@ -205,7 +206,25 @@ describe('ThreatsDialogComponent', () => {
         'tm-1',
         't1',
         expect.objectContaining({ name: 'Renamed', metadata: stored }),
+        3,
       );
+    });
+
+    it('lists the newer threat when the user wants the version that someone else saved', () => {
+      const threat = makeThreat('t1', { version: 3 });
+      const latest = makeThreat('t1', { version: 4, name: 'Theirs' });
+      mockDialog.open.mockReturnValue({
+        afterClosed: vi.fn().mockReturnValue(of({ name: 'Renamed', threat_type: [] })),
+      });
+      mockThreatModelService['updateThreat'].mockReturnValue(
+        throwError(() => new LoadLatestError()),
+      );
+      mockThreatModelService['getThreat'] = vi.fn(() => of(latest));
+      const component = build({ threats: [threat], threatModelId: 'tm-1' });
+
+      component.editThreat(threat);
+
+      expect(component.dataSource.data).toEqual([latest]);
     });
 
     it('keeps fields the editor result does not carry in the full-replacement PUT (#1082)', () => {

@@ -12,7 +12,7 @@ import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { PageEvent } from '@angular/material/paginator';
 
@@ -28,6 +28,7 @@ import { ResponsiblePartiesDialogComponent } from '@app/shared/components/respon
 import { RelatedProjectsDialogComponent } from '@app/shared/components/related-projects-dialog/related-projects-dialog.component';
 import { MetadataDialogComponent } from '@app/pages/tm/components/metadata-dialog/metadata-dialog.component';
 import { createTypedMockLoggerService, type MockLoggerService } from '../../../testing/mocks';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 // ---------------------------------------------------------------------------
 // Mock interfaces
@@ -79,6 +80,7 @@ const mockProjectListItem: ProjectListItem = {
 
 const mockProject: Project = {
   id: 'proj-1',
+  version: 3,
   name: 'Alpha Project',
   team_id: 'team-1',
   status: 'active',
@@ -606,8 +608,20 @@ describe('ProjectsComponent', () => {
       component.onMetadata(mockProjectListItem);
       afterClosed$.next(newMetadata);
 
-      expect(mockProjectService.patch).toHaveBeenCalledWith('proj-1', { metadata: newMetadata });
+      expect(mockProjectService.patch).toHaveBeenCalledWith('proj-1', { metadata: newMetadata }, 3);
       expect(mockProjectService.list).toHaveBeenCalled();
+    });
+
+    it('reloads the list when the user wants the metadata that someone else saved', () => {
+      const { afterClosed$, dialogRef } = createDialogRef<unknown[]>();
+      mockDialog.open.mockReturnValue(dialogRef);
+      mockProjectService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+
+      component.onMetadata(mockProjectListItem);
+      mockProjectService.list.mockClear();
+      afterClosed$.next([]);
+
+      expect(mockProjectService.list).toHaveBeenCalledTimes(1);
     });
 
     it('does not patch when metadata dialog is cancelled', () => {

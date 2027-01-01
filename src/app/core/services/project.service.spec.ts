@@ -16,9 +16,9 @@ import {
   ListProjectsResponse,
   ListProjectNotesResponse,
   Project,
-  ProjectInput,
   ProjectNote,
 } from '@app/types/project.types';
+import type { IfMatch } from '@app/core/services/api.service';
 
 describe('ProjectService', () => {
   let service: ProjectService;
@@ -27,6 +27,7 @@ describe('ProjectService', () => {
     post: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
+    saveVersioned: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
   let mockLoggerService: {
@@ -108,6 +109,10 @@ describe('ProjectService', () => {
       post: vi.fn(),
       put: vi.fn(),
       patch: vi.fn(),
+      // A save without a conflict
+      saveVersioned: vi.fn((version: IfMatch | undefined, send: (ifMatch: IfMatch) => unknown) =>
+        send(version ?? '*'),
+      ),
       delete: vi.fn(),
     };
     mockLoggerService = {
@@ -238,48 +243,21 @@ describe('ProjectService', () => {
     });
   });
 
-  describe('update()', () => {
-    it('should call PUT with correct endpoint and body', () => {
-      mockApiService.put.mockReturnValue(of(mockProject));
-      const input: ProjectInput = { name: 'Updated', team_id: 'team-1' };
-      service.update('proj-new', input).subscribe(result => {
-        expect(result).toEqual(mockProject);
-      });
-      expect(mockApiService.put).toHaveBeenCalledWith('projects/proj-new', input);
-    });
-
-    it('should log info message on success', () => {
-      mockApiService.put.mockReturnValue(of(mockProject));
-      const input: ProjectInput = { name: 'Updated', team_id: 'team-1' };
-      service.update('proj-new', input).subscribe(() => {
-        expect(mockLoggerService.info).toHaveBeenCalledWith('Project updated', { id: 'proj-new' });
-      });
-    });
-
-    it('should handle errors', () => {
-      const error = new Error('Update failed');
-      mockApiService.put.mockReturnValue(throwError(() => error));
-      service.update('proj-new', { name: 'Updated', team_id: 'team-1' }).subscribe({
-        error: err => {
-          expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to update project', error);
-          expect(err).toBe(error);
-        },
-      });
-    });
-  });
-
   describe('patch()', () => {
     it('should convert changes to JSON Patch operations', () => {
       mockApiService.patch.mockReturnValue(of(mockProject));
-      service.patch('proj-new', { name: 'Patched' }).subscribe();
-      expect(mockApiService.patch).toHaveBeenCalledWith('projects/proj-new', [
-        { op: 'replace', path: '/name', value: 'Patched' },
-      ]);
+      service.patch('proj-new', { name: 'Patched' }, 3).subscribe();
+      expect(mockApiService.patch).toHaveBeenCalledWith(
+        'projects/proj-new',
+        [{ op: 'replace', path: '/name', value: 'Patched' }],
+        undefined,
+        3,
+      );
     });
 
     it('should log info message on success', () => {
       mockApiService.patch.mockReturnValue(of(mockProject));
-      service.patch('proj-new', { name: 'Patched' }).subscribe(() => {
+      service.patch('proj-new', { name: 'Patched' }, 3).subscribe(() => {
         expect(mockLoggerService.info).toHaveBeenCalledWith('Project patched', { id: 'proj-new' });
       });
     });
@@ -287,7 +265,7 @@ describe('ProjectService', () => {
     it('should handle errors', () => {
       const error = new Error('Patch failed');
       mockApiService.patch.mockReturnValue(throwError(() => error));
-      service.patch('proj-new', { name: 'Patched' }).subscribe({
+      service.patch('proj-new', { name: 'Patched' }, 3).subscribe({
         error: err => {
           expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to patch project', error);
           expect(err).toBe(error);

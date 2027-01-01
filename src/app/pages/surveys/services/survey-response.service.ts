@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { catchError, map, tap } from 'rxjs/operators';
+import { catchError, map, tap, timeout } from 'rxjs/operators';
 import { ApiService } from '@app/core/services/api.service';
 import { LoggerService } from '@app/core/services/logger.service';
 import { buildHttpParams } from '@app/shared/utils/http-params.util';
@@ -16,6 +16,8 @@ import {
   ResponseStatus,
   DraftLinks,
 } from '@app/types/survey.types';
+
+const DRAFT_SAVE_TIMEOUT_MS = 45000;
 
 /**
  * Service for managing survey responses
@@ -148,7 +150,8 @@ export class SurveyResponseService {
     answers: Record<string, unknown>,
     uiState: SurveyUIState,
     surveyId: string,
-    links: DraftLinks = {},
+    links: DraftLinks,
+    version: number | undefined,
   ): Observable<SurveyResponse> {
     // PUT replaces the writable fields: project_id and linked_threat_model_id
     // are set through PATCH elsewhere, so they must ride along or the next
@@ -162,9 +165,16 @@ export class SurveyResponseService {
       linked_threat_model_id: links.linkedThreatModelId,
     };
     return this.apiService
-      .put<SurveyResponse>(
-        `intake/survey_responses/${responseId}`,
-        request as unknown as Record<string, unknown>,
+      .saveVersioned(version, ifMatch =>
+        this.apiService
+          .put<SurveyResponse>(
+            `intake/survey_responses/${responseId}`,
+            request as unknown as Record<string, unknown>,
+            undefined,
+            ifMatch,
+          )
+          // Later saves wait for this one, so it must not hang
+          .pipe(timeout(DRAFT_SAVE_TIMEOUT_MS)),
       )
       .pipe(
         tap(response => {
@@ -182,9 +192,12 @@ export class SurveyResponseService {
    */
   public submit(responseId: string): Observable<SurveyResponse> {
     return this.apiService
-      .patch<SurveyResponse>(`intake/survey_responses/${responseId}`, [
-        { op: 'replace', path: '/status', value: 'submitted' },
-      ])
+      .patch<SurveyResponse>(
+        `intake/survey_responses/${responseId}`,
+        [{ op: 'replace', path: '/status', value: 'submitted' }],
+        undefined,
+        '*',
+      )
       .pipe(
         tap(response => {
           this.logger.info('Response submitted', { id: response.id });
@@ -294,9 +307,12 @@ export class SurveyResponseService {
    */
   public patchProjectId(responseId: string, projectId: string | null): Observable<SurveyResponse> {
     return this.apiService
-      .patch<SurveyResponse>(`intake/survey_responses/${responseId}`, [
-        { op: 'replace', path: '/project_id', value: projectId },
-      ])
+      .patch<SurveyResponse>(
+        `intake/survey_responses/${responseId}`,
+        [{ op: 'replace', path: '/project_id', value: projectId }],
+        undefined,
+        '*',
+      )
       .pipe(
         tap(() => {
           this.logger.info('Response project_id updated', { responseId, projectId });
@@ -313,13 +329,18 @@ export class SurveyResponseService {
    */
   public linkToThreatModel(responseId: string, threatModelId: string): Observable<SurveyResponse> {
     return this.apiService
-      .patch<SurveyResponse>(`intake/survey_responses/${responseId}`, [
-        {
-          op: 'replace',
-          path: '/linked_threat_model_id',
-          value: threatModelId,
-        },
-      ])
+      .patch<SurveyResponse>(
+        `intake/survey_responses/${responseId}`,
+        [
+          {
+            op: 'replace',
+            path: '/linked_threat_model_id',
+            value: threatModelId,
+          },
+        ],
+        undefined,
+        '*',
+      )
       .pipe(
         tap(() => {
           this.logger.info('Response linked to threat model', {

@@ -64,8 +64,14 @@ export class AddonService extends AdminServiceBase<Addon, AddonFilter> {
   /**
    * Partially update an existing addon with JSON Patch operations
    */
-  public patch(id: string, operations: JsonPatchOperation[]): Observable<Addon> {
-    return this.patchItem(id, operations);
+  public patch(
+    id: string,
+    operations: JsonPatchOperation[],
+    version: number | undefined,
+  ): Observable<Addon> {
+    return this.apiService.saveVersioned(version, ifMatch =>
+      this.patchItem(id, operations, true, ifMatch),
+    );
   }
 
   /**

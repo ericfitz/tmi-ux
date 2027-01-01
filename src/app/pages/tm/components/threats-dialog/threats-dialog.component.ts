@@ -5,7 +5,7 @@ import { MatTable, MatTableDataSource } from '@angular/material/table';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { forkJoin, take } from 'rxjs';
 
-import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
+import { isReportedByApiService, LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DIALOG_IMPORTS, DATA_MATERIAL_IMPORTS } from '@app/shared/imports';
 import { Asset, Threat } from '../../models/threat-model.model';
@@ -220,26 +220,41 @@ export class ThreatsDialogComponent implements OnInit {
 
         // Update the threat via the API
         this.threatModelService
-          .updateThreat(this.data.threatModelId!, threat.id, updatedThreatData)
+          .updateThreat(this.data.threatModelId!, threat.id, updatedThreatData, threat.version)
           .pipe(take(1))
           .subscribe({
             next: updatedThreat => {
               this.logger.info('Threat updated successfully', { threatId: threat.id });
 
-              // Update the local data source
-              const localIndex = this.dataSource.data.findIndex(t => t.id === threat.id);
-              if (localIndex !== -1) {
-                this.dataSource.data[localIndex] = updatedThreat;
-                this.dataSource.data = [...this.dataSource.data]; // Trigger change detection
-              }
+              this.replaceThreat(updatedThreat);
             },
             error: error => {
               this.logger.error('Failed to update threat', error);
+              if (error instanceof LoadLatestError) this.loadLatestThreat(threat.id);
               if (!isReportedByApiService(error)) this.showError('threatEditor.saveFailed');
             },
           });
       }
     });
+  }
+
+  /** Show the threat that someone else saved. */
+  private loadLatestThreat(threatId: string): void {
+    this.threatModelService
+      .getThreat(this.data.threatModelId!, threatId)
+      .pipe(take(1))
+      .subscribe({
+        next: threat => this.replaceThreat(threat),
+        error: error => {
+          this.logger.error('Failed to load the latest threat', error);
+          if (!isReportedByApiService(error)) this.showError('threatEditor.openFailed');
+        },
+      });
+  }
+
+  /** Show this version of a listed threat. */
+  private replaceThreat(threat: Threat): void {
+    this.dataSource.data = this.dataSource.data.map(t => (t.id === threat.id ? threat : t));
   }
 
   private showError(key: string): void {

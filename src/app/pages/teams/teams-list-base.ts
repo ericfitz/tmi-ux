@@ -30,6 +30,7 @@ import { TeamMembersDialogComponent } from '@app/shared/components/team-members-
 import { ResponsiblePartiesDialogComponent } from '@app/shared/components/responsible-parties-dialog/responsible-parties-dialog.component';
 import { RelatedTeamsDialogComponent } from '@app/shared/components/related-teams-dialog/related-teams-dialog.component';
 import { MetadataDialogComponent } from '@app/pages/tm/components/metadata-dialog/metadata-dialog.component';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 /**
  * Abstract base class for team list components.
@@ -199,7 +200,7 @@ export abstract class TeamsListBase implements OnInit {
               entityType: 'team' as const,
               parties: fullTeam.responsible_parties || [],
               patchFn: (id: string, parties: ResponsibleParty[]) =>
-                this.teamService.patch(id, { responsible_parties: parties }),
+                this.teamService.patch(id, { responsible_parties: parties }, fullTeam.version),
             },
           });
           dialogRef
@@ -267,11 +268,14 @@ export abstract class TeamsListBase implements OnInit {
             .subscribe((metadata: Metadata[] | undefined) => {
               if (metadata) {
                 this.teamService
-                  .patch(fullTeam.id, { metadata })
+                  .patch(fullTeam.id, { metadata }, fullTeam.version)
                   .pipe(takeUntilDestroyed(this.destroyRef))
                   .subscribe({
                     next: () => this.loadTeams(),
-                    error: error => this.logger.error('Failed to update team metadata', error),
+                    error: error => {
+                      if (error instanceof LoadLatestError) this.loadTeams();
+                      else this.logger.error('Failed to update team metadata', error);
+                    },
                   });
               }
             });

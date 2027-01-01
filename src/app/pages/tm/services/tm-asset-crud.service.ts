@@ -38,8 +38,8 @@ export class TmAssetCrudService {
   }
 
   /** Update an asset from the asset editor dialog result; emits the updated asset. */
-  updateAsset(threatModelId: string, assetId: string, asset: Partial<Asset>): Observable<Asset> {
-    return this.threatModelService.updateAsset(threatModelId, assetId, asset);
+  updateAsset(threatModelId: string, existing: Asset, asset: Partial<Asset>): Observable<Asset> {
+    return this.threatModelService.updateAsset(threatModelId, existing.id, asset, existing.version);
   }
 
   /** Delete an asset; emits the success boolean. */

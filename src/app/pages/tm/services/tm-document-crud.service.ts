@@ -107,6 +107,7 @@ export class TmDocumentCrudService {
       threatModelId,
       existing.id,
       this.buildDocumentPutBody(existing, values),
+      existing.version,
     );
   }
 

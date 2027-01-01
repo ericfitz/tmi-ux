@@ -85,28 +85,12 @@ export class TeamService {
   }
 
   /**
-   * Update a team (full replacement)
-   * @param id Team ID
-   * @param team Team input data
-   */
-  update(id: string, team: TeamInput): Observable<Team> {
-    return this.apiService
-      .put<Team>(`teams/${id}`, team as unknown as Record<string, unknown>)
-      .pipe(
-        tap(result => this.logger.info('Team updated', { id: result.id })),
-        catchError(error => {
-          this.logger.error('Failed to update team', error);
-          throw error;
-        }),
-      );
-  }
-
-  /**
    * Patch a team (partial update using JSON Patch operations)
    * @param id Team ID
    * @param changes Partial team changes to apply as JSON Patch replace operations
+   * @param version Version the changes are based on
    */
-  patch(id: string, changes: TeamPatch): Observable<Team> {
+  patch(id: string, changes: TeamPatch, version: number | undefined): Observable<Team> {
     const operations = (Object.entries(changes) as [string, TeamPatch[keyof TeamPatch]][]).map(
       ([key, value]) => ({
         op: 'replace' as const,
@@ -114,13 +98,17 @@ export class TeamService {
         value,
       }),
     );
-    return this.apiService.patch<Team>(`teams/${id}`, operations).pipe(
-      tap(result => this.logger.info('Team patched', { id: result.id })),
-      catchError(error => {
-        this.logger.error('Failed to patch team', error);
-        throw error;
-      }),
-    );
+    return this.apiService
+      .saveVersioned(version, ifMatch =>
+        this.apiService.patch<Team>(`teams/${id}`, operations, undefined, ifMatch),
+      )
+      .pipe(
+        tap(result => this.logger.info('Team patched', { id: result.id })),
+        catchError(error => {
+          this.logger.error('Failed to patch team', error);
+          throw error;
+        }),
+      );
   }
 
   /**

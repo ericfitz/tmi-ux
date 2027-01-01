@@ -18,6 +18,7 @@ import {
   RelatedTeamsDialogData,
 } from './related-teams-dialog.component';
 import type { Team, RelatedTeam, TeamListItem } from '@app/types/team.types';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 describe('RelatedTeamsDialogComponent', () => {
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
@@ -28,7 +29,7 @@ describe('RelatedTeamsDialogComponent', () => {
   const otherTeam: TeamListItem = { id: 'team-9', name: 'Other Team' } as TeamListItem;
 
   function makeTeam(related: RelatedTeam[] = []): Team {
-    return { id: 'team-1', name: 'Team A', related_teams: related } as Team;
+    return { id: 'team-1', version: 3, name: 'Team A', related_teams: related } as Team;
   }
 
   function build(data: RelatedTeamsDialogData): RelatedTeamsDialogComponent {
@@ -180,8 +181,19 @@ describe('RelatedTeamsDialogComponent', () => {
 
       component.onSave();
 
-      expect(mockTeamService.patch).toHaveBeenCalledWith('team-1', { related_teams: [] });
+      expect(mockTeamService.patch).toHaveBeenCalledWith('team-1', { related_teams: [] }, 3);
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('closes, so that the list reloads, when the user wants the newer version', () => {
+      mockTeamService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+      const component = build({ team: makeTeam() });
+      component.dirty = true;
+
+      component.onSave();
+
+      expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+      expect(component.errorMessage).toBe('');
     });
 
     it('surfaces the server error message on failure', () => {

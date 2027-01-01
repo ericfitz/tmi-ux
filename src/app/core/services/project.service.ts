@@ -87,28 +87,12 @@ export class ProjectService {
   }
 
   /**
-   * Update a project (full replacement)
-   * @param id Project ID
-   * @param input Project input data
-   */
-  update(id: string, input: ProjectInput): Observable<Project> {
-    return this.apiService
-      .put<Project>(`projects/${id}`, input as unknown as Record<string, unknown>)
-      .pipe(
-        tap(result => this.logger.info('Project updated', { id: result.id })),
-        catchError(error => {
-          this.logger.error('Failed to update project', error);
-          throw error;
-        }),
-      );
-  }
-
-  /**
    * Patch a project (partial update using JSON Patch operations)
    * @param id Project ID
    * @param changes Partial project changes to apply as JSON Patch replace operations
+   * @param version Version the changes are based on
    */
-  patch(id: string, changes: ProjectPatch): Observable<Project> {
+  patch(id: string, changes: ProjectPatch, version: number | undefined): Observable<Project> {
     const operations = (
       Object.entries(changes) as [string, ProjectPatch[keyof ProjectPatch]][]
     ).map(([key, value]) => ({
@@ -116,13 +100,17 @@ export class ProjectService {
       path: `/${key}`,
       value,
     }));
-    return this.apiService.patch<Project>(`projects/${id}`, operations).pipe(
-      tap(result => this.logger.info('Project patched', { id: result.id })),
-      catchError(error => {
-        this.logger.error('Failed to patch project', error);
-        throw error;
-      }),
-    );
+    return this.apiService
+      .saveVersioned(version, ifMatch =>
+        this.apiService.patch<Project>(`projects/${id}`, operations, undefined, ifMatch),
+      )
+      .pipe(
+        tap(result => this.logger.info('Project patched', { id: result.id })),
+        catchError(error => {
+          this.logger.error('Failed to patch project', error);
+          throw error;
+        }),
+      );
   }
 
   /**

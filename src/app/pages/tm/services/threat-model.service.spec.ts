@@ -110,6 +110,7 @@ describe('ThreatModelService', () => {
       post: vi.fn().mockReturnValue(of({})),
       put: vi.fn().mockReturnValue(of({})),
       patch: vi.fn().mockReturnValue(of({})),
+      saveVersioned: vi.fn((version, send) => send(version ?? '*')),
       delete: vi.fn().mockReturnValue(of(true)),
     });
 
@@ -593,10 +594,12 @@ describe('ThreatModelService', () => {
         const expectedThreat = { ...threatData, id: threatId };
         vi.spyOn(apiService, 'put').mockReturnValue(of(expectedThreat));
 
-        service.updateThreat(testThreatModel1.id, threatId, threatData).subscribe(result => {
+        service.updateThreat(testThreatModel1.id, threatId, threatData, 3).subscribe(result => {
           expect(apiService.put).toHaveBeenCalledWith(
             `threat_models/${testThreatModel1.id}/threats/${threatId}`,
             threatData,
+            undefined,
+            3,
           );
           expect(result).toEqual(expectedThreat);
         });
@@ -666,7 +669,7 @@ describe('ThreatModelService', () => {
             vi.spyOn(apiService, 'put').mockReturnValueOnce(of(updatedThreat));
 
             service
-              .updateThreat(testThreatModel1.id, existingThreat.id, { name: 'Updated Name' })
+              .updateThreat(testThreatModel1.id, existingThreat.id, { name: 'Updated Name' }, 3)
               .subscribe(() => {
                 service.getThreatModelById(testThreatModel1.id).subscribe(cached => {
                   expect(cached?.threats).toBeDefined();
@@ -734,13 +737,17 @@ describe('ThreatModelService', () => {
         const expectedDocument = { ...documentData, id: documentId };
         vi.spyOn(apiService, 'put').mockReturnValue(of(expectedDocument));
 
-        service.updateDocument(testThreatModel1.id, documentId, documentData).subscribe(result => {
-          expect(apiService.put).toHaveBeenCalledWith(
-            `threat_models/${testThreatModel1.id}/documents/${documentId}`,
-            documentData,
-          );
-          expect(result).toEqual(expectedDocument);
-        });
+        service
+          .updateDocument(testThreatModel1.id, documentId, documentData, 3)
+          .subscribe(result => {
+            expect(apiService.put).toHaveBeenCalledWith(
+              `threat_models/${testThreatModel1.id}/documents/${documentId}`,
+              documentData,
+              undefined,
+              3,
+            );
+            expect(result).toEqual(expectedDocument);
+          });
       }));
 
       it('should delete a document via API', waitForAsync(() => {
@@ -1890,13 +1897,18 @@ describe('ThreatModelService', () => {
         const asset = { id: 'a1', name: 'Updated' };
         vi.mocked(apiService.put).mockReturnValue(of(asset));
 
-        service.updateAsset(tmId, 'a1', { name: 'Updated' }).subscribe({
+        service.updateAsset(tmId, 'a1', { name: 'Updated' }, 3).subscribe({
           next: result => {
             try {
               expect(result).toEqual(asset);
-              expect(apiService.put).toHaveBeenCalledWith(`threat_models/${tmId}/assets/a1`, {
-                name: 'Updated',
-              });
+              expect(apiService.put).toHaveBeenCalledWith(
+                `threat_models/${tmId}/assets/a1`,
+                {
+                  name: 'Updated',
+                },
+                undefined,
+                3,
+              );
               resolve();
             } catch (e) {
               reject(e instanceof Error ? e : new Error(String(e)));
@@ -2161,6 +2173,8 @@ describe('ThreatModelService', () => {
               expect(apiService.put).toHaveBeenCalledWith(
                 `threat_models/${tmId}/diagrams/${diagramId}`,
                 { name: 'Replaced' },
+                undefined,
+                '*',
               );
               resolve();
             } catch (e) {
@@ -2501,13 +2515,18 @@ describe('ThreatModelService', () => {
         const doc = { id: 'doc-1', name: 'Updated' };
         vi.mocked(apiService.put).mockReturnValue(of(doc));
 
-        service.updateDocument(tmId, 'doc-1', { name: 'Updated' }).subscribe({
+        service.updateDocument(tmId, 'doc-1', { name: 'Updated' }, 3).subscribe({
           next: result => {
             try {
               expect(result).toEqual(doc);
-              expect(apiService.put).toHaveBeenCalledWith(`threat_models/${tmId}/documents/doc-1`, {
-                name: 'Updated',
-              });
+              expect(apiService.put).toHaveBeenCalledWith(
+                `threat_models/${tmId}/documents/doc-1`,
+                {
+                  name: 'Updated',
+                },
+                undefined,
+                3,
+              );
               resolve();
             } catch (e) {
               reject(e instanceof Error ? e : new Error(String(e)));
@@ -2685,48 +2704,10 @@ describe('ThreatModelService', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // updateThreatModel / patchThreatModel / deleteThreatModel
+  // patchThreatModel / deleteThreatModel
   // ---------------------------------------------------------------------------
-  describe('Threat model update/patch/delete', () => {
+  describe('Threat model patch/delete', () => {
     const tmId = '550e8400-e29b-41d4-a716-446655440000';
-
-    it('updateThreatModel PUTs the threat model', () =>
-      new Promise<void>((resolve, reject) => {
-        const updated = { ...testThreatModel1, name: 'Renamed' };
-        vi.mocked(apiService.put).mockReturnValue(of(updated));
-
-        service.updateThreatModel(tmId, { name: 'Renamed' }).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual(updated);
-              expect(apiService.put).toHaveBeenCalledWith(`threat_models/${tmId}`, {
-                name: 'Renamed',
-              });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-
-    it('updateThreatModel rethrows on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.put).mockReturnValue(throwError(() => new Error('update failed')));
-
-        service.updateThreatModel(tmId, { name: 'x' }).subscribe({
-          next: () => reject(new Error('expected an error')),
-          error: err => {
-            try {
-              expect((err as Error).message).toBe('update failed');
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-        });
-      }));
 
     it('patchThreatModel converts updates to JSON Patch operations and caches the result', () =>
       new Promise<void>((resolve, reject) => {
@@ -2738,10 +2719,15 @@ describe('ThreatModelService', () => {
           next: result => {
             try {
               expect(result).toEqual(patched);
-              expect(apiService.patch).toHaveBeenCalledWith(`threat_models/${tmId}`, [
-                { op: 'replace', path: '/name', value: 'Patched' },
-                { op: 'replace', path: '/description', value: 'New' },
-              ]);
+              expect(apiService.patch).toHaveBeenCalledWith(
+                `threat_models/${tmId}`,
+                [
+                  { op: 'replace', path: '/name', value: 'Patched' },
+                  { op: 'replace', path: '/description', value: 'New' },
+                ],
+                undefined,
+                '*',
+              );
               // The patched model is now cached: a subsequent read hits the
               // cache and issues no GET.
               vi.mocked(apiService.get).mockClear();

@@ -983,6 +983,7 @@
     },
     "save": "Сохранить",
     "saveAndClose": "Сохранить и закрыть",
+    "saveConflictTitle": "Этот элемент изменился",
     "saveFailed": "Не удалось сохранить",
     "savedSuccessfully": "Успешно сохранено",
     "score": "Оценка",

@@ -41,6 +41,7 @@ import {
   DeleteConfirmationDialogComponent,
   DeleteConfirmationDialogResult,
 } from '../delete-confirmation-dialog/delete-confirmation-dialog.component';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 export interface EditTeamDialogData {
   team: Team;
@@ -362,13 +363,17 @@ export class EditTeamDialogComponent implements OnInit {
     };
 
     this.teamService
-      .patch(this.data.team.id, input)
+      .patch(this.data.team.id, input, this.data.team.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {
+          if (error instanceof LoadLatestError) {
+            this.dialogRef.close(true);
+            return;
+          }
           this.logger.error('Failed to update team', error);
           this.errorMessage = error.error?.message || 'Failed to update team. Please try again.';
           this.saving = false;

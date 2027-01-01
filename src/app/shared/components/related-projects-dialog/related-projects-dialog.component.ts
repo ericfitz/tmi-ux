@@ -25,6 +25,7 @@ import { ProjectService } from '@app/core/services/project.service';
 import { LoggerService } from '@app/core/services/logger.service';
 import { RELATIONSHIP_TYPES, RelationshipType } from '@app/types/team.types';
 import { Project, RelatedProject, ProjectListItem } from '@app/types/project.types';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 export interface RelatedProjectsDialogData {
   project: Project;
@@ -347,13 +348,21 @@ export class RelatedProjectsDialogComponent implements OnInit {
     this.errorMessage = '';
 
     this.projectService
-      .patch(this.data.project.id, { related_projects: this.relatedProjects })
+      .patch(
+        this.data.project.id,
+        { related_projects: this.relatedProjects },
+        this.data.project.version,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {
+          if (error instanceof LoadLatestError) {
+            this.dialogRef.close(true);
+            return;
+          }
           this.logger.error('Failed to update related projects', error);
           this.errorMessage =
             error.error?.message || 'Failed to update related projects. Please try again.';

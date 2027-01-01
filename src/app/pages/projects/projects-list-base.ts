@@ -28,6 +28,7 @@ import { EditProjectDialogComponent } from '@app/shared/components/edit-project-
 import { ResponsiblePartiesDialogComponent } from '@app/shared/components/responsible-parties-dialog/responsible-parties-dialog.component';
 import { RelatedProjectsDialogComponent } from '@app/shared/components/related-projects-dialog/related-projects-dialog.component';
 import { MetadataDialogComponent } from '@app/pages/tm/components/metadata-dialog/metadata-dialog.component';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 /**
  * Abstract base class for the project list pages (user-facing and admin).
@@ -262,7 +263,11 @@ export abstract class ProjectsListBase implements OnInit {
               entityType: 'project' as const,
               parties: fullProject.responsible_parties || [],
               patchFn: (id: string, parties: ResponsibleParty[]) =>
-                this.projectService.patch(id, { responsible_parties: parties }),
+                this.projectService.patch(
+                  id,
+                  { responsible_parties: parties },
+                  fullProject.version,
+                ),
             },
           });
           dialogRef
@@ -330,11 +335,14 @@ export abstract class ProjectsListBase implements OnInit {
             .subscribe((metadata: Metadata[] | undefined) => {
               if (metadata) {
                 this.projectService
-                  .patch(fullProject.id, { metadata })
+                  .patch(fullProject.id, { metadata }, fullProject.version)
                   .pipe(takeUntilDestroyed(this.destroyRef))
                   .subscribe({
                     next: () => this.loadProjects(),
-                    error: error => this.logger.error('Failed to update project metadata', error),
+                    error: error => {
+                      if (error instanceof LoadLatestError) this.loadProjects();
+                      else this.logger.error('Failed to update project metadata', error);
+                    },
                   });
               }
             });

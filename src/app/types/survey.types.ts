@@ -282,6 +282,8 @@ export interface SurveyUIState {
  * Full survey response (returned from single-resource GET endpoints)
  */
 export interface SurveyResponse {
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  version?: number;
   /** Response identifier */
   id: string;
   /** Survey identifier */

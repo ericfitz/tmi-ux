@@ -30,6 +30,7 @@ import {
   RelationshipType,
   TeamListItem,
 } from '@app/types/team.types';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 export interface RelatedTeamsDialogData {
   team: Team;
@@ -346,13 +347,17 @@ export class RelatedTeamsDialogComponent implements OnInit {
     this.errorMessage = '';
 
     this.teamService
-      .patch(this.data.team.id, { related_teams: this.relatedTeams })
+      .patch(this.data.team.id, { related_teams: this.relatedTeams }, this.data.team.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {
+          if (error instanceof LoadLatestError) {
+            this.dialogRef.close(true);
+            return;
+          }
           this.logger.error('Failed to update related teams', error);
           this.errorMessage =
             error.error?.message || 'Failed to update related teams. Please try again.';

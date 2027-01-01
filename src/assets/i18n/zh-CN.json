@@ -977,6 +977,7 @@
     },
     "save": "保存",
     "saveAndClose": "保存并关闭",
+    "saveConflictTitle": "此项目已更改",
     "saveFailed": "保存失败",
     "savedSuccessfully": "保存成功",
     "score": "评分",

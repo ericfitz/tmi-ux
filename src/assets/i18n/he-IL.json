@@ -981,6 +981,7 @@
     },
     "save": "שמור",
     "saveAndClose": "שמור וסגור",
+    "saveConflictTitle": "פריט זה השתנה",
     "saveFailed": "השמירה נכשלה",
     "savedSuccessfully": "נשמר בהצלחה",
     "score": "ציון",

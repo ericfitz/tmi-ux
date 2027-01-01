@@ -15,6 +15,7 @@ import {
   UserPickerDialogComponent,
   UserPickerDialogResult,
 } from '@app/shared/components/user-picker-dialog/user-picker-dialog.component';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 export interface ResponsiblePartiesDialogData {
   entityId: string;
@@ -229,6 +230,10 @@ export class ResponsiblePartiesDialogComponent {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {
+          if (error instanceof LoadLatestError) {
+            this.dialogRef.close(true);
+            return;
+          }
           this.logger.error('Failed to update responsible parties', error);
           this.errorMessage =
             error.error?.message || 'Failed to update responsible parties. Please try again.';

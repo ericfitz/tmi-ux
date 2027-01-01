@@ -142,6 +142,8 @@ export interface TeamPatch {
  */
 export interface Team extends TeamInput {
   readonly id: string;
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  readonly version?: number;
   readonly created_at: string;
   readonly modified_at?: string;
   readonly created_by?: User | null;

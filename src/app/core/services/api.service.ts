@@ -17,8 +17,8 @@
 
 import { HttpClient, HttpErrorResponse, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, throwError, timer, TimeoutError } from 'rxjs';
-import { catchError, retry, timeout } from 'rxjs/operators';
+import { defer, Observable, of, throwError, timer, TimeoutError } from 'rxjs';
+import { catchError, finalize, retry, switchMap, timeout } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 
@@ -29,10 +29,30 @@ import {
   ValidationErrorDialogComponent,
   ValidationErrorData,
 } from '../components/validation-error-dialog/validation-error-dialog.component';
-import { extractHttpErrorDetails } from '@app/shared/utils/http-error.utils';
+import {
+  ConfirmActionDialogComponent,
+  ConfirmActionDialogData,
+  ConfirmActionDialogResult,
+} from '@app/shared/components/confirm-action-dialog/confirm-action-dialog.component';
+import {
+  extractHttpErrorDetails,
+  isVersionMismatch,
+  LoadLatestError,
+} from '@app/shared/utils/http-error.utils';
 
-/** Version a PATCH is based on: a resource version number, or '*' for any version */
+/** Version a PUT or PATCH is based on: a resource version number, or '*' for any version */
 export type IfMatch = number | '*';
+
+/**
+ * The version held after one of this client's own saves. If someone else saved in between,
+ * the old one stays: what is on screen is still based on it, and the next check must fail.
+ */
+export function versionAfterSave(
+  held: number | undefined,
+  saved: number | undefined,
+): number | undefined {
+  return held !== undefined && saved === held + 1 ? saved : held;
+}
 
 /**
  * Service for making API requests
@@ -165,15 +185,76 @@ export class ApiService {
    * @param body The request body
    * @param context Optional HttpContext for advanced request configuration
    */
-  put<T>(endpoint: string, body: Record<string, unknown>, context?: HttpContext): Observable<T> {
+  put<T>(
+    endpoint: string,
+    body: Record<string, unknown>,
+    context?: HttpContext,
+    ifMatch?: IfMatch,
+  ): Observable<T> {
     const url = this.buildUrl(endpoint);
 
     // Request logging handled by JWT interceptor
 
-    return this.http.put<T>(url, body, context ? { context } : {}).pipe(
+    const options = {
+      ...(context ? { context } : {}),
+      ...(ifMatch === undefined ? {} : { headers: this._ifMatchHeader(ifMatch) }),
+    };
+    return this.http.put<T>(url, body, options).pipe(
       // Response logging handled by JWT interceptor
       catchError((error: HttpErrorResponse) => this.handleError(error, 'PUT', endpoint, context)),
     );
+  }
+
+  /**
+   * Save a whole object or list that is based on a version the user has seen. If someone else
+   * saved a newer one, ask: overwrite it, or load it (fails with LoadLatestError).
+   * @param version The version held; without one the save goes through unchecked
+   * @param send Sends the save with the given If-Match
+   */
+  saveVersioned<T>(
+    version: number | undefined,
+    send: (ifMatch: IfMatch) => Observable<T>,
+  ): Observable<T> {
+    return send(version ?? '*').pipe(
+      catchError((error: unknown) =>
+        isVersionMismatch(error)
+          ? this._askToOverwrite().pipe(
+              switchMap(overwrite =>
+                overwrite ? send('*') : throwError(() => new LoadLatestError()),
+              ),
+            )
+          : throwError(() => error),
+      ),
+    );
+  }
+
+  private _askToOverwrite(): Observable<boolean> {
+    return defer(() => {
+      const dialogRef = this.dialog.open<
+        ConfirmActionDialogComponent,
+        ConfirmActionDialogData,
+        ConfirmActionDialogResult
+      >(ConfirmActionDialogComponent, {
+        width: '450px',
+        disableClose: true,
+        data: {
+          title: 'common.saveConflictTitle',
+          message: 'editor.saveConflict.message',
+          confirmLabel: 'editor.saveConflict.overwrite',
+          cancelLabel: 'editor.saveConflict.loadLatest',
+        },
+      });
+      return dialogRef.afterClosed().pipe(
+        // Closed without a choice, by a navigation or a change of the text direction: ask again
+        switchMap(result => (result ? of(result.confirmed) : this._askToOverwrite())),
+        // Whoever asked for the save is gone: an answer would do nothing
+        finalize(() => dialogRef.close()),
+      );
+    });
+  }
+
+  private _ifMatchHeader(ifMatch: IfMatch): Record<string, string> {
+    return { 'If-Match': ifMatch === '*' ? '*' : `"${ifMatch}"` };
   }
 
   /**
@@ -232,9 +313,7 @@ export class ApiService {
       .patch<T>(url, operations, {
         headers: {
           'Content-Type': 'application/json-patch+json',
-          ...(ifMatch === null || ifMatch === undefined
-            ? {}
-            : { 'If-Match': ifMatch === '*' ? '*' : `"${ifMatch}"` }),
+          ...(ifMatch === null || ifMatch === undefined ? {} : this._ifMatchHeader(ifMatch)),
         },
       })
       .pipe(

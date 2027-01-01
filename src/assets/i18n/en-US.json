@@ -1146,6 +1146,8 @@
     "save.comment": "Verb (imperative). Used on a button that initiates the action: 'Save'.",
     "saveAndClose": "Save and close",
     "saveAndClose.comment": "Verb (imperative). Used on a button that initiates the action: 'Save and close'.",
+    "saveConflictTitle": "This item has changed",
+    "saveConflictTitle.lint-skip": "Dialog title referenced only from TypeScript, so read as a sentence; it takes no period.",
     "saveFailed": "Save failed",
     "saveFailed.comment": "Verb (imperative form). Used as an action label: 'Save failed'. Surface not identified in source scan.",
     "savedSuccessfully": "Saved successfully",

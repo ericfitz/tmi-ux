@@ -25,7 +25,7 @@ import {
   UrlDropZoneDirective,
 } from '@app/shared/imports';
 
-import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
+import { isReportedByApiService, LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
@@ -264,13 +264,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         threatModelId: this.threatModelId,
         threatId: this.threatId,
       });
-      this.snackBar.open(
-        this.translocoService.translate('common.requestFailed.load', {
-          item: this.translocoService.translate<string>('common.objectTypes.threat'),
-        }),
-        this.translocoService.translate('common.close'),
-        { duration: 5000 },
-      );
+      this.showLoadFailed();
       void this.router.navigate(['/tm', this.threatModelId]);
       return;
     }
@@ -683,7 +677,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
     threatData.metadata = this.threat?.metadata ?? [];
 
     this.threatModelService
-      .updateThreat(this.threatModelId, this.threatId, threatData)
+      .updateThreat(this.threatModelId, this.threatId, threatData, this.threat?.version)
       .pipe(this.untilDestroyed())
       .subscribe({
         next: () => {
@@ -698,6 +692,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         error: err => {
           this.isSaving = false;
           this.logger.error('Failed to save threat', err);
+          if (err instanceof LoadLatestError) this.loadLatestThreat();
           if (isReportedByApiService(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
@@ -706,6 +701,39 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           );
         },
       });
+  }
+
+  /** Replace the form with the threat that someone else saved. */
+  private loadLatestThreat(): void {
+    // Until its metadata is here too, a save would replace the stored set
+    this.metadataLoaded = false;
+    this.threatModelService
+      .getThreat(this.threatModelId, this.threatId)
+      .pipe(this.untilDestroyed())
+      .subscribe({
+        next: threat => {
+          this.threat = threat;
+          this.populateForm();
+          this.loadThreatMetadata();
+        },
+        error: (err: unknown) => {
+          this.logger.error('Failed to load the latest threat', err);
+          // The form still holds the old version; its next save asks again
+          this.metadataLoaded = true;
+          if (isReportedByApiService(err)) return;
+          this.showLoadFailed();
+        },
+      });
+  }
+
+  private showLoadFailed(): void {
+    this.snackBar.open(
+      this.translocoService.translate('common.requestFailed.load', {
+        item: this.translocoService.translate<string>('common.objectTypes.threat'),
+      }),
+      this.translocoService.translate('common.close'),
+      { duration: 5000 },
+    );
   }
 
   private buildThreatData(): Partial<ApiThreatInput> {

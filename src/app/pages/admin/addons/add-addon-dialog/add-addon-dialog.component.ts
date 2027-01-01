@@ -27,7 +27,7 @@ import { Addon, AddonObjectType, CreateAddonRequest } from '@app/types/addon.typ
 import { WebhookSubscription } from '@app/types/webhook.types';
 import { AddonService } from '@app/core/services/addon.service';
 import { replaceOperations } from '@app/shared/utils/json-patch.util';
-import { getErrorMessage } from '@app/shared/utils/http-error.utils';
+import { getErrorMessage, LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { WebhookService } from '@app/core/services/webhook.service';
 import { LoggerService } from '@app/core/services/logger.service';
 
@@ -414,7 +414,7 @@ export class AddAddonDialogComponent implements OnInit {
     this.saving = true;
     this.errorMessage = '';
     this.addonService
-      .patch(existing.id, operations)
+      .patch(existing.id, operations, existing.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -422,6 +422,10 @@ export class AddAddonDialogComponent implements OnInit {
           this.dialogRef.close(true);
         },
         error: (error: unknown) => {
+          if (error instanceof LoadLatestError) {
+            this.dialogRef.close(true);
+            return;
+          }
           this.logger.error('Failed to update addon', error);
           this.errorMessage = getErrorMessage(
             error,

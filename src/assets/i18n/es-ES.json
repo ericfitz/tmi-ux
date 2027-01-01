@@ -981,6 +981,7 @@
     },
     "save": "Guardar",
     "saveAndClose": "Guardar y cerrar",
+    "saveConflictTitle": "Este elemento ha cambiado",
     "saveFailed": "Error al guardar",
     "savedSuccessfully": "Guardado correctamente",
     "score": "Puntuación",

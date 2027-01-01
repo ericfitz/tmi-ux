@@ -979,6 +979,7 @@
     },
     "save": "सहेजें",
     "saveAndClose": "सहेजें और बंद करें",
+    "saveConflictTitle": "यह आइटम बदल गया है",
     "saveFailed": "सहेजना विफल",
     "savedSuccessfully": "सफलतापूर्वक सहेजा गया",
     "score": "स्कोर",

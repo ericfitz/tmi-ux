@@ -8,7 +8,7 @@
 import '@angular/compiler';
 
 import { vi, expect, beforeEach, describe, it } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { SurveyResponseService } from './survey-response.service';
 import { ApiService } from '@app/core/services/api.service';
 import { LoggerService } from '@app/core/services/logger.service';
@@ -19,6 +19,7 @@ import {
   CreateThreatModelFromResponseResult,
 } from '@app/types/survey.types';
 import { User } from '@app/pages/tm/models/threat-model.model';
+import type { IfMatch } from '@app/core/services/api.service';
 
 describe('SurveyResponseService', () => {
   let service: SurveyResponseService;
@@ -27,6 +28,7 @@ describe('SurveyResponseService', () => {
     post: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
+    saveVersioned: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
   let mockLoggerService: {
@@ -85,6 +87,10 @@ describe('SurveyResponseService', () => {
       post: vi.fn(),
       put: vi.fn(),
       patch: vi.fn(),
+      // A save without a conflict
+      saveVersioned: vi.fn((version: IfMatch | undefined, send: (ifMatch: IfMatch) => unknown) =>
+        send(version ?? '*'),
+      ),
       delete: vi.fn(),
     };
 
@@ -356,25 +362,37 @@ describe('SurveyResponseService', () => {
     it('should call API with correct endpoint and payload', () => {
       mockApiService.put.mockReturnValue(of(mockResponse));
 
-      service.updateDraft('response-123', answers, uiState, 'template-456').subscribe(response => {
-        expect(mockApiService.put).toHaveBeenCalledWith('intake/survey_responses/response-123', {
-          answers,
-          ui_state: uiState,
-          survey_id: 'template-456',
+      service
+        .updateDraft('response-123', answers, uiState, 'template-456', {}, 3)
+        .subscribe(response => {
+          expect(mockApiService.put).toHaveBeenCalledWith(
+            'intake/survey_responses/response-123',
+            {
+              answers,
+              ui_state: uiState,
+              survey_id: 'template-456',
+            },
+            undefined,
+            3,
+          );
+          expect(response).toEqual(mockResponse);
         });
-        expect(response).toEqual(mockResponse);
-      });
     });
 
     it('should include survey_id', () => {
       mockApiService.put.mockReturnValue(of(mockResponse));
 
-      service.updateDraft('response-123', answers, uiState, 'template-456').subscribe(() => {
-        expect(mockApiService.put).toHaveBeenCalledWith('intake/survey_responses/response-123', {
-          answers,
-          ui_state: uiState,
-          survey_id: 'template-456',
-        });
+      service.updateDraft('response-123', answers, uiState, 'template-456', {}, 3).subscribe(() => {
+        expect(mockApiService.put).toHaveBeenCalledWith(
+          'intake/survey_responses/response-123',
+          {
+            answers,
+            ui_state: uiState,
+            survey_id: 'template-456',
+          },
+          undefined,
+          3,
+        );
       });
     });
 
@@ -382,10 +400,17 @@ describe('SurveyResponseService', () => {
       mockApiService.put.mockReturnValue(of(mockResponse));
 
       service
-        .updateDraft('response-123', answers, uiState, 'template-456', {
-          projectId: 'proj-1',
-          linkedThreatModelId: 'tm-9',
-        })
+        .updateDraft(
+          'response-123',
+          answers,
+          uiState,
+          'template-456',
+          {
+            projectId: 'proj-1',
+            linkedThreatModelId: 'tm-9',
+          },
+          3,
+        )
         .subscribe();
 
       expect(JSON.parse(JSON.stringify(mockApiService.put.mock.calls[0][1]))).toEqual({
@@ -401,10 +426,17 @@ describe('SurveyResponseService', () => {
       mockApiService.put.mockReturnValue(of(mockResponse));
 
       service
-        .updateDraft('response-123', answers, uiState, 'template-456', {
-          projectId: null,
-          linkedThreatModelId: undefined,
-        })
+        .updateDraft(
+          'response-123',
+          answers,
+          uiState,
+          'template-456',
+          {
+            projectId: null,
+            linkedThreatModelId: undefined,
+          },
+          3,
+        )
         .subscribe();
 
       expect(JSON.parse(JSON.stringify(mockApiService.put.mock.calls[0][1]))).toEqual({
@@ -415,11 +447,28 @@ describe('SurveyResponseService', () => {
       });
     });
 
+    it('gives up on a save that gets no answer, because later saves wait for it', () => {
+      vi.useFakeTimers();
+      try {
+        mockApiService.put.mockReturnValue(NEVER);
+        const error = vi.fn();
+
+        service
+          .updateDraft('response-123', answers, uiState, 'template-456', {}, 3)
+          .subscribe({ error });
+        vi.advanceTimersByTime(45000);
+
+        expect(error).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('should handle API errors and log them', () => {
       const error = new Error('Update failed');
       mockApiService.put.mockReturnValue(throwError(() => error));
 
-      service.updateDraft('response-123', answers, uiState, 'template-456').subscribe({
+      service.updateDraft('response-123', answers, uiState, 'template-456', {}, 3).subscribe({
         error: err => {
           expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to update draft', error);
           expect(err).toBe(error);
@@ -435,9 +484,12 @@ describe('SurveyResponseService', () => {
       mockApiService.get.mockReturnValue(of(mockListResponse));
 
       service.submit('response-123').subscribe(response => {
-        expect(mockApiService.patch).toHaveBeenCalledWith('intake/survey_responses/response-123', [
-          { op: 'replace', path: '/status', value: 'submitted' },
-        ]);
+        expect(mockApiService.patch).toHaveBeenCalledWith(
+          'intake/survey_responses/response-123',
+          [{ op: 'replace', path: '/status', value: 'submitted' }],
+          undefined,
+          '*',
+        );
         expect(response.status).toBe('submitted');
       });
     });
@@ -661,9 +713,12 @@ describe('SurveyResponseService', () => {
       mockApiService.patch.mockReturnValue(of(mockResponse));
 
       service.patchProjectId('response-123', 'proj-456').subscribe(response => {
-        expect(mockApiService.patch).toHaveBeenCalledWith('intake/survey_responses/response-123', [
-          { op: 'replace', path: '/project_id', value: 'proj-456' },
-        ]);
+        expect(mockApiService.patch).toHaveBeenCalledWith(
+          'intake/survey_responses/response-123',
+          [{ op: 'replace', path: '/project_id', value: 'proj-456' }],
+          undefined,
+          '*',
+        );
         expect(response).toEqual(mockResponse);
       });
     });
@@ -683,9 +738,12 @@ describe('SurveyResponseService', () => {
       mockApiService.patch.mockReturnValue(of(mockResponse));
 
       service.patchProjectId('response-123', null).subscribe(() => {
-        expect(mockApiService.patch).toHaveBeenCalledWith('intake/survey_responses/response-123', [
-          { op: 'replace', path: '/project_id', value: null },
-        ]);
+        expect(mockApiService.patch).toHaveBeenCalledWith(
+          'intake/survey_responses/response-123',
+          [{ op: 'replace', path: '/project_id', value: null }],
+          undefined,
+          '*',
+        );
       });
     });
 
@@ -710,9 +768,12 @@ describe('SurveyResponseService', () => {
       mockApiService.patch.mockReturnValue(of(mockResponse));
 
       service.linkToThreatModel('response-123', 'tm-789').subscribe(response => {
-        expect(mockApiService.patch).toHaveBeenCalledWith('intake/survey_responses/response-123', [
-          { op: 'replace', path: '/linked_threat_model_id', value: 'tm-789' },
-        ]);
+        expect(mockApiService.patch).toHaveBeenCalledWith(
+          'intake/survey_responses/response-123',
+          [{ op: 'replace', path: '/linked_threat_model_id', value: 'tm-789' }],
+          undefined,
+          '*',
+        );
         expect(response).toEqual(mockResponse);
       });
     });

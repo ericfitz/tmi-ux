@@ -8,7 +8,7 @@
 
 import { BehaviorSubject, Observable } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
-import { ApiService } from './api.service';
+import { ApiService, IfMatch } from './api.service';
 import { LoggerService } from './logger.service';
 import { buildHttpParams } from '@app/shared/utils/http-params.util';
 import { JsonPatchOperation } from '@app/shared/utils/json-patch.util';
@@ -122,26 +122,30 @@ export abstract class AdminServiceBase<T, F extends object = object> {
    * @param id The item's ID
    * @param operations JSON Patch operations (application/json-patch+json)
    * @param refreshAfter Whether to refresh the list after the update (default: true)
+   * @param ifMatch Version check, for the endpoints that have one
    */
   protected patchItem(
     id: string,
     operations: JsonPatchOperation[],
     refreshAfter = true,
+    ifMatch?: IfMatch,
   ): Observable<T> {
-    return this.apiService.patch<T>(`${this.config.endpoint}/${id}`, operations).pipe(
-      tap(item => {
-        this.logger.info(`${this.capitalize(this.config.entityName)} updated`, {
-          id: this.getItemId(item),
-        });
-        if (refreshAfter) {
-          this.refreshList();
-        }
-      }),
-      catchError(error => {
-        this.logger.error(`Failed to update ${this.config.entityName}`, error);
-        throw error;
-      }),
-    );
+    return this.apiService
+      .patch<T>(`${this.config.endpoint}/${id}`, operations, undefined, ifMatch)
+      .pipe(
+        tap(item => {
+          this.logger.info(`${this.capitalize(this.config.entityName)} updated`, {
+            id: this.getItemId(item),
+          });
+          if (refreshAfter) {
+            this.refreshList();
+          }
+        }),
+        catchError(error => {
+          this.logger.error(`Failed to update ${this.config.entityName}`, error);
+          throw error;
+        }),
+      );
   }
 
   /**

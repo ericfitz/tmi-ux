@@ -18,6 +18,7 @@ import {
   RelatedProjectsDialogData,
 } from './related-projects-dialog.component';
 import type { Project, RelatedProject, ProjectListItem } from '@app/types/project.types';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 describe('RelatedProjectsDialogComponent', () => {
   let mockDialogRef: { close: ReturnType<typeof vi.fn> };
@@ -28,7 +29,7 @@ describe('RelatedProjectsDialogComponent', () => {
   const otherProject: ProjectListItem = { id: 'proj-9', name: 'Other Project' } as ProjectListItem;
 
   function makeProject(related: RelatedProject[] = []): Project {
-    return { id: 'proj-1', name: 'Project A', related_projects: related } as Project;
+    return { id: 'proj-1', version: 3, name: 'Project A', related_projects: related } as Project;
   }
 
   function build(data: RelatedProjectsDialogData): RelatedProjectsDialogComponent {
@@ -182,8 +183,19 @@ describe('RelatedProjectsDialogComponent', () => {
 
       component.onSave();
 
-      expect(mockProjectService.patch).toHaveBeenCalledWith('proj-1', { related_projects: [] });
+      expect(mockProjectService.patch).toHaveBeenCalledWith('proj-1', { related_projects: [] }, 3);
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('closes, so that the list reloads, when the user wants the newer version', () => {
+      mockProjectService.patch.mockReturnValue(throwError(() => new LoadLatestError()));
+      const component = build({ project: makeProject() });
+      component.dirty = true;
+
+      component.onSave();
+
+      expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+      expect(component.errorMessage).toBe('');
     });
 
     it('surfaces the server error message on failure', () => {

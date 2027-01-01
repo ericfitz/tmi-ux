@@ -979,6 +979,7 @@
     },
     "save": "Speichern",
     "saveAndClose": "Speichern und Schließen",
+    "saveConflictTitle": "Dieses Element wurde geändert",
     "saveFailed": "Speichern fehlgeschlagen",
     "savedSuccessfully": "Erfolgreich gespeichert",
     "score": "Bewertung",
