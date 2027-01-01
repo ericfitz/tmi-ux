@@ -7,7 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { DIALOG_IMPORTS } from '@app/shared/imports';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { ThreatModel } from '../../models/threat-model.model';
-import { ExportDialogData, ExportDialogResult } from './export-dialog.types';
+import { ExportDialogData, ExportDialogResult, ExportLoadError } from './export-dialog.types';
 
 // Re-export types for consumers importing from the component file
 export type { ExportDialogData, ExportDialogResult } from './export-dialog.types';
@@ -24,6 +24,8 @@ type ExportState = 'loading' | 'ready' | 'error';
 })
 export class ExportDialogComponent implements OnInit, OnDestroy {
   state: ExportState = 'loading';
+  /** Translation key of what did not load, when that is why the export failed */
+  failedItemKey: string | null = null;
 
   private _blob: Blob | null = null;
   private _filename = '';
@@ -47,16 +49,11 @@ export class ExportDialogComponent implements OnInit, OnDestroy {
   /** Trigger the fetch (used on init and retry). */
   fetchData(): void {
     this.state = 'loading';
+    this.failedItemKey = null;
     this._blob = null;
 
     this.data.fetchObservable.pipe(takeUntil(this._destroy$)).subscribe({
-      next: (threatModel: ThreatModel | undefined) => {
-        if (!threatModel) {
-          this.logger.error('Export fetch returned no data');
-          this.state = 'error';
-          return;
-        }
-
+      next: (threatModel: ThreatModel) => {
         try {
           const filename = this.generateFilename(threatModel.name);
           const normalized = this.normalizeDates(threatModel);
@@ -71,6 +68,7 @@ export class ExportDialogComponent implements OnInit, OnDestroy {
       },
       error: (error: unknown) => {
         this.logger.error('Export fetch failed', error);
+        this.failedItemKey = error instanceof ExportLoadError ? error.itemKey : null;
         this.state = 'error';
       },
     });

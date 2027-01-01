@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { ResolveFn, Router } from '@angular/router';
 import { Observable, of, EMPTY } from 'rxjs';
@@ -6,6 +7,7 @@ import { ThreatModel } from '../models/threat-model.model';
 import { ThreatModelService } from '../services/threat-model.service';
 import { ThreatModelAuthorizationService } from '../services/threat-model-authorization.service';
 import { LoggerService } from '../../../core/services/logger.service';
+import { NotificationService } from '../../../shared/services/notification.service';
 
 /**
  * Resolver that loads threat model data before route activation
@@ -19,6 +21,7 @@ export const threatModelResolver: ResolveFn<ThreatModel | null> = (
   const authorizationService = inject(ThreatModelAuthorizationService);
   const logger = inject(LoggerService);
   const router = inject(Router);
+  const notificationService = inject(NotificationService);
 
   const threatModelId = route.paramMap.get('id');
 
@@ -66,45 +69,20 @@ export const threatModelResolver: ResolveFn<ThreatModel | null> = (
     }),
     map(threatModel => threatModel || null),
     catchError((error: unknown) => {
-      logger.error('Failed to resolve threat model', error);
-
-      const httpError = error as { status?: number };
-
-      if (httpError.status === 403) {
-        // User doesn't have permission to access this threat model
-        logger.warn('User does not have permission to access threat model', {
-          threatModelId,
-          status: httpError.status,
-        });
-        void router.navigate(['/dashboard'], {
-          queryParams: {
-            error: 'access_denied',
-            threat_model_id: threatModelId,
-          },
-        });
-      } else if (httpError.status === 401) {
-        // Authentication error - JWT interceptor already attempted refresh
-        // Navigate to dashboard; user may need to log in again
-        logger.warn('Authentication error while loading threat model', {
-          threatModelId,
-          status: httpError.status,
-        });
-        void router.navigate(['/dashboard'], {
-          queryParams: {
-            error: 'auth_required',
-            threat_model_id: threatModelId,
-          },
-        });
-      } else {
-        // Other errors - navigate to threat models list
-        void router.navigate(['/dashboard'], {
-          queryParams: {
-            error: 'load_failed',
-            threat_model_id: threatModelId,
-          },
-        });
+      // ApiService shows the "unauthorized" page on 403, and JwtInterceptor signs out on 401
+      const status = error instanceof HttpErrorResponse ? error.status : undefined;
+      if (status === 401 || status === 403) {
+        logger.warn('Not allowed to load threat model', { threatModelId, status });
+        return EMPTY;
       }
 
+      notificationService.showRequestFailed(
+        'load',
+        'common.objectTypes.threatModel',
+        'Failed to resolve threat model',
+        error,
+      );
+      void router.navigate(['/dashboard']);
       return EMPTY; // This will prevent the route from activating
     }),
   );

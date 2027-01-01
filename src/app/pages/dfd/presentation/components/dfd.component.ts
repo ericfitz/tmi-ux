@@ -1983,7 +1983,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           this.cdr.detectChanges();
         },
         error: error => {
-          this.logger.error('Failed to load assets for data assets menu', error);
+          this.requestErrors.showRequestFailed(
+            'load',
+            'common.objectTypes.assets',
+            'Failed to load assets for data assets menu',
+            error,
+          );
           this.dataAssets = [];
         },
       }),

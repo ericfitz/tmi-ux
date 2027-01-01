@@ -25,6 +25,7 @@ import {
   UrlDropZoneDirective,
 } from '@app/shared/imports';
 
+import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
@@ -691,6 +692,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         error: err => {
           this.isSaving = false;
           this.logger.error('Failed to save threat', err);
+          if (isReportedByApiService(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
             this.translocoService.translate('common.close'),

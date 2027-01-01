@@ -8,7 +8,18 @@ export interface ExportDialogData {
   /** Display name of the threat model being exported */
   threatModelName: string;
   /** Observable that fetches the full threat model data for export */
-  fetchObservable: Observable<ThreatModel | undefined>;
+  fetchObservable: Observable<ThreatModel>;
+}
+
+/** Part of a threat model did not load, so there is nothing complete to export. */
+export class ExportLoadError extends Error {
+  constructor(
+    /** Translation key of what did not load */
+    readonly itemKey: string,
+    override readonly cause: unknown,
+  ) {
+    super(`Export could not load ${itemKey}`);
+  }
 }
 
 /**

@@ -4,7 +4,7 @@
 import '@angular/compiler';
 
 import { vi, expect, beforeEach, describe, it } from 'vitest';
-import { of, BehaviorSubject } from 'rxjs';
+import { of, throwError, BehaviorSubject } from 'rxjs';
 import { FormBuilder } from '@angular/forms';
 
 import { NotePageComponent } from './note-page.component';
@@ -198,16 +198,14 @@ describe('NotePageComponent', () => {
     });
 
     it('should navigate to threat model page if note is not found', () => {
-      // Mock API returning undefined (note not found)
-      threatModelService.getNoteById.mockReturnValue(of(undefined));
+      threatModelService.getNoteById.mockReturnValue(throwError(() => new Error('not found')));
       route.snapshot.data = {
         threatModel: { ...mockThreatModel, notes: [] },
       };
       component.ngOnInit();
 
-      expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1'], {
-        queryParams: { error: 'note_not_found' },
-      });
+      expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1']);
+      expect(snackBar.open).toHaveBeenCalled();
     });
 
     it('should use cached note timestamps when API response omits them', () => {

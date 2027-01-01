@@ -1,4 +1,6 @@
 import '@angular/compiler';
+
+import { HttpErrorResponse } from '@angular/common/http';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EMPTY, of, throwError } from 'rxjs';
 import { Router } from '@angular/router';
@@ -99,6 +101,16 @@ describe('DfdCommandService', () => {
       service.createThreat('tm-123', { name: 'x' });
 
       expect(showThreatError).toHaveBeenCalledWith('saveFailed');
+    });
+
+    it('adds no second message to one that ApiService shows', () => {
+      threatModelService.createThreat.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 400 })),
+      );
+
+      service.createThreat('tm-123', { name: 'x' });
+
+      expect(showThreatError).not.toHaveBeenCalled();
     });
   });
 

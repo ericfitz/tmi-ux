@@ -5,6 +5,7 @@ import { MatTable, MatTableDataSource } from '@angular/material/table';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { forkJoin, take } from 'rxjs';
 
+import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DIALOG_IMPORTS, DATA_MATERIAL_IMPORTS } from '@app/shared/imports';
 import { Asset, Threat } from '../../models/threat-model.model';
@@ -240,7 +241,7 @@ export class ThreatsDialogComponent implements OnInit {
             },
             error: error => {
               this.logger.error('Failed to update threat', error);
-              this.showError('threatEditor.saveFailed');
+              if (!isReportedByApiService(error)) this.showError('threatEditor.saveFailed');
             },
           });
       }

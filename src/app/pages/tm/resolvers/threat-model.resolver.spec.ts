@@ -3,6 +3,7 @@
 
 import '@angular/compiler';
 
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   EnvironmentInjector,
   createEnvironmentInjector,
@@ -21,6 +22,7 @@ import { threatModelResolver } from './threat-model.resolver';
 import { ThreatModelService } from '../services/threat-model.service';
 import { ThreatModelAuthorizationService } from '../services/threat-model-authorization.service';
 import { LoggerService } from '../../../core/services/logger.service';
+import { NotificationService } from '../../../shared/services/notification.service';
 import type { ThreatModel, User } from '../models/threat-model.model';
 import { createTestUser } from '../../../../testing/mocks';
 
@@ -44,6 +46,7 @@ describe('threatModelResolver', () => {
   let mockAuthorizationService: {
     getCurrentUserPermission: ReturnType<typeof vi.fn>;
   };
+  let mockNotificationService: { showRequestFailed: ReturnType<typeof vi.fn> };
   let mockRouter: {
     navigate: ReturnType<typeof vi.fn>;
   };
@@ -110,6 +113,7 @@ describe('threatModelResolver', () => {
       getCurrentUserPermission: vi.fn().mockReturnValue('owner'),
     };
 
+    mockNotificationService = { showRequestFailed: vi.fn() };
     mockRouter = {
       navigate: vi.fn().mockResolvedValue(true),
     };
@@ -130,6 +134,7 @@ describe('threatModelResolver', () => {
           useValue: mockAuthorizationService,
         },
         { provide: Router, useValue: mockRouter },
+        { provide: NotificationService, useValue: mockNotificationService },
         { provide: LoggerService, useValue: mockLogger },
       ],
       {
@@ -271,141 +276,33 @@ describe('threatModelResolver', () => {
       });
     }
 
-    it('should redirect with access_denied on 403 error', async () => {
+    it.each([401, 403])('leaves a %s to the handlers that already answer it', async status => {
       mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => ({ status: 403 })),
+        throwError(() => new HttpErrorResponse({ status })),
       );
 
-      const values = await resolveWithError();
-
-      // EMPTY emits no values
-      expect(values).toEqual([]);
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'access_denied',
-          threat_model_id: 'tm-123',
-        },
-      });
-      expect(mockLogger.warn).toHaveBeenCalled();
+      expect(await resolveWithError()).toEqual([]);
+      expect(mockRouter.navigate).not.toHaveBeenCalled();
+      expect(mockNotificationService.showRequestFailed).not.toHaveBeenCalled();
     });
 
-    it('should redirect with auth_required on 401 error', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => ({ status: 401 })),
+    it.each([
+      ['500', new HttpErrorResponse({ status: 500 })],
+      ['404', new HttpErrorResponse({ status: 404 })],
+      ['a lost connection', new HttpErrorResponse({ status: 0 })],
+      ['an error that is not an HTTP response', new Error('timeout')],
+      ['null', null],
+    ])('tells the user and opens the dashboard on %s', async (_name, error) => {
+      mockThreatModelService.getThreatModelById.mockReturnValue(throwError(() => error));
+
+      expect(await resolveWithError()).toEqual([]);
+      expect(mockNotificationService.showRequestFailed).toHaveBeenCalledWith(
+        'load',
+        'common.objectTypes.threatModel',
+        expect.any(String),
+        error,
       );
-
-      const values = await resolveWithError();
-
-      expect(values).toEqual([]);
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'auth_required',
-          threat_model_id: 'tm-123',
-        },
-      });
-    });
-
-    it('should redirect with load_failed on 500 error', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => ({ status: 500 })),
-      );
-
-      const values = await resolveWithError();
-
-      expect(values).toEqual([]);
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'load_failed',
-          threat_model_id: 'tm-123',
-        },
-      });
-    });
-
-    it('should redirect with load_failed on 404 error', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => ({ status: 404 })),
-      );
-
-      const values = await resolveWithError();
-
-      expect(values).toEqual([]);
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'load_failed',
-          threat_model_id: 'tm-123',
-        },
-      });
-    });
-
-    it('should return EMPTY on error to prevent route activation', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => ({ status: 403 })),
-      );
-
-      const values = await resolveWithError();
-
-      // EMPTY completes without emitting, so toArray() returns []
-      // This prevents route activation (no value = route doesn't activate)
-      expect(values).toEqual([]);
-    });
-
-    it('should handle plain Error object without status property', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => new Error('Network failure')),
-      );
-
-      const values = await resolveWithError();
-
-      expect(values).toEqual([]);
-      // Error without status should fall through to the else branch
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'load_failed',
-          threat_model_id: 'tm-123',
-        },
-      });
-    });
-
-    it('should handle string error without crashing', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => 'Something went wrong'),
-      );
-
-      const values = await resolveWithError();
-
-      expect(values).toEqual([]);
-      // String error has no status property, falls to else branch
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'load_failed',
-          threat_model_id: 'tm-123',
-        },
-      });
-    });
-
-    it('should handle null error by propagating TypeError', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(throwError(() => null));
-
-      // null error: `const httpError = error as { status?: number }` → httpError is null
-      // `httpError.status` → TypeError: Cannot read properties of null
-      // The TypeError is thrown inside catchError, which means the observable errors out
-      await expect(resolveWithError()).rejects.toThrow();
-    });
-
-    it('should handle error with status 0 (falsy) as generic error', async () => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(throwError(() => ({ status: 0 })));
-
-      const values = await resolveWithError();
-
-      expect(values).toEqual([]);
-      // status === 0 is falsy, so 0 === 403 and 0 === 401 are both false
-      // Falls to else branch
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard'], {
-        queryParams: {
-          error: 'load_failed',
-          threat_model_id: 'tm-123',
-        },
-      });
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard']);
     });
   });
 });

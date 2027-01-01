@@ -96,6 +96,7 @@ export class AppDiagramService {
 
         // Also load threat model to get its name
         return this.threatModelService.getThreatModelById(threatModelId).pipe(
+          catchError(() => of(undefined)), // only its name is needed; already logged
           map(threatModel => {
             const diagramData: DiagramData = {
               id: diagramId,

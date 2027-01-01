@@ -21,7 +21,12 @@
       @case ('error') {
         <div class="status-row error">
           <mat-icon>error</mat-icon>
-          <span>{{ 'threatModels.exportDialog.error' | transloco }}</span>
+          <span>
+            {{ 'threatModels.exportDialog.error' | transloco }}
+            @if (failedItemKey) {
+              {{ 'common.requestFailed.load' | transloco: { item: failedItemKey | transloco } }}
+            }
+          </span>
         </div>
       }
     }

@@ -19,7 +19,16 @@
 
 import { Injectable, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, BehaviorSubject, throwError, timer, forkJoin, EMPTY } from 'rxjs';
+import {
+  Observable,
+  of,
+  BehaviorSubject,
+  MonoTypeOperatorFunction,
+  throwError,
+  timer,
+  forkJoin,
+  EMPTY,
+} from 'rxjs';
 import {
   catchError,
   switchMap,
@@ -54,6 +63,7 @@ import {
 import type { components } from '@app/generated/api-types';
 import { PaginationMetadata } from '@app/types/api-responses.types';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
+import { ExportLoadError } from '../components/export-dialog/export-dialog.types';
 
 type ApiThreatModelInput = components['schemas']['ThreatModelInput'];
 type ApiThreatInput = components['schemas']['ThreatInput'];
@@ -225,7 +235,7 @@ export class ThreatModelService implements OnDestroy {
       }),
       catchError(error => {
         this.logger.error('Error fetching threat model list', error);
-        return of({ threat_models: [], total: 0, limit: 0, offset: 0 });
+        throw error;
       }),
     );
   }
@@ -237,7 +247,7 @@ export class ThreatModelService implements OnDestroy {
    */
   getThreatModelList(_forceRefresh: boolean = false): Observable<TMListItem[]> {
     // Trigger a fetch and update the internal subject
-    this.fetchThreatModels().subscribe();
+    this.fetchThreatModels().subscribe({ error: () => undefined }); // already logged
     // Return the reactive subject for backward compatibility
     return this._threatModelListSubject.asObservable();
   }
@@ -246,32 +256,22 @@ export class ThreatModelService implements OnDestroy {
    * Force refresh the threat model list from the API
    */
   refreshThreatModelList(): void {
-    this.fetchThreatModels().subscribe();
+    this.fetchThreatModels().subscribe({ error: () => undefined }); // already logged
   }
 
   /**
    * Get a full threat model by ID (for editing)
    */
-  getThreatModelById(
-    id: string,
-    forceRefresh: boolean = false,
-  ): Observable<ThreatModel | undefined> {
+  getThreatModelById(id: string, forceRefresh: boolean = false): Observable<ThreatModel> {
     // Check cache first unless force refresh is requested
-    if (this._cachedThreatModels.has(id) && !forceRefresh) {
-      // this.logger.debugComponent(
-      //   'ThreatModelService',
-      //   `Returning cached threat model with ID: ${id}`,
-      // );
-      const cachedModel = this._cachedThreatModels.get(id);
-
+    const cachedModel = this._cachedThreatModels.get(id);
+    if (cachedModel && !forceRefresh) {
       // Update authorization service with the cached threat model's authorization
-      if (cachedModel) {
-        this.authorizationService.setAuthorization(
-          cachedModel.id,
-          cachedModel.authorization,
-          cachedModel.owner,
-        );
-      }
+      this.authorizationService.setAuthorization(
+        cachedModel.id,
+        cachedModel.authorization,
+        cachedModel.owner,
+      );
 
       return of(cachedModel);
     }
@@ -322,7 +322,7 @@ export class ThreatModelService implements OnDestroy {
       }),
       catchError(error => {
         this.logger.error(`Error fetching threat model with ID: ${id}`, error);
-        return of(undefined);
+        throw error;
       }),
     );
   }
@@ -334,36 +334,36 @@ export class ThreatModelService implements OnDestroy {
    * Notes, documents, repositories, and assets require separate paginated
    * endpoint calls. This method fetches everything and assembles a complete
    * ThreatModel object suitable for JSON serialization.
+   *
+   * Fails with an ExportLoadError when any part does not load: an exported file is complete.
    */
-  exportThreatModel(id: string): Observable<ThreatModel | undefined> {
+  exportThreatModel(id: string): Observable<ThreatModel> {
     return this.getThreatModelById(id, true).pipe(
-      switchMap(threatModel => {
-        if (!threatModel) {
-          return of(undefined);
-        }
-
-        return forkJoin({
-          notes: this.fetchAllNotes(id),
-          documents: this.fetchAllPages<TMDocument>(`threat_models/${id}/documents`, 'documents'),
+      this._exportPart('common.objectTypes.threatModel'),
+      switchMap(threatModel =>
+        forkJoin({
+          notes: this.fetchAllNotes(id).pipe(this._exportPart('common.objectTypes.notes')),
+          documents: this.fetchAllPages<TMDocument>(
+            `threat_models/${id}/documents`,
+            'documents',
+          ).pipe(this._exportPart('common.objectTypes.documents')),
           repositories: this.fetchAllPages<Repository>(
             `threat_models/${id}/repositories`,
             'repositories',
+          ).pipe(this._exportPart('common.objectTypes.repositories')),
+          assets: this.getAllAssetsForThreatModel(id).pipe(
+            this._exportPart('common.objectTypes.assets'),
           ),
-          assets: this.getAllAssetsForThreatModel(id),
-          diagrams: this.fetchAllDiagrams(id),
-          threats: this.fetchAllThreats(id),
-        }).pipe(
-          map(subEntities => ({
-            ...threatModel,
-            ...subEntities,
-          })),
-        );
-      }),
-      catchError(error => {
-        this.logger.error(`Error exporting threat model with ID: ${id}`, error);
-        return of(undefined);
-      }),
+          diagrams: this.fetchAllDiagrams(id).pipe(this._exportPart('common.objectTypes.diagrams')),
+          threats: this.fetchAllThreats(id).pipe(this._exportPart('common.objectTypes.threats')),
+        }).pipe(map(subEntities => ({ ...threatModel, ...subEntities }))),
+      ),
     );
+  }
+
+  /** Name the part that did not load, so that the export can say why there is no file. */
+  private _exportPart<T>(itemKey: string): MonoTypeOperatorFunction<T> {
+    return catchError((error: unknown) => throwError(() => new ExportLoadError(itemKey, error)));
   }
 
   /** Fetch every asset of a threat model; GET /threat_models/{id} does not include them. */
@@ -427,13 +427,7 @@ export class ThreatModelService implements OnDestroy {
         if (listItems.length === 0) {
           return of([] as Note[]);
         }
-        return forkJoin(listItems.map(item => this.getNoteById(threatModelId, item.id))).pipe(
-          map(notes => notes.filter((n): n is Note => n !== undefined)),
-        );
-      }),
-      catchError(error => {
-        this.logger.error(`Error fetching all notes for threat model ID: ${threatModelId}`, error);
-        return of([] as Note[]);
+        return forkJoin(listItems.map(item => this.getNoteById(threatModelId, item.id)));
       }),
     );
   }
@@ -453,16 +447,7 @@ export class ThreatModelService implements OnDestroy {
         if (listItems.length === 0) {
           return of([] as Diagram[]);
         }
-        return forkJoin(listItems.map(item => this.getDiagramById(threatModelId, item.id))).pipe(
-          map(diagrams => diagrams.filter((d): d is Diagram => d !== undefined)),
-        );
-      }),
-      catchError(error => {
-        this.logger.error(
-          `Error fetching all diagrams for threat model ID: ${threatModelId}`,
-          error,
-        );
-        return of([] as Diagram[]);
+        return forkJoin(listItems.map(item => this.getDiagramById(threatModelId, item.id)));
       }),
     );
   }
@@ -504,13 +489,6 @@ export class ThreatModelService implements OnDestroy {
       }),
       map(response => response.threats),
       reduce((all: Threat[], page: Threat[]) => all.concat(page), []),
-      catchError(error => {
-        this.logger.error(
-          `Error fetching all threats for threat model ID: ${threatModelId}`,
-          error,
-        );
-        return of([] as Threat[]);
-      }),
     );
   }
 
@@ -582,7 +560,7 @@ export class ThreatModelService implements OnDestroy {
             `Error fetching diagrams for threat model with ID: ${threatModelId}`,
             error,
           );
-          return of({ diagrams: [], total: 0, limit: 0, offset: 0 });
+          throw error;
         }),
       );
   }
@@ -590,7 +568,7 @@ export class ThreatModelService implements OnDestroy {
   /**
    * Get a diagram by ID
    */
-  getDiagramById(threatModelId: string, diagramId: string): Observable<Diagram | undefined> {
+  getDiagramById(threatModelId: string, diagramId: string): Observable<Diagram> {
     // In a real implementation, this would call the API
     // this.logger.debugComponent(
     // 'ThreatModelService',
@@ -601,7 +579,7 @@ export class ThreatModelService implements OnDestroy {
       .pipe(
         catchError(error => {
           this.logger.error(`Error fetching diagram with ID: ${diagramId}`, error);
-          return of(undefined);
+          throw error;
         }),
       );
   }
@@ -626,7 +604,7 @@ export class ThreatModelService implements OnDestroy {
             `Error fetching documents for threat model with ID: ${threatModelId}`,
             error,
           );
-          return of({ documents: [], total: 0, limit: 0, offset: 0 });
+          throw error;
         }),
       );
   }
@@ -651,7 +629,7 @@ export class ThreatModelService implements OnDestroy {
             `Error fetching repositories for threat model with ID: ${threatModelId}`,
             error,
           );
-          return of({ repositories: [], total: 0, limit: 0, offset: 0 });
+          throw error;
         }),
       );
   }
@@ -676,7 +654,7 @@ export class ThreatModelService implements OnDestroy {
             `Error fetching notes for threat model with ID: ${threatModelId}`,
             error,
           );
-          return of({ notes: [], total: 0, limit: 0, offset: 0 });
+          throw error;
         }),
       );
   }
@@ -1070,7 +1048,7 @@ export class ThreatModelService implements OnDestroy {
       .pipe(
         catchError(error => {
           this.logger.error(`Error fetching threats for threat model ID: ${threatModelId}`, error);
-          return of({ threats: [], total: 0, limit: 0, offset: 0 });
+          throw error;
         }),
       );
   }
@@ -1823,11 +1801,11 @@ export class ThreatModelService implements OnDestroy {
   /**
    * Get a single note by ID with full content
    */
-  getNoteById(threatModelId: string, noteId: string): Observable<Note | undefined> {
+  getNoteById(threatModelId: string, noteId: string): Observable<Note> {
     return this.apiService.get<Note>(`threat_models/${threatModelId}/notes/${noteId}`).pipe(
       catchError(error => {
         this.logger.error(`Error fetching note with ID: ${noteId}`, error);
-        return of(undefined);
+        throw error;
       }),
     );
   }
@@ -1914,7 +1892,7 @@ export class ThreatModelService implements OnDestroy {
             `Error fetching assets for threat model with ID: ${threatModelId}`,
             error,
           );
-          return of({ assets: [], total: 0, limit: 0, offset: 0 });
+          throw error;
         }),
       );
   }
