@@ -1996,6 +1996,18 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  /** Tell the user, and tick in the menu only what the cells really have. */
+  private _dataAssetUpdateFailed(error: unknown): void {
+    this.requestErrors.showRequestFailed(
+      'save',
+      'common.objectTypes.assets',
+      'Failed to update data asset association',
+      error,
+    );
+    this._loadSelectedCellDataAssets();
+    this.cdr.detectChanges();
+  }
+
   /**
    * Check if a data asset is associated with ALL selected/right-clicked cells
    */
@@ -2084,13 +2096,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
               },
             );
           } else {
-            this.logger.error('Failed to update data asset association', {
-              error: operationResult.error,
-            });
+            this._dataAssetUpdateFailed(operationResult.error);
           }
         },
         error: error => {
-          this.logger.error('Error updating data asset association', { error });
+          this._dataAssetUpdateFailed(error);
         },
       });
     }

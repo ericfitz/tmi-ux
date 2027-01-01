@@ -248,9 +248,8 @@ describe('ThreatPageComponent', () => {
       };
       component.ngOnInit();
 
-      expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1'], {
-        queryParams: { error: 'threat_not_found' },
-      });
+      expect(snackBar.open).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1']);
     });
 
     it('should subscribe to canEdit$ and update form editability', () => {

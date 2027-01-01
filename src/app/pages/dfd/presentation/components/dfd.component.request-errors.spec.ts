@@ -49,4 +49,35 @@ describe('DfdComponent failed requests', () => {
     expect(showRequestFailed).not.toHaveBeenCalled();
     expect(component.includeInReport).toBe(false);
   });
+
+  it.each([
+    ['is refused', () => of({ success: false, error: 'refused' })],
+    ['throws', () => throwError(() => 'refused')],
+  ])('reports a data asset change that %s, and unticks it again (#1149)', (_, executeOperation) => {
+    const showRequestFailed = vi.fn();
+    const component = Object.assign(Object.create(DfdComponent.prototype), {
+      cdr: { detectChanges: vi.fn() },
+      logger: { error: vi.fn(), info: vi.fn() },
+      appDfdOrchestrator: { getGraph: {}, executeOperation },
+      dfdNodeType: {
+        getCellDataAssets: () => [],
+        isDataAssetChecked: (ticked: Map<string, Set<string>>, id: string) =>
+          ticked.get('cell-1')!.has(id),
+      },
+      requestErrors: { showRequestFailed },
+      _rightClickedCell: { id: 'cell-1', isEdge: () => false },
+      _selectedCellDataAssets: new Map([['cell-1', new Set<string>()]]),
+      _mayEdit: () => true,
+    }) as DfdComponent;
+
+    component.toggleDataAsset('asset-1', new Event('click'));
+
+    expect(showRequestFailed).toHaveBeenCalledExactlyOnceWith(
+      'save',
+      'common.objectTypes.assets',
+      'Failed to update data asset association',
+      'refused',
+    );
+    expect(component.isDataAssetChecked('asset-1')).toBe(false);
+  });
 });

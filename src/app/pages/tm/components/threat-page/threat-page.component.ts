@@ -264,9 +264,14 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         threatModelId: this.threatModelId,
         threatId: this.threatId,
       });
-      void this.router.navigate(['/tm', this.threatModelId], {
-        queryParams: { error: 'threat_not_found' },
-      });
+      this.snackBar.open(
+        this.translocoService.translate('common.requestFailed.load', {
+          item: this.translocoService.translate<string>('common.objectTypes.threat'),
+        }),
+        this.translocoService.translate('common.close'),
+        { duration: 5000 },
+      );
+      void this.router.navigate(['/tm', this.threatModelId]);
       return;
     }
 
