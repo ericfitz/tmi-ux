@@ -1413,6 +1413,7 @@
       "loadLatest": "Carregar a versão mais recente",
       "message": "Outra pessoa salvou uma versão mais recente enquanto você editava, por isso suas últimas alterações não foram salvas.",
       "overwrite": "Substituir pela minha",
+      "overwriteFailed": "Não foi possível salvar sua versão do diagrama. Tente novamente ou descarte suas alterações.",
       "title": "Este diagrama foi alterado"
     },
     "showDiagramDetails": "Mostrar detalhes do diagrama",

@@ -17,6 +17,8 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       enableAutoSave: vi.fn(),
       updateDiagramMetadata: vi.fn(),
       reload: vi.fn<() => Observable<boolean>>(() => of(true)),
+      whenSettled: vi.fn<() => Observable<boolean>>(() => of(false)),
+      keepThumbnailForOverwrite: vi.fn(),
       overwriteStoredDiagram: vi.fn<() => Observable<boolean>>(() => of(true)),
       saveProperties: vi.fn(() => of({ name: 'New' })),
       cellsLoaded$: new Subject(),
@@ -27,13 +29,16 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       historyChanged$: new Subject(),
     };
     const cdr = { detectChanges: vi.fn() };
+    const leftActiveSession$ = new Subject<void>();
     const closed: Subject<{ confirmed: boolean } | undefined>[] = [];
     const dialog = {
-      open: vi.fn((_component: unknown, _config: { data: { cancelLabel: string } }) => {
-        const result$ = new Subject<{ confirmed: boolean } | undefined>();
-        closed.push(result$);
-        return { afterClosed: () => result$ };
-      }),
+      open: vi.fn(
+        (_component: unknown, _config: { data: { cancelLabel: string; message: string } }) => {
+          const result$ = new Subject<{ confirmed: boolean } | undefined>();
+          closed.push(result$);
+          return { afterClosed: () => result$ };
+        },
+      ),
     };
     const component = Object.assign(Object.create(DfdComponent.prototype), {
       logger: createTypedMockLoggerService(),
@@ -42,7 +47,9 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       appDfdOrchestrator: orchestrator,
       collaborationService: {
         isCollaborating$: new Subject(),
-        leftActiveSession$: new Subject(),
+        leavingSession$: new Subject<void>(),
+        leftActiveSession$,
+        checkForExistingSession: () => of(null),
       },
       appPersistenceCoordinator: { saveStatus$: new Subject() },
       dialog,
@@ -57,9 +64,13 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       _subscriptions: new Subscription(),
       setupContextMenuHandlers: vi.fn(),
       setupPortClickHandlers: vi.fn(),
+      _captureDiagramSvgThumbnail: () => Promise.resolve('thumbnail'),
     }) as {
       isReadOnlyMode: boolean;
       diagramName: string | null;
+      includeInReport: boolean;
+      loadingLatest: boolean;
+      onIncludeInReportChange(event: { checked: boolean }): void;
       initializeWithPermission(permission: string): void;
       onDiagramNameChange(name: string): void;
       ngOnDestroy(): void;
@@ -70,7 +81,17 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
 
     const answer = (result?: { confirmed: boolean }): void => closed.at(-1)!.next(result);
     const cancelLabel = (): string => dialog.open.mock.calls.at(-1)![1].data.cancelLabel;
-    return { component, orchestrator, dialog, answer, cancelLabel, cdr };
+    const message = (): string => dialog.open.mock.calls.at(-1)![1].data.message;
+    return {
+      component,
+      orchestrator,
+      dialog,
+      answer,
+      cancelLabel,
+      message,
+      cdr,
+      leftActiveSession$,
+    };
   }
 
   it('locks the editor and asks once', () => {
@@ -94,20 +115,46 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
     });
   });
 
-  it.each([
-    ['cancel', { confirmed: false }],
-    ['a close with no choice', undefined],
-  ])('unlocks only once the reload after %s succeeds', (_, result) => {
+  it('asks again when the dialog closes without a choice', () => {
+    const { component, orchestrator, dialog, answer } = setup();
+
+    orchestrator.saveConflict$.next();
+    answer(undefined);
+
+    expect(dialog.open).toHaveBeenCalledTimes(2);
+    expect(orchestrator.reload).not.toHaveBeenCalled();
+    expect(component.isReadOnlyMode).toBe(true);
+  });
+
+  it('keeps the canvas when a session ends while the dialog is open', () => {
+    vi.useFakeTimers();
+    try {
+      const { component, orchestrator, leftActiveSession$ } = setup();
+
+      orchestrator.saveConflict$.next();
+      leftActiveSession$.next();
+      vi.advanceTimersByTime(0);
+
+      expect(orchestrator.reload).not.toHaveBeenCalled();
+      expect(component.isReadOnlyMode).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows progress and unlocks only once the reload succeeds', () => {
     const { component, orchestrator, answer } = setup();
     const reloaded$ = new Subject<boolean>();
     orchestrator.reload.mockReturnValue(reloaded$);
 
     orchestrator.saveConflict$.next();
-    answer(result);
+    answer({ confirmed: false });
     expect(orchestrator.reload).toHaveBeenCalledTimes(1);
+    expect(component.loadingLatest).toBe(true);
     expect(component.isReadOnlyMode).toBe(true);
 
     reloaded$.next(true);
+    expect(component.loadingLatest).toBe(false);
     expect(component.isReadOnlyMode).toBe(false);
     expect(orchestrator.setReadOnlyMode).toHaveBeenLastCalledWith(false);
     expect(orchestrator.overwriteStoredDiagram).not.toHaveBeenCalled();
@@ -161,7 +208,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       ['fails', () => of(false)],
       ['throws', () => throwError(() => new Error('boom'))],
     ])('asks again when the overwrite %s', (_, overwrite) => {
-      const { component, orchestrator, dialog, answer, cdr } = setup();
+      const { component, orchestrator, dialog, answer, message, cdr } = setup();
       orchestrator.overwriteStoredDiagram.mockImplementation(overwrite);
       component.ngOnDestroy();
 
@@ -170,17 +217,34 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
 
       expect(orchestrator.overwriteStoredDiagram).toHaveBeenCalledTimes(1);
       expect(dialog.open).toHaveBeenCalledTimes(2);
+      expect(message()).toBe('editor.saveConflict.overwriteFailed');
       expect(orchestrator.setReadOnlyMode).not.toHaveBeenCalled();
       expect(cdr.detectChanges).not.toHaveBeenCalled();
     });
 
-    it('renames the first button of an open dialog', () => {
+    it('does not ask when the save made on leaving stored the canvas', () => {
+      const { component, orchestrator, dialog, answer } = setup();
+      const overwritten$ = new Subject<boolean>();
+      orchestrator.overwriteStoredDiagram.mockReturnValue(overwritten$);
+      orchestrator.whenSettled.mockReturnValue(of(true));
+
+      orchestrator.saveConflict$.next();
+      answer({ confirmed: true });
+      component.ngOnDestroy();
+      overwritten$.next(false);
+
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('renames the first button of an open dialog, and keeps a thumbnail', async () => {
       const { component, orchestrator, cancelLabel } = setup();
 
       orchestrator.saveConflict$.next();
       component.ngOnDestroy();
 
       expect(cancelLabel()).toBe('editor.saveConflict.discard');
+      await Promise.resolve();
+      expect(orchestrator.keepThumbnailForOverwrite).toHaveBeenCalledWith('thumbnail');
     });
   });
 
@@ -191,5 +255,22 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
 
     expect(orchestrator.saveProperties).toHaveBeenCalledWith({ name: 'New' });
     expect(component.diagramName).toBe('New');
+  });
+
+  it('keeps a checkbox as set while its save waits', () => {
+    const { component, orchestrator } = setup();
+    let stored = { includeInReport: true };
+    orchestrator.updateDiagramMetadata.mockImplementation((change: typeof stored) => {
+      stored = { ...stored, ...change };
+      orchestrator.state$.next(stored);
+    });
+    const saved$ = new Subject<{ name: string }>();
+    orchestrator.saveProperties.mockReturnValue(saved$);
+    orchestrator.state$.next(stored);
+
+    component.onIncludeInReportChange({ checked: false });
+    orchestrator.state$.next(stored);
+
+    expect(component.includeInReport).toBe(false);
   });
 });

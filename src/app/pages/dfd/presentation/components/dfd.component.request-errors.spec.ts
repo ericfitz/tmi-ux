@@ -18,7 +18,10 @@ describe('DfdComponent failed requests', () => {
       includeInReport: false,
       cdr: { detectChanges: vi.fn() },
       logger: { error: vi.fn() },
-      appDfdOrchestrator: { saveProperties: () => throwError(() => error) },
+      appDfdOrchestrator: {
+        saveProperties: () => throwError(() => error),
+        updateDiagramMetadata: vi.fn(),
+      },
       requestErrors: { showRequestFailed },
       notificationService: { showSaveRefused },
       _enterSessionElsewhere: vi.fn(),

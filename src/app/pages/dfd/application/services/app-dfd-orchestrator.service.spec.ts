@@ -81,6 +81,7 @@ describe('AppDfdOrchestrator', () => {
   let mockAppHistoryService: any;
   let mockAppOperationRejectionHandler: any;
   let mockThreatModelService: any;
+  let diagramStateSyncSubject: Subject<unknown>;
   let pendingSaves: AppPendingSavesService;
 
   beforeEach(() => {
@@ -188,7 +189,7 @@ describe('AppDfdOrchestrator', () => {
 
     const historyModifiedSubject = new Subject();
     const triggerResyncSubject = new Subject();
-    const diagramStateSyncSubject = new Subject();
+    diagramStateSyncSubject = new Subject();
 
     mockDfdFacade = {
       initializeGraph: vi.fn().mockReturnValue(of(true)),
@@ -252,11 +253,13 @@ describe('AppDfdOrchestrator', () => {
     mockDfdStateStore = {
       getState: vi.fn(),
       setState: vi.fn(),
+      updateState: vi.fn(),
       reset: vi.fn(),
     };
 
     mockAppDiagramResyncService = {
       triggerResync: vi.fn(),
+      supersedeResync: vi.fn(),
       resync: vi.fn(),
       initialize: vi.fn(),
       resyncCompleted$: new Subject(),
@@ -1515,18 +1518,47 @@ describe('AppDfdOrchestrator', () => {
         expect(sent(2).imageData).toEqual({ svg: 'thumbnail' });
       });
 
+      it('reloads only once the writes in flight are stored', () => {
+        mockAppDiagramResyncService.triggerResync.mockClear();
+        service.saveProperties({ name: 'New' }).subscribe();
+
+        service.reload().subscribe();
+        expect(mockAppDiagramResyncService.triggerResync).not.toHaveBeenCalled();
+
+        patches[0].next({ version: 6 });
+        patches[0].complete();
+        expect(mockAppDiagramResyncService.triggerResync).toHaveBeenCalledTimes(1);
+      });
+
+      it('ends a reload when a session sends its diagram, also while it waits for a save', () => {
+        mockDiagramLoadingService.loadCellsIntoGraph = vi.fn();
+        mockAppDiagramResyncService.triggerResync.mockClear();
+        const done = vi.fn();
+        service.saveProperties({ name: 'New' }).subscribe();
+        service.reload().subscribe(done);
+
+        diagramStateSyncSubject.next({ diagram_id: 'test-diagram', update_vector: 7, cells: [] });
+        respondPatch(0, 6);
+
+        expect(done).toHaveBeenCalledExactlyOnceWith(true);
+        expect(mockAppDiagramResyncService.supersedeResync).toHaveBeenCalled();
+        expect(mockAppDiagramResyncService.triggerResync).not.toHaveBeenCalled();
+      });
+
       it('retries a failed overwrite with any version', () => {
         vi.useFakeTimers();
         try {
           edit();
           respond(0, conflict);
           service.setReadOnlyMode(false);
+          service.keepThumbnailForOverwrite('thumbnail');
           service.overwriteStoredDiagram().subscribe();
           respond(1, { success: false, errorStatus: 0 });
           vi.advanceTimersByTime(5000);
 
           expect(saves).toHaveLength(3);
           expect(sent(2).ifMatch).toBe('*');
+          expect(sent(2).imageData).toEqual({ svg: 'thumbnail' });
         } finally {
           vi.useRealTimers();
         }

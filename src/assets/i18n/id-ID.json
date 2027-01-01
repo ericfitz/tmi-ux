@@ -1407,6 +1407,7 @@
       "loadLatest": "Muat versi terbaru",
       "message": "Orang lain menyimpan versi yang lebih baru saat Anda mengedit, sehingga perubahan terbaru Anda tidak disimpan.",
       "overwrite": "Timpa dengan versi saya",
+      "overwriteFailed": "Versi diagram Anda tidak dapat disimpan. Coba lagi, atau buang perubahan Anda.",
       "title": "Diagram ini telah berubah"
     },
     "showDiagramDetails": "Tampilkan detail diagram",

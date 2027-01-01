@@ -93,6 +93,14 @@
     </div>
   </div>
 
+  @if (loadingLatest) {
+    <mat-progress-bar
+      mode="indeterminate"
+      data-testid="loading-latest"
+      [attr.aria-label]="'common.loading' | transloco"
+    ></mat-progress-bar>
+  }
+
   @if (sessionElsewhere) {
     <div class="session-elsewhere-banner" role="status">
       <mat-icon aria-hidden="true">group</mat-icon>

@@ -1682,6 +1682,7 @@
       "message": "Someone else saved a newer version while you were editing, so your latest changes were not saved.",
       "overwrite": "Overwrite with mine",
       "overwrite.comment": "Button label. Replaces the stored diagram with the user's version.",
+      "overwriteFailed": "Your version of the diagram could not be saved. Try again, or discard your changes.",
       "title": "This diagram has changed",
       "title.comment": "Title of a dialog shown when a diagram save is refused because the stored diagram is newer.",
       "title.lint-skip": "Dialog title referenced only from TypeScript, so read as a sentence; it takes no period."

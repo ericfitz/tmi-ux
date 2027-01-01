@@ -44,7 +44,8 @@ export interface ResyncResult {
 @Injectable()
 export class AppDiagramResyncService implements OnDestroy {
   private readonly _destroy$ = new Subject<void>();
-  private readonly _resyncTrigger$ = new Subject<void>();
+  private readonly _resyncTrigger$ = new Subject<boolean>();
+  private _resyncPending = false;
   private _isResyncInProgress = false;
   private _currentDiagramId: string | null = null;
   private _currentThreatModelId: string | null = null;
@@ -117,7 +118,16 @@ export class AppDiagramResyncService implements OnDestroy {
     }
 
     this.logger.debugComponent('AppDiagramResyncService', 'Resync triggered - will be debounced');
-    this._resyncTrigger$.next();
+    this._resyncPending = true;
+    this._resyncTrigger$.next(true);
+  }
+
+  /**
+   * Drop a reload that is still under way, because a session has just sent its diagram:
+   * the reload would put an older one over it. Whoever waits for the reload gets a success.
+   */
+  supersedeResync(): void {
+    if (this._resyncPending) this._resyncTrigger$.next(false);
   }
 
   /**
@@ -153,13 +163,16 @@ export class AppDiagramResyncService implements OnDestroy {
   private _setupDebouncedResync(): void {
     this._resyncTrigger$
       .pipe(
-        switchMap(() =>
-          timer(this._config.debounceMs).pipe(switchMap(() => this._performResyncWithRetries())),
+        switchMap(fetch =>
+          fetch
+            ? timer(this._config.debounceMs).pipe(switchMap(() => this._performResyncWithRetries()))
+            : of<ResyncResult>({ success: true, timestamp: Date.now() }),
         ),
         takeUntil(this._destroy$),
       )
       .subscribe({
         next: result => {
+          this._resyncPending = false;
           this.logger.info('Resynchronization completed', {
             success: result.success,
             cellsUpdated: result.cellsUpdated,
