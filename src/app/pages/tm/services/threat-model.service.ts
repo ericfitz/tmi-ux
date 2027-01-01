@@ -55,7 +55,6 @@ import { PaginationMetadata } from '@app/types/api-responses.types';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
 import { ExportLoadError } from '../components/export-dialog/export-dialog.types';
 
-type ApiThreatModelInput = components['schemas']['ThreatModelInput'];
 type ApiThreatInput = components['schemas']['ThreatInput'];
 type ApiDocumentInput = components['schemas']['DocumentInput'];
 type ApiRepositoryInput = components['schemas']['RepositoryInput'];
@@ -771,26 +770,11 @@ export class ThreatModelService implements OnDestroy {
   }
 
   /**
-   * Update a threat model
-   */
-  updateThreatModel(
-    threatModelId: string,
-    data: Partial<ApiThreatModelInput>,
-  ): Observable<ThreatModel> {
-    return this.apiService
-      .put<ThreatModel>(`threat_models/${threatModelId}`, data as Record<string, unknown>)
-      .pipe(
-        catchError(error => {
-          this.logger.error(`Error updating threat model with ID: ${threatModelId}`, error);
-          throw error;
-        }),
-      );
-  }
-
-  /**
    * Partially update a threat model using PATCH with JSON Patch operations
    * @param threatModelId The threat model ID
    * @param updates Object containing the fields to update
+   * @param version Version that the lists in `updates` are based on. Without it the last save
+   *   wins, which is meant for single fields
    */
   patchThreatModel(
     threatModelId: string,
@@ -808,6 +792,7 @@ export class ThreatModelService implements OnDestroy {
         | 'project_id'
       >
     >,
+    version?: number,
   ): Observable<ThreatModel> {
     // Create a clean copy of updates to prevent prototype pollution or accidental property inclusion
     const filteredUpdates = { ...updates };
@@ -842,7 +827,14 @@ export class ThreatModelService implements OnDestroy {
       { updateKeys: Object.keys(filteredUpdates), operationCount: operations.length },
     );
 
-    return this.apiService.patch<ThreatModel>(`threat_models/${threatModelId}`, operations).pipe(
+    const send = (ifMatch: IfMatch): Observable<ThreatModel> =>
+      this.apiService.patch<ThreatModel>(
+        `threat_models/${threatModelId}`,
+        operations,
+        undefined,
+        ifMatch,
+      );
+    return this.apiService.saveVersioned(version, send).pipe(
       map(updatedModel => {
         if (updatedModel) {
           // Transform providers for display (* → tmi) and remove read-only fields
@@ -1030,6 +1022,11 @@ export class ThreatModelService implements OnDestroy {
       );
   }
 
+  /** Get a single threat as it is stored now. */
+  getThreat(threatModelId: string, threatId: string): Observable<Threat> {
+    return this.apiService.get<Threat>(`threat_models/${threatModelId}/threats/${threatId}`);
+  }
+
   /**
    * Update a threat in a threat model
    */
@@ -1037,11 +1034,15 @@ export class ThreatModelService implements OnDestroy {
     threatModelId: string,
     threatId: string,
     threat: Partial<ApiThreatInput>,
+    version: number | undefined,
   ): Observable<Threat> {
     return this.apiService
-      .put<Threat>(
-        `threat_models/${threatModelId}/threats/${threatId}`,
-        threat as Record<string, unknown>,
+      .saveVersioned(version, ifMatch =>
+        this.apiService.put<Threat>(
+          `threat_models/${threatModelId}/threats/${threatId}`,
+          threat as Record<string, unknown>,
+          ifMatch,
+        ),
       )
       .pipe(
         tap(updatedThreat => {
@@ -1108,11 +1109,15 @@ export class ThreatModelService implements OnDestroy {
     threatModelId: string,
     documentId: string,
     document: Partial<ApiDocumentInput>,
+    version: number | undefined,
   ): Observable<TMDocument> {
     return this.apiService
-      .put<TMDocument>(
-        `threat_models/${threatModelId}/documents/${documentId}`,
-        document as Record<string, unknown>,
+      .saveVersioned(version, ifMatch =>
+        this.apiService.put<TMDocument>(
+          `threat_models/${threatModelId}/documents/${documentId}`,
+          document as Record<string, unknown>,
+          ifMatch,
+        ),
       )
       .pipe(
         catchError(error => {
@@ -1261,6 +1266,8 @@ export class ThreatModelService implements OnDestroy {
       .put<Diagram>(
         `threat_models/${threatModelId}/diagrams/${diagramId}`,
         body as Record<string, unknown>,
+        // The import created this diagram a moment ago
+        '*',
       )
       .pipe(
         catchError(error => {
@@ -1817,11 +1824,15 @@ export class ThreatModelService implements OnDestroy {
     threatModelId: string,
     assetId: string,
     asset: Partial<ApiAssetInput>,
+    version: number | undefined,
   ): Observable<Asset> {
     return this.apiService
-      .put<Asset>(
-        `threat_models/${threatModelId}/assets/${assetId}`,
-        asset as Record<string, unknown>,
+      .saveVersioned(version, ifMatch =>
+        this.apiService.put<Asset>(
+          `threat_models/${threatModelId}/assets/${assetId}`,
+          asset as Record<string, unknown>,
+          ifMatch,
+        ),
       )
       .pipe(
         catchError(error => {

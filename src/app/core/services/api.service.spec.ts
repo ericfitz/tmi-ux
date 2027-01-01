@@ -7,15 +7,15 @@
 // Do not disable or skip failing tests, ask the user what to do
 import '@angular/compiler';
 
-import { HttpClient, HttpErrorResponse, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { ApiService } from './api.service';
+import { ApiService, versionAfterSave } from './api.service';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
-import { Observable, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { partialMock } from '@testing/partial-mock';
 import { TimeoutError } from 'rxjs';
-import { SKIP_ERROR_HANDLING } from '../tokens/http-context.tokens';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 import {
   createTypedMockLoggerService,
   createTypedMockRouter,
@@ -223,6 +223,17 @@ describe('ApiService', () => {
         );
         // Logging is now handled by JWT interceptor
       });
+    });
+
+    it('gives up on a PUT that gets no answer', () => {
+      vi.useFakeTimers();
+      vi.mocked(httpClient.put).mockReturnValue(NEVER);
+      const error = vi.fn();
+
+      service.put(testEndpoint, testBody).subscribe({ error });
+      vi.advanceTimersByTime(45000);
+
+      expect(error).toHaveBeenCalledTimes(1);
     });
 
     it('should handle PUT request errors', () => {
@@ -520,6 +531,83 @@ describe('ApiService', () => {
     });
   });
 
+  describe('saveVersioned', () => {
+    const stale = new HttpErrorResponse({ status: 409, error: { error: 'version_mismatch' } });
+    const save = (version?: number): Observable<unknown> =>
+      service.saveVersioned(version, ifMatch => service.put(testEndpoint, testBody, ifMatch));
+    const sentVersions = (): unknown[] =>
+      vi
+        .mocked(httpClient.put)
+        .mock.calls.map(
+          call => (call[2] as { headers: Record<string, string> }).headers['If-Match'],
+        );
+    /** Answer the conflict dialogs in turn. */
+    const answer = (...results: unknown[]): void => {
+      for (const result of results) {
+        dialog.open.mockReturnValueOnce({ afterClosed: () => of(result), close: vi.fn() });
+      }
+    };
+
+    it('sends the held version, and any version when none is held', () => {
+      save(5).subscribe();
+      save().subscribe();
+
+      expect(sentVersions()).toEqual(['"5"', '*']);
+      expect(dialog.open).not.toHaveBeenCalled();
+    });
+
+    it('overwrites the newer version only when the user says so', () => {
+      vi.mocked(httpClient.put).mockReturnValueOnce(throwError(() => stale));
+      // The first dialog is closed by a navigation: ask again
+      answer(undefined, { confirmed: true });
+      const saved = vi.fn();
+
+      save(5).subscribe(saved);
+
+      expect(dialog.open).toHaveBeenCalledTimes(2);
+      expect(sentVersions()).toEqual(['"5"', '*']);
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails with LoadLatestError, and sends nothing more, when the user wants the newer version', () => {
+      vi.mocked(httpClient.put).mockReturnValueOnce(throwError(() => stale));
+      answer({ confirmed: false });
+      const error = vi.fn();
+
+      save(5).subscribe({ error });
+
+      expect(error).toHaveBeenCalledWith(expect.any(LoadLatestError));
+      expect(httpClient.put).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask about another 409', () => {
+      const conflict = new HttpErrorResponse({ status: 409, error: { error: 'conflict' } });
+      vi.mocked(httpClient.put).mockReturnValueOnce(throwError(() => conflict));
+      const error = vi.fn();
+
+      save(5).subscribe({ error });
+
+      expect(error).toHaveBeenCalledWith(conflict);
+      expect(dialog.open).not.toHaveBeenCalled();
+    });
+
+    it('closes the dialog when the caller goes away', () => {
+      vi.mocked(httpClient.put).mockReturnValueOnce(throwError(() => stale));
+      const close = vi.fn();
+      dialog.open.mockReturnValueOnce({ afterClosed: () => NEVER, close });
+
+      save(5).subscribe().unsubscribe();
+
+      expect(close).toHaveBeenCalled();
+    });
+  });
+
+  it('keeps the old version after a save that followed one by someone else', () => {
+    expect(versionAfterSave(5, 6)).toBe(6);
+    expect(versionAfterSave(5, 7)).toBe(5);
+    expect(versionAfterSave(undefined, 7)).toBeUndefined();
+  });
+
   describe('getText Requests', () => {
     it('should make GET request with text responseType', () => {
       vi.mocked(httpClient.get).mockReturnValue(throwError(() => 'should not be called'));
@@ -663,49 +751,6 @@ describe('ApiService', () => {
               },
             }),
           );
-        },
-      });
-    });
-  });
-
-  describe('SKIP_ERROR_HANDLING', () => {
-    it('should skip 400 validation dialog when SKIP_ERROR_HANDLING is set', () => {
-      const errorResponse = new HttpErrorResponse({
-        error: { error: 'validation_error' },
-        status: 400,
-        statusText: 'Bad Request',
-      });
-
-      vi.mocked(httpClient.put).mockReturnValue(throwError(() => errorResponse));
-
-      const context = new HttpContext().set(SKIP_ERROR_HANDLING, true);
-      const result$ = service.put<typeof mockSuccessResponse>(testEndpoint, testBody, context);
-
-      result$.subscribe({
-        error: () => {
-          // Dialog should NOT be opened when SKIP_ERROR_HANDLING is set
-          expect(dialog.open).not.toHaveBeenCalled();
-          // 403 redirect should also be skipped
-          expect(router.navigate).not.toHaveBeenCalled();
-        },
-      });
-    });
-
-    it('should skip 403 redirect when SKIP_ERROR_HANDLING is set', () => {
-      const errorResponse = new HttpErrorResponse({
-        error: mockErrorResponse,
-        status: 403,
-        statusText: 'Forbidden',
-      });
-
-      vi.mocked(httpClient.put).mockReturnValue(throwError(() => errorResponse));
-
-      const context = new HttpContext().set(SKIP_ERROR_HANDLING, true);
-      const result$ = service.put<typeof mockSuccessResponse>(testEndpoint, testBody, context);
-
-      result$.subscribe({
-        error: () => {
-          expect(router.navigate).not.toHaveBeenCalled();
         },
       });
     });

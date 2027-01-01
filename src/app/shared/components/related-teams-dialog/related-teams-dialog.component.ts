@@ -346,10 +346,10 @@ export class RelatedTeamsDialogComponent implements OnInit {
     this.errorMessage = '';
 
     this.teamService
-      .patch(this.data.team.id, { related_teams: this.relatedTeams })
+      .patch(this.data.team.id, { related_teams: this.relatedTeams }, this.data.team.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {

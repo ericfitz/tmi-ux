@@ -262,7 +262,11 @@ export abstract class ProjectsListBase implements OnInit {
               entityType: 'project' as const,
               parties: fullProject.responsible_parties || [],
               patchFn: (id: string, parties: ResponsibleParty[]) =>
-                this.projectService.patch(id, { responsible_parties: parties }),
+                this.projectService.patch(
+                  id,
+                  { responsible_parties: parties },
+                  fullProject.version,
+                ),
             },
           });
           dialogRef
@@ -330,10 +334,10 @@ export abstract class ProjectsListBase implements OnInit {
             .subscribe((metadata: Metadata[] | undefined) => {
               if (metadata) {
                 this.projectService
-                  .patch(fullProject.id, { metadata })
+                  .patch(fullProject.id, { metadata }, fullProject.version)
                   .pipe(takeUntilDestroyed(this.destroyRef))
                   .subscribe({
-                    next: () => this.loadProjects(),
+                    complete: () => this.loadProjects(),
                     error: error => this.logger.error('Failed to update project metadata', error),
                   });
               }

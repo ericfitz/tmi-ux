@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import type { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
-import { of, throwError } from 'rxjs';
+import { of, throwError, EMPTY } from 'rxjs';
 
 import {
   RelatedProjectsDialogComponent,
@@ -28,7 +28,7 @@ describe('RelatedProjectsDialogComponent', () => {
   const otherProject: ProjectListItem = { id: 'proj-9', name: 'Other Project' } as ProjectListItem;
 
   function makeProject(related: RelatedProject[] = []): Project {
-    return { id: 'proj-1', name: 'Project A', related_projects: related } as Project;
+    return { id: 'proj-1', version: 3, name: 'Project A', related_projects: related } as Project;
   }
 
   function build(data: RelatedProjectsDialogData): RelatedProjectsDialogComponent {
@@ -182,8 +182,19 @@ describe('RelatedProjectsDialogComponent', () => {
 
       component.onSave();
 
-      expect(mockProjectService.patch).toHaveBeenCalledWith('proj-1', { related_projects: [] });
+      expect(mockProjectService.patch).toHaveBeenCalledWith('proj-1', { related_projects: [] }, 3);
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('closes, so that the list reloads, when the user wants the newer version', () => {
+      mockProjectService.patch.mockReturnValue(EMPTY);
+      const component = build({ project: makeProject() });
+      component.dirty = true;
+
+      component.onSave();
+
+      expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+      expect(component.errorMessage).toBe('');
     });
 
     it('surfaces the server error message on failure', () => {

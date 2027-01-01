@@ -219,6 +219,7 @@ describe('AddAddonDialogComponent', () => {
   describe('edit mode', () => {
     const existing = {
       id: 'addon-1',
+      version: 3,
       name: 'Scanner',
       webhook_id: 'wh-1',
       description: 'scans things',
@@ -241,10 +242,14 @@ describe('AddAddonDialogComponent', () => {
 
       component.onSave();
 
-      expect(mockAddonService.patch).toHaveBeenCalledWith('addon-1', [
-        { op: 'replace', path: '/name', value: 'Scanner v2' },
-        { op: 'replace', path: '/objects', value: ['threat', 'diagram'] },
-      ]);
+      expect(mockAddonService.patch).toHaveBeenCalledWith(
+        'addon-1',
+        [
+          { op: 'replace', path: '/name', value: 'Scanner v2' },
+          { op: 'replace', path: '/objects', value: ['threat', 'diagram'] },
+        ],
+        3,
+      );
       expect(mockAddonService.create).not.toHaveBeenCalled();
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });

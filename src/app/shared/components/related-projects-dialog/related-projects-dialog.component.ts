@@ -347,10 +347,14 @@ export class RelatedProjectsDialogComponent implements OnInit {
     this.errorMessage = '';
 
     this.projectService
-      .patch(this.data.project.id, { related_projects: this.relatedProjects })
+      .patch(
+        this.data.project.id,
+        { related_projects: this.relatedProjects },
+        this.data.project.version,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {

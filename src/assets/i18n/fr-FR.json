@@ -981,6 +981,7 @@
     },
     "save": "Enregistrer",
     "saveAndClose": "Enregistrer et fermer",
+    "saveConflictTitle": "Cet élément a changé",
     "saveFailed": "Échec de la sauvegarde",
     "savedSuccessfully": "Enregistré avec succès",
     "score": "Score",

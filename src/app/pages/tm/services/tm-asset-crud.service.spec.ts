@@ -48,8 +48,10 @@ describe('TmAssetCrudService', () => {
     });
     it('updateAsset forwards id and asset, emits the updated asset', () => {
       let updated: Asset | undefined;
-      service.updateAsset('tm1', 'a1', { name: 'New' }).subscribe(a => (updated = a));
-      expect(threatModelService.updateAsset).toHaveBeenCalledWith('tm1', 'a1', { name: 'New' });
+      service
+        .updateAsset('tm1', { id: 'a1', version: 3 } as Asset, { name: 'New' })
+        .subscribe(a => (updated = a));
+      expect(threatModelService.updateAsset).toHaveBeenCalledWith('tm1', 'a1', { name: 'New' }, 3);
       expect(updated).toEqual({ id: 'a1', name: 'New' });
     });
     it('deleteAsset emits the success boolean', () => {

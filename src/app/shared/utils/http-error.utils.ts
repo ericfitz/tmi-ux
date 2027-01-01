@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { EMPTY, MonoTypeOperatorFunction, catchError, throwError } from 'rxjs';
 
 /**
  * Extract a human-readable error message from any error type.
@@ -21,9 +22,38 @@ export function getErrorMessage(error: unknown, fallback = 'Unknown error'): str
   return fallback;
 }
 
-/** ApiService already tells the user about 400 (dialog) and 403 (page); a second message is noise. */
+/**
+ * The save was refused because someone else saved a newer version, and the user chose to
+ * load that version. Nothing was stored: reload, and show no failure.
+ */
+export class LoadLatestError extends Error {
+  constructor() {
+    super('Not saved: the user chose to load the latest version');
+  }
+}
+
+/** For callers that reload in any case: complete instead of failing with LoadLatestError. */
+export function completeOnLoadLatest<T>(): MonoTypeOperatorFunction<T> {
+  return catchError((error: unknown) =>
+    error instanceof LoadLatestError ? EMPTY : throwError(() => error),
+  );
+}
+
+/** The user already knows: 400 (dialog), 403 (page) or a version conflict; a second message is noise. */
 export function isReportedByApiService(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && (error.status === 400 || error.status === 403);
+  return (
+    error instanceof LoadLatestError ||
+    (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 403))
+  );
+}
+
+/** Whether the server refused a save because its If-Match version is no longer the stored one. */
+export function isVersionMismatch(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status === 409 &&
+    (error.error as { error?: unknown } | null)?.error === 'version_mismatch'
+  );
 }
 
 /**

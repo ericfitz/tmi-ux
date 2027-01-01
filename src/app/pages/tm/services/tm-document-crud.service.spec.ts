@@ -97,6 +97,7 @@ describe('TmDocumentCrudService', () => {
   describe('updateDocument', () => {
     const existing = {
       id: 'd1',
+      version: 3,
       name: 'Old',
       uri: 'https://old',
       description: 'old desc',
@@ -120,6 +121,7 @@ describe('TmDocumentCrudService', () => {
         'tm1',
         'd1',
         expect.any(Object),
+        3,
       );
       expect(updated).toEqual({ id: 'd1', name: 'New' });
     });

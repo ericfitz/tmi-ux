@@ -977,6 +977,7 @@
     },
     "save": "บันทึก",
     "saveAndClose": "บันทึกและปิด",
+    "saveConflictTitle": "รายการนี้มีการเปลี่ยนแปลง",
     "saveFailed": "บันทึกล้มเหลว",
     "savedSuccessfully": "บันทึกสำเร็จ",
     "score": "คะแนน",

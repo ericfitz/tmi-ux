@@ -114,6 +114,8 @@ import {
 } from '@app/shared/components/user-picker-dialog/user-picker-dialog.component';
 import { ProjectPickerComponent } from '@app/shared/components/project-picker/project-picker.component';
 import { environment } from '../../../environments/environment';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
+import { versionAfterSave } from '@app/core/services/api.service';
 
 @Component({
   selector: 'app-tm-edit',
@@ -765,6 +767,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           next: result => {
             if (result && this.threatModel) {
               this.threatModel.security_reviewer = result.security_reviewer;
+              this._keepVersion(result);
               this.threatModel.modified_at = result.modified_at;
               this.cdr.detectChanges();
               this.logger.info('Security reviewer updated', {
@@ -857,6 +860,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           next: result => {
             if (result && this.threatModel) {
               this.threatModel.project_id = result.project_id;
+              this._keepVersion(result);
               this.threatModel.modified_at = result.modified_at;
               this.cdr.detectChanges();
               this.logger.info('Project updated', {
@@ -1267,13 +1271,15 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.documentsDataSource.data = this.threatModel.documents;
               }
             },
-            error: error =>
+            error: error => {
+              if (error instanceof LoadLatestError) this.loadDocuments(this.threatModel!.id);
               this.notificationService.showRequestFailed(
                 'save',
                 'common.objectTypes.document',
                 'Failed to update document',
                 error,
-              ),
+              );
+            },
           }),
         );
       }),
@@ -2018,35 +2024,62 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
           // Update the threat model with PATCH and error handling
           this._subscriptions.add(
-            this.threatModelService.patchThreatModel(this.threatModel.id, updates).subscribe({
-              next: updatedModel => {
-                if (updatedModel && this.threatModel) {
-                  // Update the relevant fields from the result
-                  // Note: authorization from server response should already have display_name filtered out
-                  // by ThreatModelService.patchThreatModel(), but we defensively ensure it here as well
-                  this.threatModel.authorization = updatedModel.authorization;
-                  this.threatModel.owner = updatedModel.owner;
-                  this.threatModel.modified_at = updatedModel.modified_at;
-                }
-              },
-              error: error => {
-                this.notificationService.showRequestFailed(
-                  'save',
-                  'common.objectTypes.permissions',
-                  'Failed to update permissions',
-                  error,
-                );
+            this.threatModelService
+              .patchThreatModel(this.threatModel.id, updates, this.threatModel.version)
+              .subscribe({
+                next: updatedModel => {
+                  if (updatedModel && this.threatModel) {
+                    this.threatModel.version = updatedModel.version;
+                    // Update the relevant fields from the result
+                    // Note: authorization from server response should already have display_name filtered out
+                    // by ThreatModelService.patchThreatModel(), but we defensively ensure it here as well
+                    this.threatModel.authorization = updatedModel.authorization;
+                    this.threatModel.owner = updatedModel.owner;
+                    this.threatModel.modified_at = updatedModel.modified_at;
+                  }
+                },
+                error: error => {
+                  this.notificationService.showRequestFailed(
+                    'save',
+                    'common.objectTypes.permissions',
+                    'Failed to update permissions',
+                    error,
+                  );
 
-                // Rollback state on error
-                if (this.threatModel) {
-                  this.threatModel.authorization = originalAuthorizations;
-                  this.threatModel.owner = originalOwner;
-                  this.threatModel.modified_at = originalModifiedAt;
-                }
-              },
-            }),
+                  // Rollback state on error
+                  if (this.threatModel) {
+                    this.threatModel.authorization = originalAuthorizations;
+                    this.threatModel.owner = originalOwner;
+                    this.threatModel.modified_at = originalModifiedAt;
+                  }
+                  if (error instanceof LoadLatestError) this._loadLatestPermissions();
+                },
+              }),
           );
         }),
+    );
+  }
+
+  /** Show the permissions that someone else saved. */
+  private _loadLatestPermissions(): void {
+    this._subscriptions.add(
+      this.threatModelService.getThreatModelById(this.threatModel!.id, true).subscribe({
+        next: latest => {
+          if (!this.threatModel) return;
+          this.threatModel.version = latest.version;
+          this.threatModel.authorization = latest.authorization;
+          this.threatModel.owner = latest.owner;
+          this.threatModel.modified_at = latest.modified_at;
+          this.cdr.detectChanges();
+        },
+        error: error =>
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.permissions',
+            'Failed to load the latest permissions',
+            error,
+          ),
+      }),
     );
   }
 
@@ -2490,6 +2523,11 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  /** Saves of single fields raise the version that the permissions are saved with. */
+  private _keepVersion(saved: ThreatModel): void {
+    this.threatModel!.version = versionAfterSave(this.threatModel!.version, saved.version);
+  }
+
   /**
    * Trigger auto-save by emitting to the auto-save subject
    * This will be debounced to prevent excessive API calls
@@ -2564,6 +2602,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
               )[key];
             });
             this.threatModel.modified_at = result.modified_at;
+            this._keepVersion(result);
             // Always sync status_updated with server (server manages this timestamp field)
             // This ensures the UI reflects the latest timestamp after any status change
             if ('status_updated' in result) {
@@ -3018,7 +3057,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
       this.dialogService.openAssetEditor(dialogData).subscribe(result => {
         if (!result || !this.threatModel) return;
         this._subscriptions.add(
-          this.assetCrud.updateAsset(this.threatModel.id, asset.id, result).subscribe({
+          this.assetCrud.updateAsset(this.threatModel.id, asset, result).subscribe({
             next: updatedAsset => {
               if (this.threatModel && this.threatModel.assets) {
                 const index = this.threatModel.assets.findIndex(a => a.id === asset.id);
@@ -3029,13 +3068,15 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.logger.info('Updated asset via API', { asset: updatedAsset });
               }
             },
-            error: error =>
+            error: error => {
+              if (error instanceof LoadLatestError) this.loadAssets(this.threatModel!.id);
               this.notificationService.showRequestFailed(
                 'save',
                 'common.objectTypes.asset',
                 'Failed to update asset',
                 error,
-              ),
+              );
+            },
           }),
         );
       }),

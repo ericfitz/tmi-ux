@@ -382,10 +382,10 @@ export class EditProjectDialogComponent implements OnInit {
     };
 
     this.projectService
-      .patch(this.data.project.id, input)
+      .patch(this.data.project.id, input, this.data.project.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {

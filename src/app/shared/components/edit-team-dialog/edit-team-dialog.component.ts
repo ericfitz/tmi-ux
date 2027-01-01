@@ -362,10 +362,10 @@ export class EditTeamDialogComponent implements OnInit {
     };
 
     this.teamService
-      .patch(this.data.team.id, input)
+      .patch(this.data.team.id, input, this.data.team.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {

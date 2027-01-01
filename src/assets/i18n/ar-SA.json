@@ -987,6 +987,7 @@
     },
     "save": "حفظ",
     "saveAndClose": "حفظ وإغلاق",
+    "saveConflictTitle": "تم تغيير هذا العنصر",
     "saveFailed": "فشل الحفظ",
     "savedSuccessfully": "تم الحفظ بنجاح",
     "score": "النتيجة",

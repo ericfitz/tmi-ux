@@ -17,6 +17,7 @@ import {
   type MockRouter,
 } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 // Mock interfaces
 interface MockActivatedRoute {
@@ -50,6 +51,7 @@ interface MockTranslocoService {
 interface MockThreatModelService {
   getDiagramById?: ReturnType<typeof vi.fn>;
   updateThreat: ReturnType<typeof vi.fn>;
+  getThreat: ReturnType<typeof vi.fn>;
   deleteThreat: ReturnType<typeof vi.fn>;
   getThreatMetadata: ReturnType<typeof vi.fn>;
   updateThreatMetadata: ReturnType<typeof vi.fn>;
@@ -96,6 +98,7 @@ describe('ThreatPageComponent', () => {
 
   const mockThreat: Threat = {
     id: 'threat-1',
+    version: 3,
     threat_model_id: 'tm-1',
     name: 'Test Threat',
     description: 'Test description',
@@ -173,6 +176,11 @@ describe('ThreatPageComponent', () => {
     };
     threatModelService = {
       updateThreat: vi.fn().mockReturnValue(of(mockThreat)),
+      // As stored: what the page was opened with, and the version the copy there lacks
+      getThreat: vi.fn(() => {
+        const model = (route.snapshot.data as { threatModel: ThreatModel }).threatModel;
+        return of({ ...model.threats![0], version: 3 });
+      }),
       deleteThreat: vi.fn().mockReturnValue(of(true)),
       getThreatMetadata: vi.fn().mockReturnValue(of(storedMetadata)),
       updateThreatMetadata: vi.fn((_tm: string, _id: string, md: unknown) => of(md)),
@@ -232,7 +240,7 @@ describe('ThreatPageComponent', () => {
       expect(component.threatModelId).toBe('tm-1');
       expect(component.threatId).toBe('threat-1');
       expect(component.threatModel).toBe(mockThreatModel);
-      expect(component.threat).toBe(mockThreat);
+      expect(component.threat).toEqual({ ...mockThreat, metadata: storedMetadata });
     });
 
     it('should navigate to dashboard if threat model is not found', () => {
@@ -287,10 +295,47 @@ describe('ThreatPageComponent', () => {
         'tm-1',
         'threat-1',
         expect.objectContaining({ name: 'Test Threat' }),
+        3,
       );
       expect(snackBar.open).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1']);
     });
+  });
+
+  it('edits the stored threat, not the copy in the threat model, which has no version (#1157)', () => {
+    const stored = new Subject<Threat>();
+    threatModelService.getThreat.mockReturnValue(stored);
+    component.ngOnInit();
+    expect(component.threatForm.disabled).toBe(true);
+
+    stored.next({ ...mockThreat, name: 'Stored', cwe_id: ['CWE-79'], version: 7 });
+    stored.complete();
+    expect(component.threatForm.enabled).toBe(true);
+    component.save();
+
+    expect(threatModelService.updateThreat).toHaveBeenCalledWith(
+      'tm-1',
+      'threat-1',
+      expect.objectContaining({ name: 'Stored', cwe_id: ['CWE-79'] }),
+      7,
+    );
+  });
+
+  it('fills the form again when the user wants the version that someone else saved (#1157)', () => {
+    component.ngOnInit();
+    threatModelService.updateThreat.mockReturnValue(throwError(() => new LoadLatestError()));
+    threatModelService.getThreat.mockReturnValue(of({ ...mockThreat, name: 'Theirs', version: 4 }));
+    router.navigate.mockClear();
+    snackBar.open.mockClear();
+
+    component.save();
+
+    expect(component.threatForm.get('name')?.value).toBe('Theirs');
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(snackBar.open).not.toHaveBeenCalled();
+
+    component.save();
+    expect(threatModelService.updateThreat.mock.calls.at(-1)?.[3]).toBe(4);
   });
 
   describe('metadata (#1076)', () => {
@@ -349,10 +394,11 @@ describe('ThreatPageComponent', () => {
         'tm-1',
         'threat-1',
         expect.objectContaining({ metadata: storedMetadata }),
+        3,
       );
     });
 
-    it('blocks save and warns when loading the metadata failed', () => {
+    it('blocks save and warns when loading the stored threat failed', () => {
       threatModelService.getThreatMetadata.mockReturnValue(throwError(() => new Error('boom')));
       component.ngOnInit();
       component.threatForm.markAsDirty();
@@ -361,7 +407,7 @@ describe('ThreatPageComponent', () => {
 
       expect(threatModelService.updateThreat).not.toHaveBeenCalled();
       expect(snackBar.open).toHaveBeenCalledWith(
-        'common.metadataLoadFailed',
+        'common.requestFailed.load',
         'common.close',
         expect.anything(),
       );
@@ -380,11 +426,13 @@ describe('ThreatPageComponent', () => {
       expect(dialog.open).not.toHaveBeenCalled();
 
       pending.next(storedMetadata);
+      pending.complete();
       component.save();
       expect(threatModelService.updateThreat).toHaveBeenCalledWith(
         'tm-1',
         'threat-1',
         expect.objectContaining({ metadata: storedMetadata }),
+        3,
       );
     });
   });
@@ -713,6 +761,7 @@ describe('ThreatPageComponent', () => {
           cwe_id: ['CWE-79', 'CWE-89'],
           cvss: [{ vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', score: 9.8 }],
         }),
+        3,
       );
     });
 
@@ -727,6 +776,7 @@ describe('ThreatPageComponent', () => {
         expect.objectContaining({
           cwe_id: [],
         }),
+        3,
       );
     });
 
@@ -741,6 +791,7 @@ describe('ThreatPageComponent', () => {
         expect.objectContaining({
           cvss: [],
         }),
+        3,
       );
     });
 
@@ -758,6 +809,7 @@ describe('ThreatPageComponent', () => {
         'tm-1',
         'threat-1',
         expect.objectContaining({ ssvc }),
+        3,
       );
     });
 
@@ -770,6 +822,7 @@ describe('ThreatPageComponent', () => {
         'tm-1',
         'threat-1',
         expect.objectContaining({ ssvc: null }),
+        3,
       );
     });
   });

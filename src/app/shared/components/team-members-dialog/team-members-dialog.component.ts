@@ -210,10 +210,10 @@ export class TeamMembersDialogComponent {
     this.errorMessage = '';
 
     this.teamService
-      .patch(this.data.team.id, { members: this.members })
+      .patch(this.data.team.id, { members: this.members }, this.data.team.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {

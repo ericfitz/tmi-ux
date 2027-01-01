@@ -225,7 +225,7 @@ export class ResponsiblePartiesDialogComponent {
       .patchFn(this.data.entityId, this.parties)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.dialogRef.close(true);
         },
         error: (error: { error?: { message?: string } }) => {

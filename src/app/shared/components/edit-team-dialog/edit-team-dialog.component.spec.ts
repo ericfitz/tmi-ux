@@ -29,6 +29,7 @@ describe('EditTeamDialogComponent', () => {
   function makeTeam(overrides: Partial<Team> = {}): Team {
     return {
       id: 'team-1',
+      version: 3,
       name: 'Team A',
       description: 'desc',
       ...overrides,
@@ -119,6 +120,7 @@ describe('EditTeamDialogComponent', () => {
       expect(mockTeamService['patch']).toHaveBeenCalledWith(
         'team-1',
         expect.objectContaining({ name: 'Renamed', description: 'new desc' }),
+        3,
       );
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });

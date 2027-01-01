@@ -314,6 +314,8 @@ describe('WebhookService', () => {
         expect(mockApiService.patch).toHaveBeenCalledWith(
           'admin/webhooks/subscriptions/webhook-123',
           operations,
+          undefined,
+          undefined,
         );
         expect(result).toEqual(mockWebhook);
       });

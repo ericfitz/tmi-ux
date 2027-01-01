@@ -9,7 +9,7 @@ import {
   createEnvironmentInjector,
   runInInjectionContext,
 } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError, EMPTY } from 'rxjs';
 import type { TranslocoService } from '@jsverse/transloco';
 
 import { TeamMembersDialogComponent, TeamMembersDialogData } from './team-members-dialog.component';
@@ -24,7 +24,7 @@ describe('TeamMembersDialogComponent', () => {
   let envInjector: EnvironmentInjector;
 
   function makeTeam(members: TeamMember[] = []): Team {
-    return { id: 'team-1', name: 'Team A', members } as Team;
+    return { id: 'team-1', version: 3, name: 'Team A', members } as Team;
   }
 
   function build(data: TeamMembersDialogData): TeamMembersDialogComponent {
@@ -141,8 +141,19 @@ describe('TeamMembersDialogComponent', () => {
 
       component.onSave();
 
-      expect(mockTeamService.patch).toHaveBeenCalledWith('team-1', { members: [] });
+      expect(mockTeamService.patch).toHaveBeenCalledWith('team-1', { members: [] }, 3);
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('closes, so that the list reloads, when the user wants the newer version', () => {
+      mockTeamService.patch.mockReturnValue(EMPTY);
+      const component = build({ team: makeTeam() });
+      component.dirty = true;
+
+      component.onSave();
+
+      expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+      expect(component.errorMessage).toBe('');
     });
 
     it('surfaces the server error message on failure', () => {

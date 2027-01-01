@@ -55,6 +55,8 @@ export interface AddonParameter {
  * Addon for extending TMI functionality via webhooks
  */
 export interface Addon {
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  version?: number;
   /** Add-on identifier */
   id: string;
   /** Creation timestamp */

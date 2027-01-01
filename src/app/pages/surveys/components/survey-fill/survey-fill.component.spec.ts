@@ -30,6 +30,12 @@ describe('SurveyFillComponent', () => {
   let mockRouter: MockRouter;
   let mockSurveyService: { getSurveyJson: ReturnType<typeof vi.fn> };
   let mockResponseService: Record<string, ReturnType<typeof vi.fn>>;
+  let mockDraftService: {
+    saveProject: Mock;
+    setDraft: Mock;
+    loadLatest$: Subject<string>;
+    [other: string]: unknown;
+  };
   let mockLogger: MockLoggerService;
   let mockCdr: { markForCheck: ReturnType<typeof vi.fn> };
   let injector: Injector;
@@ -58,7 +64,6 @@ describe('SurveyFillComponent', () => {
     mockResponseService = {
       getById: vi.fn(() => of({ id: 'r1', survey_id: 'sv1', status: 'submitted' })),
       submit: vi.fn(() => of({})),
-      patchProjectId: vi.fn(() => of({ project_id: 'p1' })),
     };
     mockLogger = createTypedMockLoggerService();
     mockCdr = { markForCheck: vi.fn() };
@@ -66,13 +71,15 @@ describe('SurveyFillComponent', () => {
     // The component resolves SurveyDraftService / ThemeService /
     // SurveyThemeService / TranslocoService via inject() at field-init time
     // and reads draft-service observables, so they must be real providers.
-    const mockDraftService = {
+    mockDraftService = {
       isSaving$: of(false),
       lastSaved$: of(null),
       saveError$: of(null),
       clearState: vi.fn(),
       queueSave: vi.fn(),
-      setLinks: vi.fn(),
+      setDraft: vi.fn(),
+      loadLatest$: new Subject<string>(),
+      saveProject: vi.fn(() => of({ project_id: 'p1' })),
       saveNow: vi.fn(() => of(undefined)),
     };
     injector = Injector.create({
@@ -216,7 +223,7 @@ describe('SurveyFillComponent', () => {
       // response is null until loadSurvey runs.
       component.onProjectChange('p1');
 
-      expect(mockResponseService['patchProjectId']).not.toHaveBeenCalled();
+      expect(mockDraftService.saveProject).not.toHaveBeenCalled();
     });
 
     it('patches the project id on the loaded response', () => {
@@ -228,61 +235,36 @@ describe('SurveyFillComponent', () => {
 
       component.onProjectChange('p1');
 
-      expect(mockResponseService['patchProjectId']).toHaveBeenCalledWith('r1', 'p1');
+      expect(mockDraftService.saveProject).toHaveBeenCalledWith('r1', 'p1');
       expect(component.response?.project_id).toBe('p1');
     });
 
-    it('keeps the draft service links current so the next autosave carries the new project', () => {
-      mockResponseService['getById'].mockReturnValue(
-        of({
-          id: 'r1',
-          survey_id: 'sv1',
-          status: 'submitted',
-          project_id: null,
-          linked_threat_model_id: 'tm1',
-        }),
-      );
-      mockResponseService['patchProjectId'].mockReturnValue(of({ id: 'r1', project_id: 'p1' }));
-      component = build({ surveyId: 'sv1', responseId: 'r1' });
-      component.ngOnInit();
-      const setLinks = (component as unknown as { draftService: { setLinks: Mock } }).draftService
-        .setLinks;
-      expect(setLinks).toHaveBeenLastCalledWith('r1', {
-        projectId: null,
-        linkedThreatModelId: 'tm1',
-      });
-
-      component.onProjectChange('p1');
-
-      expect(setLinks).toHaveBeenLastCalledWith('r1', {
-        projectId: 'p1',
-        linkedThreatModelId: 'tm1',
-      });
-    });
-
-    it('does not give the draft service the new project before the PATCH confirms, and reverts on failure', () => {
+    it('shows the old project again when the change fails', () => {
       mockResponseService['getById'].mockReturnValue(
         of({ id: 'r1', survey_id: 'sv1', status: 'submitted', project_id: 'old' }),
       );
-      const patch$ = new Subject<{ project_id: string }>();
-      mockResponseService['patchProjectId'].mockReturnValue(patch$);
+      mockDraftService.saveProject.mockReturnValue(throwError(() => new Error('boom')));
       component = build({ surveyId: 'sv1', responseId: 'r1' });
       component.ngOnInit();
-      const setLinks = (component as unknown as { draftService: { setLinks: Mock } }).draftService
-        .setLinks;
-      setLinks.mockClear();
 
       component.onProjectChange('p1');
-      expect(setLinks).not.toHaveBeenCalled();
-
-      patch$.error(new Error('boom'));
 
       expect(component.response?.project_id).toBe('old');
-      expect(setLinks).toHaveBeenLastCalledWith('r1', {
-        projectId: 'old',
-        linkedThreatModelId: undefined,
-      });
     });
+  });
+
+  it('loads the response again when the user wants the version that someone else saved', () => {
+    component = build({ surveyId: 'sv1', responseId: 'r1' });
+    component.ngOnInit();
+    component.submitting = true;
+
+    mockDraftService.loadLatest$.next('another');
+    expect(mockResponseService['getById']).toHaveBeenCalledTimes(1);
+
+    mockDraftService.loadLatest$.next('r1');
+    expect(mockResponseService['getById']).toHaveBeenCalledTimes(2);
+    expect(mockDraftService.setDraft).toHaveBeenCalledTimes(2);
+    expect(component.submitting).toBe(false);
   });
 
   describe('formatTime', () => {

@@ -414,10 +414,10 @@ export class AddAddonDialogComponent implements OnInit {
     this.saving = true;
     this.errorMessage = '';
     this.addonService
-      .patch(existing.id, operations)
+      .patch(existing.id, operations, existing.version)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        complete: () => {
           this.logger.info('Addon updated successfully', { id: existing.id });
           this.dialogRef.close(true);
         },

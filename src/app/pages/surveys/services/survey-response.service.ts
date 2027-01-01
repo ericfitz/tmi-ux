@@ -148,7 +148,8 @@ export class SurveyResponseService {
     answers: Record<string, unknown>,
     uiState: SurveyUIState,
     surveyId: string,
-    links: DraftLinks = {},
+    links: DraftLinks,
+    version: number | undefined,
   ): Observable<SurveyResponse> {
     // PUT replaces the writable fields: project_id and linked_threat_model_id
     // are set through PATCH elsewhere, so they must ride along or the next
@@ -162,9 +163,12 @@ export class SurveyResponseService {
       linked_threat_model_id: links.linkedThreatModelId,
     };
     return this.apiService
-      .put<SurveyResponse>(
-        `intake/survey_responses/${responseId}`,
-        request as unknown as Record<string, unknown>,
+      .saveVersioned(version, ifMatch =>
+        this.apiService.put<SurveyResponse>(
+          `intake/survey_responses/${responseId}`,
+          request as unknown as Record<string, unknown>,
+          ifMatch,
+        ),
       )
       .pipe(
         tap(response => {
@@ -182,9 +186,12 @@ export class SurveyResponseService {
    */
   public submit(responseId: string): Observable<SurveyResponse> {
     return this.apiService
-      .patch<SurveyResponse>(`intake/survey_responses/${responseId}`, [
-        { op: 'replace', path: '/status', value: 'submitted' },
-      ])
+      .patch<SurveyResponse>(
+        `intake/survey_responses/${responseId}`,
+        [{ op: 'replace', path: '/status', value: 'submitted' }],
+        undefined,
+        '*',
+      )
       .pipe(
         tap(response => {
           this.logger.info('Response submitted', { id: response.id });
@@ -294,9 +301,12 @@ export class SurveyResponseService {
    */
   public patchProjectId(responseId: string, projectId: string | null): Observable<SurveyResponse> {
     return this.apiService
-      .patch<SurveyResponse>(`intake/survey_responses/${responseId}`, [
-        { op: 'replace', path: '/project_id', value: projectId },
-      ])
+      .patch<SurveyResponse>(
+        `intake/survey_responses/${responseId}`,
+        [{ op: 'replace', path: '/project_id', value: projectId }],
+        undefined,
+        '*',
+      )
       .pipe(
         tap(() => {
           this.logger.info('Response project_id updated', { responseId, projectId });
@@ -313,13 +323,18 @@ export class SurveyResponseService {
    */
   public linkToThreatModel(responseId: string, threatModelId: string): Observable<SurveyResponse> {
     return this.apiService
-      .patch<SurveyResponse>(`intake/survey_responses/${responseId}`, [
-        {
-          op: 'replace',
-          path: '/linked_threat_model_id',
-          value: threatModelId,
-        },
-      ])
+      .patch<SurveyResponse>(
+        `intake/survey_responses/${responseId}`,
+        [
+          {
+            op: 'replace',
+            path: '/linked_threat_model_id',
+            value: threatModelId,
+          },
+        ],
+        undefined,
+        '*',
+      )
       .pipe(
         tap(() => {
           this.logger.info('Response linked to threat model', {

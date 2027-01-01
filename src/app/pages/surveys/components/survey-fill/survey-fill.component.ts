@@ -28,7 +28,7 @@ import { SurveyDraftService } from '../../services/survey-draft.service';
 import { SurveyThemeService } from '../../services/survey-theme.service';
 import { SurveyResponse, SurveyJsonSchema, SurveyUIState } from '@app/types/survey.types';
 import { loadSurveyJson } from '../../utils/survey-json.util';
-import { Observable } from 'rxjs';
+import { Observable, filter } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -97,6 +97,19 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // The user chose the version that someone else saved
+    this.draftService.loadLatest$
+      .pipe(
+        filter(responseId => responseId === this.responseId),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.submitting = false;
+        this.loadSurvey();
+        // Hides the old form now, so nothing typed into it is saved over the latest version
+        this.cdr.markForCheck();
+      });
+
     this.loadSurvey();
   }
 
@@ -117,7 +130,7 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
       .subscribe({
         next: response => {
           this.response = response;
-          this.syncDraftLinks();
+          this.draftService.setDraft(response);
 
           // Only draft and needs_revision statuses are editable
           if (response.status !== 'draft' && response.status !== 'needs_revision') {
@@ -381,14 +394,13 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
     const previousProjectId = this.response.project_id ?? null;
     this.response.project_id = projectId;
 
-    this.responseService
-      .patchProjectId(this.responseId, projectId)
+    this.draftService
+      .saveProject(this.responseId, projectId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
           if (this.response) {
             this.response.project_id = updated.project_id;
-            this.syncDraftLinks();
             this.cdr.markForCheck();
           }
         },
@@ -396,20 +408,10 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
           this.logger.error('Failed to update project', error);
           if (this.response) {
             this.response.project_id = previousProjectId;
-            this.syncDraftLinks();
             this.cdr.markForCheck();
           }
         },
       });
-  }
-
-  /** Give the draft service the links its PUT must carry (see SurveyDraftService.setLinks). */
-  private syncDraftLinks(): void {
-    if (!this.response || !this.responseId) return;
-    this.draftService.setLinks(this.responseId, {
-      projectId: this.response.project_id,
-      linkedThreatModelId: this.response.linked_threat_model_id,
-    });
   }
 
   /**

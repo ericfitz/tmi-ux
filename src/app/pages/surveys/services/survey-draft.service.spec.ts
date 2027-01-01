@@ -8,17 +8,19 @@
 import '@angular/compiler';
 
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { SurveyDraftService } from './survey-draft.service';
 import { SurveyResponseService } from './survey-response.service';
 import { LoggerService } from '@app/core/services/logger.service';
 import { SurveyResponse } from '@app/types/survey.types';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { User } from '@app/pages/tm/models/threat-model.model';
 
 describe('SurveyDraftService', () => {
   let service: SurveyDraftService;
   let mockResponseService: {
     updateDraft: ReturnType<typeof vi.fn>;
+    patchProjectId: ReturnType<typeof vi.fn>;
   };
   let mockLoggerService: {
     debug: ReturnType<typeof vi.fn>;
@@ -58,6 +60,7 @@ describe('SurveyDraftService', () => {
 
     mockResponseService = {
       updateDraft: vi.fn().mockReturnValue(of(mockResponse)),
+      patchProjectId: vi.fn(),
     };
 
     mockLoggerService = {
@@ -126,6 +129,7 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         {},
+        undefined,
       );
     });
 
@@ -140,6 +144,7 @@ describe('SurveyDraftService', () => {
         testUiState,
         'template-456',
         {},
+        undefined,
       );
     });
 
@@ -159,6 +164,7 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         {},
+        undefined,
       );
     });
 
@@ -195,6 +201,7 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         {},
+        undefined,
       );
     });
 
@@ -207,6 +214,7 @@ describe('SurveyDraftService', () => {
         testUiState,
         'template-456',
         {},
+        undefined,
       );
     });
 
@@ -259,14 +267,6 @@ describe('SurveyDraftService', () => {
       expect(service.isSaving).toBe(false);
     });
 
-    it('should log on success', () => {
-      service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
-
-      expect(mockLoggerService.debug).toHaveBeenCalledWith('Draft saved immediately', {
-        responseId: 'response-123',
-      });
-    });
-
     it('should log on failure', () => {
       const error = new Error('Save failed');
       mockResponseService.updateDraft.mockReturnValue(throwError(() => error));
@@ -275,18 +275,24 @@ describe('SurveyDraftService', () => {
         .saveNow('response-123', testAnswers, testUiState, 'survey-1')
         .subscribe({ error: () => {} });
 
-      expect(mockLoggerService.error).toHaveBeenCalledWith(
-        'Failed to save draft immediately',
-        error,
-      );
+      expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to save draft', error);
     });
   });
 
   describe('draft links', () => {
+    const loadDraft = (project_id: string | null, id = 'response-123'): void =>
+      service.setDraft({
+        ...mockResponse,
+        id,
+        project_id,
+        linked_threat_model_id: 'tm1',
+        version: 3,
+      });
+
     it('sends the links current at fire time, not at queue time', () => {
-      service.setLinks('response-123', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      loadDraft('p1');
       service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
-      service.setLinks('response-123', { projectId: 'p2', linkedThreatModelId: 'tm1' });
+      loadDraft('p2');
 
       vi.advanceTimersByTime(2000);
 
@@ -296,11 +302,12 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         { projectId: 'p2', linkedThreatModelId: 'tm1' },
+        3,
       );
     });
 
     it('includes the links on an immediate save', () => {
-      service.setLinks('response-123', { projectId: null, linkedThreatModelId: 'tm1' });
+      loadDraft(null);
       service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
@@ -309,11 +316,12 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         { projectId: null, linkedThreatModelId: 'tm1' },
+        3,
       );
     });
 
     it('still carries the links on a save queued before clearState (component teardown)', () => {
-      service.setLinks('response-123', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      loadDraft('p1');
       service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
       service.clearState();
 
@@ -325,11 +333,12 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         { projectId: 'p1', linkedThreatModelId: 'tm1' },
+        3,
       );
     });
 
     it('does not apply links recorded for another response', () => {
-      service.setLinks('other-response', { projectId: 'p1', linkedThreatModelId: 'tm1' });
+      loadDraft('p1', 'other-response');
       service.saveNow('response-123', testAnswers, testUiState, 'survey-1').subscribe();
 
       expect(mockResponseService.updateDraft).toHaveBeenCalledWith(
@@ -338,7 +347,93 @@ describe('SurveyDraftService', () => {
         testUiState,
         'survey-1',
         {},
+        undefined,
       );
+    });
+  });
+
+  describe('version check (#1157)', () => {
+    const save = (): Observable<SurveyResponse> =>
+      service.saveNow('response-123', testAnswers, testUiState, 'survey-1');
+    const sentVersions = (): unknown[] =>
+      mockResponseService.updateDraft.mock.calls.map(call => call[5]);
+
+    beforeEach(() => service.setDraft({ ...mockResponse, version: 3 }));
+
+    it('sends a save only once the earlier one has answered, with the version it returned', () => {
+      const first$ = new Subject<SurveyResponse>();
+      mockResponseService.updateDraft.mockReturnValueOnce(first$);
+
+      save().subscribe();
+      save().subscribe();
+      expect(sentVersions()).toEqual([3]);
+
+      first$.next({ ...mockResponse, version: 4 });
+      first$.complete();
+      expect(sentVersions()).toEqual([3, 4]);
+    });
+
+    it('goes on from the version of an overwrite', () => {
+      // Held 3, stored 4: the user chose to overwrite it
+      mockResponseService.updateDraft.mockReturnValueOnce(of({ ...mockResponse, version: 5 }));
+
+      save().subscribe();
+      save().subscribe();
+
+      expect(sentVersions()).toEqual([3, 5]);
+    });
+
+    it('still checks the answers after a project change that followed a save by someone else', () => {
+      mockResponseService.patchProjectId.mockReturnValue(of({ ...mockResponse, version: 5 }));
+
+      service.saveProject('response-123', 'p2').subscribe();
+      save().subscribe();
+
+      expect(sentVersions()).toEqual([3]);
+    });
+
+    it('counts the version and project of a project change', () => {
+      mockResponseService.patchProjectId.mockReturnValue(
+        of({ ...mockResponse, project_id: 'p2', version: 4 }),
+      );
+
+      service.saveProject('response-123', 'p2').subscribe();
+      save().subscribe();
+
+      expect(sentVersions()).toEqual([4]);
+      expect(mockResponseService.updateDraft.mock.calls[0][4].projectId).toBe('p2');
+    });
+
+    it('goes on after a failed save', () => {
+      mockResponseService.updateDraft.mockReturnValueOnce(throwError(() => new Error('boom')));
+
+      save().subscribe({ error: () => {} });
+      save().subscribe();
+
+      expect(sentVersions()).toEqual([3, 3]);
+      expect(service.saveError).toBeNull();
+    });
+
+    it('asks for a reload, and drops the saves queued before it, when the user wants the newer version', () => {
+      const first$ = new Subject<SurveyResponse>();
+      mockResponseService.updateDraft.mockReturnValueOnce(first$);
+      const loadLatest = vi.fn();
+      service.loadLatest$.subscribe(loadLatest);
+      const saved = vi.fn();
+      const failed = vi.fn();
+
+      save().subscribe({ next: saved, error: failed });
+      save().subscribe({ next: saved, error: failed });
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
+      first$.error(new LoadLatestError());
+      vi.advanceTimersByTime(2000);
+
+      expect(loadLatest).toHaveBeenCalledExactlyOnceWith('response-123');
+      expect(mockResponseService.updateDraft).toHaveBeenCalledTimes(1);
+      expect(saved).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+      expect(service.isSaving).toBe(false);
+      expect(service.saveError).toBeNull();
     });
   });
 

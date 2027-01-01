@@ -63,6 +63,7 @@ const makeTeamListItem = (overrides: Partial<TeamListItem> = {}): TeamListItem =
 
 const makeFullTeam = (overrides: Partial<Team> = {}): Team => ({
   id: 'team-1',
+  version: 3,
   name: 'Alpha Team',
   description: 'A team',
   status: 'active',
@@ -557,7 +558,7 @@ describe('TeamsComponent', () => {
       component.onMetadata(team);
       afterClosedSubject.next(newMetadata);
 
-      expect(mockTeamService.patch).toHaveBeenCalledWith(fullTeam.id, { metadata: newMetadata });
+      expect(mockTeamService.patch).toHaveBeenCalledWith(fullTeam.id, { metadata: newMetadata }, 3);
     });
 
     it('should not patch when dialog is cancelled', () => {

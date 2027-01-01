@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import type { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
-import { of, throwError } from 'rxjs';
+import { of, throwError, EMPTY } from 'rxjs';
 
 import {
   RelatedTeamsDialogComponent,
@@ -28,7 +28,7 @@ describe('RelatedTeamsDialogComponent', () => {
   const otherTeam: TeamListItem = { id: 'team-9', name: 'Other Team' } as TeamListItem;
 
   function makeTeam(related: RelatedTeam[] = []): Team {
-    return { id: 'team-1', name: 'Team A', related_teams: related } as Team;
+    return { id: 'team-1', version: 3, name: 'Team A', related_teams: related } as Team;
   }
 
   function build(data: RelatedTeamsDialogData): RelatedTeamsDialogComponent {
@@ -180,8 +180,19 @@ describe('RelatedTeamsDialogComponent', () => {
 
       component.onSave();
 
-      expect(mockTeamService.patch).toHaveBeenCalledWith('team-1', { related_teams: [] });
+      expect(mockTeamService.patch).toHaveBeenCalledWith('team-1', { related_teams: [] }, 3);
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+    });
+
+    it('closes, so that the list reloads, when the user wants the newer version', () => {
+      mockTeamService.patch.mockReturnValue(EMPTY);
+      const component = build({ team: makeTeam() });
+      component.dirty = true;
+
+      component.onSave();
+
+      expect(mockDialogRef.close).toHaveBeenCalledWith(true);
+      expect(component.errorMessage).toBe('');
     });
 
     it('surfaces the server error message on failure', () => {

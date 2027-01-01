@@ -87,6 +87,8 @@ export interface ProjectPatch {
  * Full project object returned from API
  */
 export interface Project extends ProjectInput {
+  /** Server-managed version, sent as If-Match when the whole object or a list in it is saved */
+  readonly version?: number;
   /** Unique identifier (UUID, readonly) */
   readonly id: string;
   /** Creation timestamp (readonly) */

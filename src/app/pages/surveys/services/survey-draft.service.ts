@@ -1,7 +1,17 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Subject, Observable, Subscription, EMPTY } from 'rxjs';
-import { debounceTime, switchMap, catchError } from 'rxjs/operators';
+import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
+  ReplaySubject,
+  Subject,
+  Subscription,
+  defer,
+} from 'rxjs';
+import { catchError, concatMap, debounceTime, mergeMap, tap } from 'rxjs/operators';
+import { versionAfterSave } from '@app/core/services/api.service';
 import { LoggerService } from '@app/core/services/logger.service';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { SurveyResponseService } from './survey-response.service';
 import { DraftLinks, SurveyResponse, SurveyUIState } from '@app/types/survey.types';
 
@@ -13,6 +23,8 @@ interface SavePayload {
   answers: Record<string, unknown>;
   uiState: SurveyUIState;
   surveyId: string;
+  /** Value of `loads` when the answers were given */
+  loads: number;
 }
 
 /**
@@ -30,11 +42,23 @@ export class SurveyDraftService implements OnDestroy {
   private saveSubject$ = new Subject<SavePayload>();
 
   /**
-   * project_id / linked_threat_model_id of the response being edited. The draft
-   * PUT replaces them, so every save carries the current values; they are read
-   * when the save fires, not when it is queued.
+   * Requests run one at a time: a second save sent before the first one answers
+   * would carry the old version, and conflict with this client's own save.
    */
-  private links: { responseId: string; links: DraftLinks } | null = null;
+  private requests$ = new Subject<Observable<unknown>>();
+
+  /**
+   * The response being edited, as stored. The draft PUT replaces its project and threat model
+   * links, so every save carries them; they are read when the save fires, not when it is queued.
+   */
+  private draft: Readonly<SurveyResponse> | null = null;
+
+  /** Times the latest version replaced the answers; a save queued before that is dropped. */
+  private loads = 0;
+
+  private loadLatestSubject$ = new Subject<string>();
+  /** Emits the response ID when the user chose the version that someone else saved. */
+  public loadLatest$: Observable<string> = this.loadLatestSubject$.asObservable();
 
   /** Subscription for auto-save */
   private saveSubscription: Subscription | null = null;
@@ -68,20 +92,79 @@ export class SurveyDraftService implements OnDestroy {
   }
 
   /**
-   * Record the response's current project and threat model links so every
-   * draft save carries them. Call after loading and after each PATCH of either.
+   * Record the response as loaded, so every draft save carries its links and version.
+   * Deliberately not cleared by clearState: a save queued just before the component is
+   * destroyed still fires and must carry them; the next response replaces them.
    */
-  public setLinks(responseId: string, links: DraftLinks): void {
-    this.links = { responseId, links };
+  public setDraft(response: SurveyResponse): void {
+    this.draft = { ...response };
   }
 
-  /**
-   * Links for a save of this response. Deliberately not cleared by clearState:
-   * a save queued just before the component is destroyed still fires and must
-   * carry them; the next response's setLinks replaces them.
-   */
-  private linksFor(responseId: string): DraftLinks {
-    return this.links?.responseId === responseId ? this.links.links : {};
+  /** Change the project of a response, in turn with the draft saves. */
+  public saveProject(responseId: string, projectId: string | null): Observable<SurveyResponse> {
+    return this.inTurn(() =>
+      this.responseService.patchProjectId(responseId, projectId).pipe(
+        tap(response => {
+          // Sent without a version check, so someone else may have saved the answers before it
+          const version = versionAfterSave(this.draft?.version, response.version);
+          this.recordSaved({ ...response, version });
+        }),
+      ),
+    );
+  }
+
+  private recordSaved(response: SurveyResponse): void {
+    if (this.draft?.id === response.id) this.draft = response;
+  }
+
+  /** Send a request once the earlier ones are done; it is sent even if nobody waits for it. */
+  private inTurn<T>(request: () => Observable<T>): Observable<T> {
+    return defer(() => {
+      const result$ = new ReplaySubject<T>(1);
+      this.requests$.next(
+        defer(request).pipe(
+          tap(result$),
+          catchError(() => EMPTY),
+        ),
+      );
+      return result$;
+    });
+  }
+
+  /** Save the answers; completes without a value if the latest version replaced them. */
+  private save(payload: SavePayload): Observable<SurveyResponse> {
+    const { responseId, answers, uiState, surveyId } = payload;
+    return this.inTurn(() => {
+      if (payload.loads !== this.loads) return EMPTY;
+      this.isSavingSubject$.next(true);
+      this.saveErrorSubject$.next(null);
+      const draft = this.draft?.id === responseId ? this.draft : null;
+      const links: DraftLinks = draft
+        ? { projectId: draft.project_id, linkedThreatModelId: draft.linked_threat_model_id }
+        : {};
+      return this.responseService
+        .updateDraft(responseId, answers, uiState, surveyId, links, draft?.version)
+        .pipe(
+          tap(response => {
+            this.recordSaved(response);
+            this.isSavingSubject$.next(false);
+            this.lastSavedSubject$.next(new Date());
+            this.hasUnsavedChangesSubject$.next(false);
+          }),
+          catchError((error: unknown) => {
+            if (error instanceof LoadLatestError) {
+              this.loads++;
+              this.clearState();
+              this.loadLatestSubject$.next(responseId);
+              return EMPTY;
+            }
+            this.isSavingSubject$.next(false);
+            this.saveErrorSubject$.next('Failed to save draft');
+            this.logger.error('Failed to save draft', error);
+            throw error;
+          }),
+        );
+    });
   }
 
   /**
@@ -95,7 +178,7 @@ export class SurveyDraftService implements OnDestroy {
     surveyId: string,
   ): void {
     this.hasUnsavedChangesSubject$.next(true);
-    this.saveSubject$.next({ responseId, answers, uiState, surveyId });
+    this.saveSubject$.next({ responseId, answers, uiState, surveyId, loads: this.loads });
   }
 
   /**
@@ -108,26 +191,7 @@ export class SurveyDraftService implements OnDestroy {
     uiState: SurveyUIState,
     surveyId: string,
   ): Observable<SurveyResponse> {
-    this.isSavingSubject$.next(true);
-    this.saveErrorSubject$.next(null);
-
-    return this.responseService
-      .updateDraft(responseId, answers, uiState, surveyId, this.linksFor(responseId))
-      .pipe(
-        switchMap(response => {
-          this.isSavingSubject$.next(false);
-          this.lastSavedSubject$.next(new Date());
-          this.hasUnsavedChangesSubject$.next(false);
-          this.logger.debug('Draft saved immediately', { responseId });
-          return [response];
-        }),
-        catchError(error => {
-          this.isSavingSubject$.next(false);
-          this.saveErrorSubject$.next('Failed to save draft');
-          this.logger.error('Failed to save draft immediately', error);
-          throw error;
-        }),
-      );
+    return this.save({ responseId, answers, uiState, surveyId, loads: this.loads });
   }
 
   /**
@@ -172,37 +236,14 @@ export class SurveyDraftService implements OnDestroy {
    * Initialize the auto-save subscription
    */
   private initAutoSave(): void {
-    this.saveSubscription = this.saveSubject$
-      .pipe(
-        debounceTime(this.autoSaveDebounceMs),
-        switchMap(({ responseId, answers, uiState, surveyId }) => {
-          this.isSavingSubject$.next(true);
-          this.saveErrorSubject$.next(null);
-          return this.responseService
-            .updateDraft(responseId, answers, uiState, surveyId, this.linksFor(responseId))
-            .pipe(
-              catchError(error => {
-                this.isSavingSubject$.next(false);
-                this.saveErrorSubject$.next('Failed to save draft');
-                this.logger.error('Auto-save failed', error);
-                return EMPTY;
-              }),
-            );
-        }),
-      )
-      .subscribe({
-        next: () => {
-          this.isSavingSubject$.next(false);
-          this.saveErrorSubject$.next(null);
-          this.lastSavedSubject$.next(new Date());
-          this.hasUnsavedChangesSubject$.next(false);
-          this.logger.debug('Draft auto-saved');
-        },
-        error: error => {
-          this.isSavingSubject$.next(false);
-          this.saveErrorSubject$.next('Failed to save draft');
-          this.logger.error('Auto-save subscription error', error);
-        },
-      });
+    this.saveSubscription = this.requests$.pipe(concatMap(request => request)).subscribe();
+    this.saveSubscription.add(
+      this.saveSubject$
+        .pipe(
+          debounceTime(this.autoSaveDebounceMs),
+          mergeMap(payload => this.save(payload).pipe(catchError(() => EMPTY))),
+        )
+        .subscribe(),
+    );
   }
 }

@@ -13,6 +13,7 @@ import {
   InvokeAddonResponse,
   ListAddonsResponse,
 } from '@app/types/addon.types';
+import { completeOnLoadLatest } from '@app/shared/utils/http-error.utils';
 
 /**
  * Service for managing addons
@@ -64,8 +65,14 @@ export class AddonService extends AdminServiceBase<Addon, AddonFilter> {
   /**
    * Partially update an existing addon with JSON Patch operations
    */
-  public patch(id: string, operations: JsonPatchOperation[]): Observable<Addon> {
-    return this.patchItem(id, operations);
+  public patch(
+    id: string,
+    operations: JsonPatchOperation[],
+    version: number | undefined,
+  ): Observable<Addon> {
+    return this.apiService
+      .saveVersioned(version, ifMatch => this.patchItem(id, operations, ifMatch))
+      .pipe(completeOnLoadLatest());
   }
 
   /**

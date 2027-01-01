@@ -199,7 +199,7 @@ export abstract class TeamsListBase implements OnInit {
               entityType: 'team' as const,
               parties: fullTeam.responsible_parties || [],
               patchFn: (id: string, parties: ResponsibleParty[]) =>
-                this.teamService.patch(id, { responsible_parties: parties }),
+                this.teamService.patch(id, { responsible_parties: parties }, fullTeam.version),
             },
           });
           dialogRef
@@ -267,10 +267,10 @@ export abstract class TeamsListBase implements OnInit {
             .subscribe((metadata: Metadata[] | undefined) => {
               if (metadata) {
                 this.teamService
-                  .patch(fullTeam.id, { metadata })
+                  .patch(fullTeam.id, { metadata }, fullTeam.version)
                   .pipe(takeUntilDestroyed(this.destroyRef))
                   .subscribe({
-                    next: () => this.loadTeams(),
+                    complete: () => this.loadTeams(),
                     error: error => this.logger.error('Failed to update team metadata', error),
                   });
               }

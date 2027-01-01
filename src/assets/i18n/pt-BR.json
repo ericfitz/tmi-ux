@@ -981,6 +981,7 @@
     },
     "save": "Salvar",
     "saveAndClose": "Salvar e fechar",
+    "saveConflictTitle": "Este item foi alterado",
     "saveFailed": "Falha ao salvar",
     "savedSuccessfully": "Salvo com sucesso",
     "score": "Pontuacao",

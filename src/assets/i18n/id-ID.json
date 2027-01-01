@@ -977,6 +977,7 @@
     },
     "save": "Simpan",
     "saveAndClose": "Simpan dan Tutup",
+    "saveConflictTitle": "Item ini telah berubah",
     "saveFailed": "Gagal menyimpan",
     "savedSuccessfully": "Berhasil disimpan",
     "score": "Skor",

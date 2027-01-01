@@ -30,6 +30,7 @@ describe('EditProjectDialogComponent', () => {
   function makeProject(overrides: Partial<Project> = {}): Project {
     return {
       id: 'proj-1',
+      version: 3,
       name: 'Project A',
       description: 'desc',
       team_id: 'team-1',
@@ -125,6 +126,7 @@ describe('EditProjectDialogComponent', () => {
       expect(mockProjectService['patch']).toHaveBeenCalledWith(
         'proj-1',
         expect.objectContaining({ name: 'Renamed', description: 'new desc', team_id: 'team-1' }),
+        3,
       );
       expect(mockDialogRef.close).toHaveBeenCalledWith(true);
     });
