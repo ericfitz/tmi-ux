@@ -445,20 +445,16 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
         this._subscriptions.add(
           this.threatModelService.getThreatModelById(this.threatModelId, true).subscribe({
             next: threatModel => {
-              if (threatModel) {
-                this.logger.info('Manually loaded threat model successfully', {
-                  id: threatModel.id,
-                  name: threatModel.name,
-                });
-                // The service should have called setAuthorization, check again
-                const permission = this.authorizationService.getCurrentUserPermission();
-                if (permission) {
-                  this.initializeWithPermission(permission);
-                } else {
-                  this.logger.error('Threat model loaded but authorization still null');
-                }
+              this.logger.info('Manually loaded threat model successfully', {
+                id: threatModel.id,
+                name: threatModel.name,
+              });
+              // The service should have called setAuthorization, check again
+              const permission = this.authorizationService.getCurrentUserPermission();
+              if (permission) {
+                this.initializeWithPermission(permission);
               } else {
-                this.logger.error('Failed to manually load threat model - received null');
+                this.logger.error('Threat model loaded but authorization still null');
               }
             },
             error: error => {
@@ -1598,12 +1594,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._subscriptions.add(
       this.threatModelService.getThreatModelById(this.threatModelId).subscribe({
         next: threatModel => {
-          if (!threatModel) {
-            this.logger.error('Threat model not found', { id: this.threatModelId });
-            this.notificationService.showThreatError('openFailed').subscribe();
-            return;
-          }
-
           const frameworkName = threatModel.threat_model_framework;
 
           // Load framework to get threat types
@@ -1694,15 +1684,6 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._subscriptions.add(
       this.threatModelService.getThreatModelById(this.threatModelId).subscribe({
         next: threatModel => {
-          if (!threatModel) {
-            this.requestErrors.showRequestFailed(
-              'load',
-              'common.objectTypes.threatModel',
-              'Threat model not found',
-            );
-            return;
-          }
-
           // Filter threats for this specific cell
           const cellThreats = (threatModel.threats || []).filter(
             threat => threat.cell_id === cellId,
@@ -1983,7 +1964,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
           this.cdr.detectChanges();
         },
         error: error => {
-          this.logger.error('Failed to load assets for data assets menu', error);
+          this.requestErrors.showRequestFailed(
+            'load',
+            'common.objectTypes.assets',
+            'Failed to load assets for data assets menu',
+            error,
+          );
           this.dataAssets = [];
         },
       }),
@@ -2008,6 +1994,18 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       const assetIds = this.dfdNodeType.getCellDataAssets(cell);
       this._selectedCellDataAssets.set(cell.id, new Set(assetIds));
     }
+  }
+
+  /** Tell the user, and tick in the menu only what the cells really have. */
+  private _dataAssetUpdateFailed(error: unknown): void {
+    this.requestErrors.showRequestFailed(
+      'save',
+      'common.objectTypes.assets',
+      'Failed to update data asset association',
+      error,
+    );
+    this._loadSelectedCellDataAssets();
+    this.cdr.detectChanges();
   }
 
   /**
@@ -2098,13 +2096,11 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
               },
             );
           } else {
-            this.logger.error('Failed to update data asset association', {
-              error: operationResult.error,
-            });
+            this._dataAssetUpdateFailed(operationResult.error);
           }
         },
         error: error => {
-          this.logger.error('Error updating data asset association', { error });
+          this._dataAssetUpdateFailed(error);
         },
       });
     }

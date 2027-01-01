@@ -18,7 +18,7 @@ import { AuthService } from '../../../auth/services/auth.service';
 import { ThreatModelAuthorizationService } from './threat-model-authorization.service';
 import { ReadonlyFieldFilterService } from './import/readonly-field-filter.service';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError, timer } from 'rxjs';
+import { firstValueFrom, of, throwError, timer } from 'rxjs';
 import { mergeMap } from 'rxjs/operators';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createMockLoggerService } from '../../../../testing/mocks';
@@ -192,35 +192,6 @@ describe('ThreatModelService', () => {
         of({ threat_models: mockListItems, total: mockListItems.length, limit: 100, offset: 0 }),
       );
     });
-
-    it('should return threat model list from API', waitForAsync(() => {
-      return new Promise<void>((resolve, reject) => {
-        service.getThreatModelList().subscribe({
-          next: threatModelList => {
-            // Skip empty array emissions (BehaviorSubject initial value)
-            if (threatModelList.length === 0) {
-              return;
-            }
-
-            try {
-              expect(threatModelList.length).toBe(3);
-              expect(threatModelList[0].id).toBe(testThreatModel1.id);
-              expect(threatModelList[0].name).toBe(testThreatModel1.name);
-              expect(threatModelList[0].document_count).toBeDefined();
-              expect(threatModelList[0].diagram_count).toBeDefined();
-              expect(threatModelList[0].threat_count).toBeDefined();
-              expect(threatModelList[0].repo_count).toBeDefined();
-              resolve();
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
-          error: error => {
-            reject(error instanceof Error ? error : new Error(String(error)));
-          },
-        });
-      });
-    }));
 
     it('should return a specific threat model by ID from API', waitForAsync(() => {
       // Mock the API call for getting a specific threat model
@@ -667,8 +638,8 @@ describe('ThreatModelService', () => {
               // Verify cache was updated (no forceRefresh, should use cache)
               service.getThreatModelById(testThreatModel1.id).subscribe(cached => {
                 expect(cached?.threats).toBeDefined();
-                expect(cached!.threats!.length).toBe(1);
-                expect(cached!.threats![0].id).toBe('new-threat-id');
+                expect(cached.threats!.length).toBe(1);
+                expect(cached.threats![0].id).toBe('new-threat-id');
                 resolve();
               });
             });
@@ -699,9 +670,9 @@ describe('ThreatModelService', () => {
               .subscribe(() => {
                 service.getThreatModelById(testThreatModel1.id).subscribe(cached => {
                   expect(cached?.threats).toBeDefined();
-                  expect(cached!.threats!.length).toBe(1);
-                  expect(cached!.threats![0].name).toBe('Updated Name');
-                  expect(cached!.threats![0].severity).toBe('critical');
+                  expect(cached.threats!.length).toBe(1);
+                  expect(cached.threats![0].name).toBe('Updated Name');
+                  expect(cached.threats![0].severity).toBe('critical');
                   resolve();
                 });
               });
@@ -729,7 +700,7 @@ describe('ThreatModelService', () => {
             service.deleteThreat(testThreatModel1.id, existingThreat.id).subscribe(() => {
               service.getThreatModelById(testThreatModel1.id).subscribe(cached => {
                 expect(cached?.threats).toBeDefined();
-                expect(cached!.threats!.length).toBe(0);
+                expect(cached.threats!.length).toBe(0);
                 resolve();
               });
             });
@@ -1111,24 +1082,11 @@ describe('ThreatModelService', () => {
       });
     }));
 
-    it('should return empty list on fetchThreatModels API failure', waitForAsync(() => {
-      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('API unavailable')));
+    it('fetchThreatModels rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-      return new Promise<void>((resolve, reject) => {
-        service.fetchThreatModels().subscribe({
-          next: result => {
-            try {
-              expect(result.threat_models).toEqual([]);
-              expect(result.total).toBe(0);
-              resolve();
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      });
-    }));
+      await expect(firstValueFrom(service.fetchThreatModels())).rejects.toThrow('boom');
+    });
 
     it('should propagate error from createThreatModel API failure', waitForAsync(() => {
       vi.mocked(apiService.post).mockReturnValue(throwError(() => new Error('Create failed')));
@@ -1151,6 +1109,39 @@ describe('ThreatModelService', () => {
 
   describe('exportThreatModel', () => {
     const tmId = '550e8400-e29b-41d4-a716-446655440000';
+
+    it.each([
+      ['', 'threatModel'],
+      ['/notes', 'notes'],
+      ['/notes/x1', 'notes'],
+      ['/documents', 'documents'],
+      ['/repositories', 'repositories'],
+      ['/assets', 'assets'],
+      ['/diagrams', 'diagrams'],
+      ['/diagrams/x1', 'diagrams'],
+      ['/threats', 'threats'],
+    ])('fails and names the part when GET threat_models/{id}%s fails', async (path, item) => {
+      const list = [{ id: 'x1' }];
+      vi.mocked(apiService.get).mockImplementation((url: string) =>
+        url === `threat_models/${tmId}${path}`
+          ? throwError(() => new Error('boom'))
+          : of({
+              ...testThreatModel1,
+              notes: list,
+              documents: list,
+              repositories: list,
+              assets: list,
+              diagrams: list,
+              threats: list,
+              total: 1,
+              offset: 0,
+            }),
+      );
+
+      await expect(firstValueFrom(service.exportThreatModel(tmId))).rejects.toMatchObject({
+        itemKey: `common.objectTypes.${item}`,
+      });
+    });
 
     it('should fetch the threat model and all sub-entities', () =>
       waitForAsync(async () => {
@@ -1251,15 +1242,15 @@ describe('ThreatModelService', () => {
               try {
                 expect(result).toBeDefined();
                 // Notes should be the full version with content
-                expect(result!.notes).toEqual([mockNoteFull]);
-                expect(result!.notes![0].content).toBe('full note content');
-                expect(result!.documents).toEqual([mockDoc]);
-                expect(result!.repositories).toEqual([mockRepo]);
-                expect(result!.assets).toEqual([mockAsset]);
+                expect(result.notes).toEqual([mockNoteFull]);
+                expect(result.notes![0].content).toBe('full note content');
+                expect(result.documents).toEqual([mockDoc]);
+                expect(result.repositories).toEqual([mockRepo]);
+                expect(result.assets).toEqual([mockAsset]);
                 // Diagrams should be the full version with cells
-                expect(result!.diagrams).toEqual([mockDiagramFull]);
-                expect(result!.diagrams![0].cells).toEqual([{ id: 'cell1', type: 'node' }]);
-                expect(result!.threats).toEqual([mockThreat]);
+                expect(result.diagrams).toEqual([mockDiagramFull]);
+                expect(result.diagrams![0].cells).toEqual([{ id: 'cell1', type: 'node' }]);
+                expect(result.threats).toEqual([mockThreat]);
                 resolve();
               } catch (e) {
                 reject(e instanceof Error ? e : new Error(String(e)));
@@ -1330,11 +1321,11 @@ describe('ThreatModelService', () => {
             next: result => {
               try {
                 expect(result).toBeDefined();
-                expect(result!.notes).toHaveLength(3);
-                expect(result!.notes![0].id).toBe('n0');
-                expect(result!.notes![0].content).toBe('content n0');
-                expect(result!.notes![2].id).toBe('n2');
-                expect(result!.notes![2].content).toBe('content n2');
+                expect(result.notes).toHaveLength(3);
+                expect(result.notes![0].id).toBe('n0');
+                expect(result.notes![0].content).toBe('content n0');
+                expect(result.notes![2].id).toBe('n2');
+                expect(result.notes![2].content).toBe('content n2');
                 resolve();
               } catch (e) {
                 reject(e instanceof Error ? e : new Error(String(e)));
@@ -1418,8 +1409,8 @@ describe('ThreatModelService', () => {
             next: result => {
               try {
                 expect(result).toBeDefined();
-                expect(result!.notes).toHaveLength(3);
-                expect(result!.notes![0].content).toBe('content');
+                expect(result.notes).toHaveLength(3);
+                expect(result.notes![0].content).toBe('content');
                 resolve();
               } catch (e) {
                 reject(e instanceof Error ? e : new Error(String(e)));
@@ -1489,9 +1480,9 @@ describe('ThreatModelService', () => {
             next: result => {
               try {
                 expect(result).toBeDefined();
-                expect(result!.notes).toHaveLength(1);
-                expect(result!.notes![0].id).toBe('n1');
-                expect(result!.notes![0].content).toBe('content');
+                expect(result.notes).toHaveLength(1);
+                expect(result.notes![0].id).toBe('n1');
+                expect(result.notes![0].content).toBe('content');
                 resolve();
               } catch (e) {
                 reject(e instanceof Error ? e : new Error(String(e)));
@@ -1547,8 +1538,7 @@ describe('ThreatModelService', () => {
   // getDiagramsForThreatModel / getDocumentsForThreatModel /
   // getRepositoriesForThreatModel / getNotesForThreatModel /
   // getAssetsForThreatModel share a uniform shape: build optional pagination
-  // params, GET the collection endpoint, and on error return an empty-list
-  // response (never throw).
+  // params, GET the collection endpoint, and rethrow on error.
   // ---------------------------------------------------------------------------
   describe('Sub-entity list getters', () => {
     const tmId = '550e8400-e29b-41d4-a716-446655440000';
@@ -1594,93 +1584,42 @@ describe('ThreatModelService', () => {
         });
       }));
 
-    it('getDiagramsForThreatModel returns an empty list on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
+    it('getDiagramsForThreatModel rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getDiagramsForThreatModel(tmId).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({ diagrams: [], total: 0, limit: 0, offset: 0 });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getDiagramsForThreatModel(tmId))).rejects.toThrow('boom');
+    });
 
-    it('getDocumentsForThreatModel returns an empty list on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
+    it('getDocumentsForThreatModel rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getDocumentsForThreatModel(tmId).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({ documents: [], total: 0, limit: 0, offset: 0 });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getDocumentsForThreatModel(tmId))).rejects.toThrow(
+        'boom',
+      );
+    });
 
-    it('getRepositoriesForThreatModel returns an empty list on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
+    it('getRepositoriesForThreatModel rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getRepositoriesForThreatModel(tmId).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({ repositories: [], total: 0, limit: 0, offset: 0 });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getRepositoriesForThreatModel(tmId))).rejects.toThrow(
+        'boom',
+      );
+    });
 
-    it('getNotesForThreatModel returns an empty list on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
+    it('getNotesForThreatModel rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getNotesForThreatModel(tmId).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({ notes: [], total: 0, limit: 0, offset: 0 });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getNotesForThreatModel(tmId))).rejects.toThrow('boom');
+    });
 
-    it('getAssetsForThreatModel passes params and returns an empty list on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
+    it('getAssetsForThreatModel passes params and rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getAssetsForThreatModel(tmId, 5).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({ assets: [], total: 0, limit: 0, offset: 0 });
-              expect(apiService.get).toHaveBeenCalledWith(`threat_models/${tmId}/assets`, {
-                limit: '5',
-              });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getAssetsForThreatModel(tmId, 5))).rejects.toThrow(
+        'boom',
+      );
+      expect(apiService.get).toHaveBeenCalledWith(`threat_models/${tmId}/assets`, { limit: '5' });
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -1708,27 +1647,16 @@ describe('ThreatModelService', () => {
         });
       }));
 
-    it('returns undefined on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('not found')));
+    it('rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getDiagramById(tmId, 'diag-1').subscribe({
-          next: result => {
-            try {
-              expect(result).toBeUndefined();
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getDiagramById(tmId, 'd1'))).rejects.toThrow('boom');
+    });
   });
 
   // ---------------------------------------------------------------------------
   // Note CRUD — createNote / getNoteById / updateNote / deleteNote
-  // create/update/delete rethrow on error; getNoteById swallows to undefined.
+  // create/update/delete and getNoteById rethrow on error.
   // ---------------------------------------------------------------------------
   describe('Note API Methods', () => {
     const tmId = '550e8400-e29b-41d4-a716-446655440000';
@@ -1790,22 +1718,11 @@ describe('ThreatModelService', () => {
         });
       }));
 
-    it('getNoteById returns undefined on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('missing')));
+    it('getNoteById rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getNoteById(tmId, 'n1').subscribe({
-          next: result => {
-            try {
-              expect(result).toBeUndefined();
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getNoteById(tmId, 'n1'))).rejects.toThrow('boom');
+    });
 
     it('updateNote PUTs to the note endpoint', () =>
       new Promise<void>((resolve, reject) => {
@@ -2345,87 +2262,11 @@ describe('ThreatModelService', () => {
         });
       }));
 
-    it('returns an empty threats list on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
+    it('rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getThreatsForThreatModel(tmId).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({ threats: [], total: 0, limit: 0, offset: 0 });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-  });
-
-  // ---------------------------------------------------------------------------
-  // getThreatModelBasicInfo — derives a lightweight projection from the list
-  // ---------------------------------------------------------------------------
-  describe('getThreatModelBasicInfo', () => {
-    it('returns a basic-info projection for a known threat model', () =>
-      new Promise<void>((resolve, reject) => {
-        const tm = testThreatModel1;
-        vi.mocked(apiService.get).mockReturnValue(
-          of({
-            threat_models: [
-              {
-                id: tm.id,
-                name: tm.name,
-                description: tm.description,
-                owner: tm.owner,
-                created_at: tm.created_at,
-                modified_at: tm.modified_at,
-              },
-            ],
-            total: 1,
-            limit: 100,
-            offset: 0,
-          }),
-        );
-
-        service.getThreatModelBasicInfo(tm.id).subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual({
-                id: tm.id,
-                name: tm.name,
-                description: tm.description,
-                owner: tm.owner,
-                created_at: tm.created_at,
-                modified_at: tm.modified_at,
-              });
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
-
-    it('returns undefined when the threat model is not in the list', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(
-          of({ threat_models: [], total: 0, limit: 100, offset: 0 }),
-        );
-
-        service.getThreatModelBasicInfo('does-not-exist').subscribe({
-          next: result => {
-            try {
-              expect(result).toBeUndefined();
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getThreatsForThreatModel(tmId))).rejects.toThrow('boom');
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -3307,22 +3148,13 @@ describe('ThreatModelService', () => {
         });
       }));
 
-    it('returns undefined on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('not found')));
+    it('rethrows on API error', async () => {
+      vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
 
-        service.getThreatModelById('missing-id', true).subscribe({
-          next: result => {
-            try {
-              expect(result).toBeUndefined();
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
-        });
-      }));
+      await expect(firstValueFrom(service.getThreatModelById('tm-1', true))).rejects.toThrow(
+        'boom',
+      );
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -3354,16 +3186,6 @@ describe('ThreatModelService', () => {
             error: err => reject(err instanceof Error ? err : new Error(String(err))),
           });
       }));
-
-    it('refreshThreatModelList triggers a fetch', () => {
-      vi.mocked(apiService.get).mockReturnValue(
-        of({ threat_models: [], total: 0, limit: 0, offset: 0 }),
-      );
-
-      service.refreshThreatModelList();
-
-      expect(apiService.get).toHaveBeenCalledWith('threat_models', {});
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -3477,31 +3299,6 @@ describe('ThreatModelService', () => {
           },
           error: err => reject(err instanceof Error ? err : new Error(String(err))),
         });
-      }));
-  });
-
-  // ---------------------------------------------------------------------------
-  // ngOnDestroy — completes the list subject
-  // ---------------------------------------------------------------------------
-  describe('ngOnDestroy', () => {
-    it('completes the threat model list subject', () =>
-      new Promise<void>((resolve, reject) => {
-        let completed = false;
-        service.getThreatModelList().subscribe({
-          complete: () => {
-            completed = true;
-          },
-        });
-
-        service.ngOnDestroy();
-
-        // The subject completes synchronously on ngOnDestroy.
-        try {
-          expect(completed).toBe(true);
-          resolve();
-        } catch (e) {
-          reject(e instanceof Error ? e : new Error(String(e)));
-        }
       }));
   });
 

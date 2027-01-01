@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -28,6 +29,8 @@ import {
   FEEDBACK_MATERIAL_IMPORTS,
 } from '@app/shared/imports';
 
+import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
+import { NotificationService } from '@app/shared/services/notification.service';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
@@ -137,6 +140,7 @@ export class NotePageComponent
     private threatModelService: ThreatModelService,
     private authorizationService: ThreatModelAuthorizationService,
     private addonService: AddonService,
+    private notificationService: NotificationService,
     @Optional() destroyRef?: DestroyRef,
     protected mermaidViewerService?: MermaidViewerService,
   ) {
@@ -183,23 +187,6 @@ export class NotePageComponent
       .pipe(this.untilDestroyed())
       .subscribe({
         next: note => {
-          if (!note) {
-            this.logger.warn('Note not found from API', {
-              threatModelId: this.threatModelId,
-              noteId: this.noteId,
-            });
-            // Fall back to cached note if available (though content may be missing)
-            if (cachedNote) {
-              this.note = cachedNote;
-              this.initializeAfterNoteLoaded();
-            } else {
-              void this.router.navigate(['/tm', this.threatModelId], {
-                queryParams: { error: 'note_not_found' },
-              });
-            }
-            return;
-          }
-
           // Merge with cached note to ensure server-managed fields (created_at,
           // modified_at) are present even if the individual note endpoint omits them.
           this.note = {
@@ -209,20 +196,17 @@ export class NotePageComponent
           };
           this.initializeAfterNoteLoaded();
         },
-        error: () => {
-          // On API error, try using cached note if available
-          if (cachedNote) {
-            this.logger.warn('Failed to fetch note from API, using cached data', {
-              threatModelId: this.threatModelId,
-              noteId: this.noteId,
-            });
-            this.note = cachedNote;
-            this.initializeAfterNoteLoaded();
-          } else {
-            void this.router.navigate(['/tm', this.threatModelId], {
-              queryParams: { error: 'note_not_found' },
-            });
-          }
+        error: (error: unknown) => {
+          // Not the cached list item: it has no content, and saving it would erase the note
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.note',
+            'Failed to load note',
+            error,
+          );
+          // ApiService has opened the "unauthorized" page
+          if (error instanceof HttpErrorResponse && error.status === 403) return;
+          void this.router.navigate(['/tm', this.threatModelId]);
         },
       });
 
@@ -373,6 +357,7 @@ export class NotePageComponent
         error: err => {
           this.isSaving = false;
           this.logger.error('Failed to save note', err);
+          if (isReportedByApiService(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
             this.translocoService.translate('common.close'),

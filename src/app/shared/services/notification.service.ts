@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TranslocoService } from '@jsverse/transloco';
 
 import { LoggerService } from '../../core/services/logger.service';
-import { extractHttpErrorMessage } from '../utils/http-error.utils';
+import { extractHttpErrorMessage, isReportedByApiService } from '../utils/http-error.utils';
 
 /**
  * Configuration for save error notifications
@@ -51,7 +51,7 @@ export class NotificationService {
     error?: unknown,
   ): void {
     this.logger.error(logMessage, error);
-    if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 403)) {
+    if (isReportedByApiService(error)) {
       return;
     }
     this.snackBar.open(

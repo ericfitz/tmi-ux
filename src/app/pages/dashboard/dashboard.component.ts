@@ -96,6 +96,7 @@ import {
   hasAdvancedFilters as hasAdvancedServerFilters,
 } from './dashboard-filter.model';
 import { getErrorMessage } from '@app/shared/utils/http-error.utils';
+import { NotificationService } from '@app/shared/services/notification.service';
 import { PluralKeyPipe } from '@app/i18n/plural-key.pipe';
 
 @Component({
@@ -202,6 +203,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     private transloco: TranslocoService,
     private authService: AuthService,
     private userPreferencesService: UserPreferencesService,
+    private notificationService: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -677,12 +679,24 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.filters.statusUpdatedBefore)
       params.status_updated_before = this.filters.statusUpdatedBefore;
 
-    this.threatModelService.fetchThreatModels(params).subscribe(response => {
-      this.threatModels = response.threat_models || [];
-      this.totalItems = response.total;
-      this.applyLocalSearch();
-      this.isLoadingThreatModels = false;
-      this.cdr.detectChanges();
+    this.threatModelService.fetchThreatModels(params).subscribe({
+      next: response => {
+        this.threatModels = response.threat_models || [];
+        this.totalItems = response.total;
+        this.applyLocalSearch();
+        this.isLoadingThreatModels = false;
+        this.cdr.detectChanges();
+      },
+      error: (error: unknown) => {
+        this.isLoadingThreatModels = false;
+        this.notificationService.showRequestFailed(
+          'load',
+          'common.objectTypes.threatModels',
+          'Failed to load threat models',
+          error,
+        );
+        this.cdr.detectChanges();
+      },
     });
   }
 

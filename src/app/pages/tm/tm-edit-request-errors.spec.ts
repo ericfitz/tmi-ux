@@ -32,4 +32,31 @@ describe('TmEditComponent failed requests', () => {
     );
     expect(component.threatModel?.project_id).toBe('old');
   });
+
+  it.each([
+    ['loadDiagrams', 'diagramCrud', 'diagrams'],
+    ['loadDocuments', 'documentCrud', 'documents'],
+    ['loadRepositories', 'repositoryCrud', 'repositories'],
+    ['loadAssets', 'assetCrud', 'assets'],
+    ['loadThreats', 'threatCrud', 'threats'],
+    ['loadNotes', 'noteCrud', 'notes'],
+  ])('reports a list that %s could not load', (method, crud, item) => {
+    const error = new Error('boom');
+    const showRequestFailed = vi.fn();
+    const component = Object.assign(Object.create(TmEditComponent.prototype), {
+      [crud]: { [method]: () => throwError(() => error) },
+      buildThreatQueryState: () => ({}),
+      notificationService: { showRequestFailed },
+      _subscriptions: new Subscription(),
+    }) as Record<string, (id: string) => void>;
+
+    component[method]('tm-1');
+
+    expect(showRequestFailed).toHaveBeenCalledWith(
+      'load',
+      `common.objectTypes.${item}`,
+      expect.any(String),
+      error,
+    );
+  });
 });

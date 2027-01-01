@@ -21,6 +21,11 @@ export function getErrorMessage(error: unknown, fallback = 'Unknown error'): str
   return fallback;
 }
 
+/** ApiService already tells the user about 400 (dialog) and 403 (page); a second message is noise. */
+export function isReportedByApiService(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 400 || error.status === 403);
+}
+
 /**
  * Extract detailed error message from HTTP error response
  * Checks common API error message formats from various backend frameworks

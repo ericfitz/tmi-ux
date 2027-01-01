@@ -25,6 +25,7 @@ import {
   UrlDropZoneDirective,
 } from '@app/shared/imports';
 
+import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
@@ -263,9 +264,14 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         threatModelId: this.threatModelId,
         threatId: this.threatId,
       });
-      void this.router.navigate(['/tm', this.threatModelId], {
-        queryParams: { error: 'threat_not_found' },
-      });
+      this.snackBar.open(
+        this.translocoService.translate('common.requestFailed.load', {
+          item: this.translocoService.translate<string>('common.objectTypes.threat'),
+        }),
+        this.translocoService.translate('common.close'),
+        { duration: 5000 },
+      );
+      void this.router.navigate(['/tm', this.threatModelId]);
       return;
     }
 
@@ -518,16 +524,17 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       .getDiagramById(this.threatModelId, diagramId)
       .pipe(this.untilDestroyed())
       .subscribe({
-        next: (diagram: Diagram | undefined) => {
+        next: (diagram: Diagram) => {
           this.isLoadingCells = false;
-          this.loadedDiagram = diagram ?? null;
+          this.loadedDiagram = diagram;
           const diagramForExtract: ThreatModel = {
             ...(this.threatModel as ThreatModel),
-            diagrams: diagram ? [diagram] : [],
+            diagrams: [diagram],
           };
-          const cellData = diagram
-            ? this.cellDataExtractionService.extractFromThreatModel(diagramForExtract, diagram.id)
-            : { diagrams: [], cells: [] };
+          const cellData = this.cellDataExtractionService.extractFromThreatModel(
+            diagramForExtract,
+            diagram.id,
+          );
           this.cellOptions = [notAssociatedOption, ...cellData.cells];
           this.selectedDiagramHasNoCells = cellData.cells.length === 0;
           this.keepSelectedCellListed();
@@ -691,6 +698,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         error: err => {
           this.isSaving = false;
           this.logger.error('Failed to save threat', err);
+          if (isReportedByApiService(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
             this.translocoService.translate('common.close'),

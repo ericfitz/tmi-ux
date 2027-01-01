@@ -7,7 +7,7 @@ import { of, throwError, Subject } from 'rxjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 import { ExportDialogComponent } from './export-dialog.component';
-import type { ExportDialogData } from './export-dialog.types';
+import { ExportLoadError, type ExportDialogData } from './export-dialog.types';
 import type { MatDialogRef } from '@angular/material/dialog';
 import type { LoggerService } from '../../../../core/services/logger.service';
 import type { ThreatModel, User } from '../../models/threat-model.model';
@@ -81,20 +81,20 @@ describe('ExportDialogComponent', () => {
     });
   });
 
-  describe('fetch returns undefined', () => {
-    it('transitions to error state when fetch returns undefined', () => {
-      dialogData = {
-        threatModelName: 'Test TM',
-        fetchObservable: of(undefined),
-      };
-      component = createComponent(dialogData);
-      component.ngOnInit();
-      expect(component.state).toBe('error');
-      expect(mockLogger.error).toHaveBeenCalled();
-    });
-  });
-
   describe('fetch observable errors', () => {
+    it('names the part that did not load, and offers no file', () => {
+      component = createComponent({
+        threatModelName: 'Test TM',
+        fetchObservable: throwError(() => new ExportLoadError('common.objectTypes.notes', null)),
+      });
+      component.ngOnInit();
+      component.onSave();
+
+      expect(component.state).toBe('error');
+      expect(component.failedItemKey).toBe('common.objectTypes.notes');
+      expect(mockDialogRef.close).not.toHaveBeenCalled();
+    });
+
     it('transitions to error state when fetch observable errors', () => {
       dialogData = {
         threatModelName: 'Test TM',
@@ -121,20 +121,6 @@ describe('ExportDialogComponent', () => {
       expect(result.blob).toBeInstanceOf(Blob);
       expect(result.filename).toMatch(/\.json$/);
     });
-
-    it('does not close dialog when blob is not ready', () => {
-      dialogData = {
-        threatModelName: 'Test TM',
-        fetchObservable: of(undefined),
-      };
-      component = createComponent(dialogData);
-      component.ngOnInit();
-
-      expect(component.state).toBe('error');
-      component.onSave();
-
-      expect(mockDialogRef.close).not.toHaveBeenCalled();
-    });
   });
 
   describe('onCancel', () => {
@@ -151,7 +137,7 @@ describe('ExportDialogComponent', () => {
 
   describe('retry', () => {
     it('retry triggers a new fetch and transitions back through loading to ready', () => {
-      const subject = new Subject<ThreatModel | undefined>();
+      const subject = new Subject<ThreatModel>();
       dialogData = {
         threatModelName: 'Test TM',
         fetchObservable: subject.asObservable(),
@@ -167,7 +153,7 @@ describe('ExportDialogComponent', () => {
       // Create a new subject for the retry (same observable reference won't re-emit after error)
       // Retry resets state to loading and re-subscribes to the same observable
       // Since the original errored, we need to test with a cold observable that can succeed on retry
-      const successSubject = new Subject<ThreatModel | undefined>();
+      const successSubject = new Subject<ThreatModel>();
       component.data = {
         ...component.data,
         fetchObservable: successSubject.asObservable(),
@@ -181,7 +167,7 @@ describe('ExportDialogComponent', () => {
     });
 
     it('fetchData resets state to loading before fetching', () => {
-      const subject = new Subject<ThreatModel | undefined>();
+      const subject = new Subject<ThreatModel>();
       dialogData = {
         threatModelName: 'Test TM',
         fetchObservable: subject.asObservable(),
@@ -253,7 +239,7 @@ describe('ExportDialogComponent', () => {
 
   describe('ngOnDestroy', () => {
     it('completes the destroy subject to unsubscribe from fetch', () => {
-      const subject = new Subject<ThreatModel | undefined>();
+      const subject = new Subject<ThreatModel>();
       dialogData = {
         threatModelName: 'Test TM',
         fetchObservable: subject.asObservable(),

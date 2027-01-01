@@ -238,10 +238,6 @@ export class AppDiagramResyncService implements OnDestroy {
       .getDiagramById(this._currentThreatModelId, this._currentDiagramId)
       .pipe(
         switchMap(diagram => {
-          if (!diagram) {
-            throw new Error(`Diagram ${this._currentDiagramId} not found`);
-          }
-
           this.logger.info('Fetched latest diagram data from server', {
             diagramName: diagram.name,
             cellCount: diagram.cells?.length || 0,

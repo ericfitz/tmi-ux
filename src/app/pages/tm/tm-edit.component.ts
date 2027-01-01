@@ -1016,11 +1016,11 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           this.updateFrameworkControlState();
         },
         error: error => {
-          this.logger.error('Failed to create threat', error);
-          this.snackBar.open(
-            this.transloco.translate('threatEditor.saveFailed'),
-            this.transloco.translate('common.close'),
-            { duration: 5000 },
+          this.notificationService.showRequestFailed(
+            'save',
+            'common.objectTypes.threat',
+            'Failed to create threat',
+            error,
           );
         },
       }),
@@ -2255,8 +2255,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
 
       this.logger.info('PDF report generation completed successfully');
     } catch (error) {
-      this.logger.error('Failed to generate PDF report', error);
-      // You could show a user notification here if needed
+      this.notificationService.showRequestFailed(
+        'load',
+        'common.objectTypes.report',
+        'Failed to generate PDF report',
+        error,
+      );
     }
   }
 
@@ -2623,7 +2627,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
               this.threatModel.diagrams = page.diagrams;
             }
           },
-          error: error => this.logger.error('Failed to load diagrams', error),
+          error: error =>
+            this.notificationService.showRequestFailed(
+              'load',
+              'common.objectTypes.diagrams',
+              'Failed to load diagrams',
+              error,
+            ),
         }),
     );
   }
@@ -2654,7 +2664,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
               this.totalDocuments = page.total;
             }
           },
-          error: error => this.logger.error('Failed to load documents', error),
+          error: error =>
+            this.notificationService.showRequestFailed(
+              'load',
+              'common.objectTypes.documents',
+              'Failed to load documents',
+              error,
+            ),
         }),
     );
   }
@@ -2685,7 +2701,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
               this.totalRepositories = page.total;
             }
           },
-          error: error => this.logger.error('Failed to load repositories', error),
+          error: error =>
+            this.notificationService.showRequestFailed(
+              'load',
+              'common.objectTypes.repositories',
+              'Failed to load repositories',
+              error,
+            ),
         }),
     );
   }
@@ -2727,7 +2749,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
             }
           },
           error: error => {
-            this.logger.error('Failed to load assets', error);
+            this.notificationService.showRequestFailed(
+              'load',
+              'common.objectTypes.assets',
+              'Failed to load assets',
+              error,
+            );
             if (this.threatModel) {
               this.threatModel.assets = [];
               this.assetsDataSource.data = [];
@@ -2774,7 +2801,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           }
         },
         error: error => {
-          this.logger.error('Failed to load threats', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.threats',
+            'Failed to load threats',
+            error,
+          );
           if (this.threatModel) {
             this.threatModel.threats = [];
             this.threatsDataSource.data = [];
@@ -3118,7 +3150,12 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           }
         },
         error: error => {
-          this.logger.error('Failed to load notes', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.notes',
+            'Failed to load notes',
+            error,
+          );
           if (this.threatModel) {
             this.threatModel.notes = [];
             this.notesDataSource.data = [];
@@ -3207,7 +3244,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
               };
             }
           },
-          error: error => this.logger.error('Failed to fetch threat metadata for addon', error),
+          error: error =>
+            this.notificationService.showRequestFailed(
+              'load',
+              'common.metadata',
+              'Failed to fetch threat metadata for addon',
+              error,
+            ),
         }),
       );
     }

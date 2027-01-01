@@ -4,7 +4,9 @@
 import '@angular/compiler';
 
 import { vi, expect, beforeEach, describe, it } from 'vitest';
-import { of, BehaviorSubject } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import type { NotificationService } from '@app/shared/services/notification.service';
+import { of, throwError, BehaviorSubject } from 'rxjs';
 import { FormBuilder } from '@angular/forms';
 
 import { NotePageComponent } from './note-page.component';
@@ -70,6 +72,7 @@ describe('NotePageComponent', () => {
   let router: MockRouter;
   let fb: FormBuilder;
   let snackBar: MockSnackBar;
+  let showRequestFailed: ReturnType<typeof vi.fn<NotificationService['showRequestFailed']>>;
   let dialog: MockDialog;
   let loggerService: MockLoggerService;
   let languageService: MockLanguageService;
@@ -131,6 +134,7 @@ describe('NotePageComponent', () => {
     router = createTypedMockRouter();
     fb = new FormBuilder();
     snackBar = { open: vi.fn() };
+    showRequestFailed = vi.fn();
     dialog = { open: vi.fn() };
     loggerService = createTypedMockLoggerService();
     languageService = {
@@ -171,8 +175,9 @@ describe('NotePageComponent', () => {
       partialMock<Deps[8]>(threatModelService),
       partialMock<Deps[9]>(authorizationService),
       partialMock<Deps[10]>(addonService),
+      partialMock<Deps[11]>({ showRequestFailed }),
       undefined,
-      partialMock<NonNullable<Deps[12]>>(mermaidViewerService),
+      partialMock<NonNullable<Deps[13]>>(mermaidViewerService),
     );
   });
 
@@ -197,17 +202,24 @@ describe('NotePageComponent', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
     });
 
-    it('should navigate to threat model page if note is not found', () => {
-      // Mock API returning undefined (note not found)
-      threatModelService.getNoteById.mockReturnValue(of(undefined));
-      route.snapshot.data = {
-        threatModel: { ...mockThreatModel, notes: [] },
-      };
+    it('goes back to the threat model, with a message, when the note does not load', () => {
+      threatModelService.getNoteById.mockReturnValue(throwError(() => new Error('not found')));
+      // A cached list item has no content: editing it would erase the note
+      route.snapshot.data = { threatModel: { ...mockThreatModel, notes: [mockNote] } };
       component.ngOnInit();
 
-      expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1'], {
-        queryParams: { error: 'note_not_found' },
-      });
+      expect(component.note).toBeNull();
+      expect(showRequestFailed).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1']);
+    });
+
+    it('stays on the page that ApiService opens when the note is forbidden', () => {
+      threatModelService.getNoteById.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+      component.ngOnInit();
+
+      expect(router.navigate).not.toHaveBeenCalled();
     });
 
     it('should use cached note timestamps when API response omits them', () => {
