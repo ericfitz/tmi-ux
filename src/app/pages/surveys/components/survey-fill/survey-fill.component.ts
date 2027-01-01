@@ -106,6 +106,8 @@ export class SurveyFillComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         this.submitting = false;
         this.loadSurvey();
+        // Hides the old form now, so nothing typed into it is saved over the latest version
+        this.cdr.markForCheck();
       });
 
     this.loadSurvey();

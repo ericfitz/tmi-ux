@@ -13,7 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { identity, MonoTypeOperatorFunction, Subscription } from 'rxjs';
+import { forkJoin, identity, MonoTypeOperatorFunction, Subscription } from 'rxjs';
 import { distinctUntilChanged, skip, startWith } from 'rxjs/operators';
 
 import {
@@ -192,7 +192,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
    * the metadata dialog wait for it: the server's threat PUT replaces stored
    * metadata, so a save without it would clear it.
    */
-  metadataLoaded = false;
+  threatLoaded = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -275,8 +275,6 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       threatName: this.threat.name,
     });
 
-    this.loadThreatMetadata();
-
     // Subscribe to authorization
     this.authorizationService.canEdit$.pipe(this.untilDestroyed()).subscribe(canEdit => {
       this.canEdit = canEdit;
@@ -343,8 +341,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           // Set up diagram change filtering
           this.setupDiagramChangeFiltering();
 
-          // Update form editability
-          this.updateFormEditability();
+          this.loadThreat();
         },
         error: (err: unknown) => {
           this.logger.error('Failed to load frameworks', err);
@@ -352,7 +349,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.initializeDropdownOptions();
           this.populateForm();
           this.setupDiagramChangeFiltering();
-          this.updateFormEditability();
+          this.loadThreat();
         },
       });
   }
@@ -629,10 +626,10 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Update form editability based on permissions
+   * Update form editability based on permissions and on whether the stored threat is loaded
    */
   private updateFormEditability(): void {
-    if (this.canEdit) {
+    if (this.canEdit && this.threatLoaded) {
       this.threatForm.enable();
     } else {
       this.threatForm.disable();
@@ -667,7 +664,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
    * Save the threat
    */
   save(): void {
-    if (this.threatForm.invalid || !this.canEdit || this.isSaving || !this.metadataLoaded) return;
+    if (this.threatForm.invalid || !this.canEdit || this.isSaving || !this.threatLoaded) return;
 
     this.isSaving = true;
 
@@ -692,7 +689,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         error: err => {
           this.isSaving = false;
           this.logger.error('Failed to save threat', err);
-          if (err instanceof LoadLatestError) this.loadLatestThreat();
+          if (err instanceof LoadLatestError) this.loadThreat();
           if (isReportedByApiService(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
@@ -703,27 +700,36 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** Replace the form with the threat that someone else saved. */
-  private loadLatestThreat(): void {
-    // Until its metadata is here too, a save would replace the stored set
-    this.metadataLoaded = false;
-    this.threatModelService
-      .getThreat(this.threatModelId, this.threatId)
+  /**
+   * Fill the form with the threat as it is stored now. The copy in the threat model has no
+   * version and lacks fields and metadata, which a save based on it would clear.
+   */
+  private loadThreat(): void {
+    const loadedBefore = this.threatLoaded;
+    this.setThreatLoaded(false);
+    forkJoin({
+      threat: this.threatModelService.getThreat(this.threatModelId, this.threatId),
+      metadata: this.threatModelService.getThreatMetadata(this.threatModelId, this.threatId),
+    })
       .pipe(this.untilDestroyed())
       .subscribe({
-        next: threat => {
-          this.threat = threat;
+        next: ({ threat, metadata }) => {
+          this.threat = { ...threat, metadata: metadata ?? [] };
           this.populateForm();
-          this.loadThreatMetadata();
+          this.setThreatLoaded(true);
         },
         error: (err: unknown) => {
-          this.logger.error('Failed to load the latest threat', err);
-          // The form still holds the old version; its next save asks again
-          this.metadataLoaded = true;
-          if (isReportedByApiService(err)) return;
-          this.showLoadFailed();
+          this.logger.error('Failed to load the stored threat', err);
+          // After a conflict the form still holds the old version; its next save asks again
+          this.setThreatLoaded(loadedBefore);
+          if (!isReportedByApiService(err)) this.showLoadFailed();
         },
       });
+  }
+
+  private setThreatLoaded(loaded: boolean): void {
+    this.threatLoaded = loaded;
+    this.updateFormEditability();
   }
 
   private showLoadFailed(): void {
@@ -820,36 +826,11 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Fetch the threat's stored metadata. The threat list endpoint, which
-   * populates the resolved threat model, does not include it (#1076).
-   */
-  private loadThreatMetadata(): void {
-    this.threatModelService
-      .getThreatMetadata(this.threatModelId, this.threatId)
-      .pipe(this.untilDestroyed())
-      .subscribe({
-        next: (metadata: Metadata[]) => {
-          if (!this.threat) return;
-          this.threat.metadata = metadata ?? [];
-          this.metadataLoaded = true;
-        },
-        error: (err: unknown) => {
-          this.logger.error('Failed to load threat metadata', err);
-          this.snackBar.open(
-            this.translocoService.translate('common.metadataLoadFailed'),
-            this.translocoService.translate('common.close'),
-            { duration: 5000 },
-          );
-        },
-      });
-  }
-
-  /**
    * Open the metadata dialog and persist the returned entries through the
    * threat's bulk metadata endpoint.
    */
   openMetadataDialog(): void {
-    if (!this.threat || !this.metadataLoaded) return;
+    if (!this.threat || !this.threatLoaded) return;
 
     const data: MetadataDialogData = {
       metadata: this.threat.metadata || [],

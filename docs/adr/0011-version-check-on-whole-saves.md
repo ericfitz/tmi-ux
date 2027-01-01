@@ -34,3 +34,8 @@ would be asked anyway.
   one, so a save by someone else in between still counts as a conflict.
 - Draft saves of a survey run one at a time; otherwise a second autosave could conflict with the
   first.
+- The version after a save comes from the `ETag` (`SavedVersionInterceptor`), because the body of a
+  threat model PATCH still has the old one (tmi#1391).
+- A threat is loaded on its own before it is edited: the copy in a threat model has no version.
+- A write by another client without `If-Match` does not raise the version (tmi#1391), so it is not
+  noticed. Requiring `If-Match` on the server closes that.

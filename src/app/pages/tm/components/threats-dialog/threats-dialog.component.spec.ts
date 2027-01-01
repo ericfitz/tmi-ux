@@ -156,6 +156,7 @@ describe('ThreatsDialogComponent', () => {
       mockFrameworkService['loadAllFrameworks'].mockReturnValue(of([]));
       mockThreatModelService['getThreatMetadata'] = vi.fn().mockReturnValue(of(stored));
       mockThreatModelService['updateThreat'].mockReturnValue(of(makeThreat('t1')));
+      mockThreatModelService['getThreat'] = vi.fn(() => of(makeThreat('t1', { version: 3 })));
       mockThreatModelService['getAllAssetsForThreatModel'] = vi.fn().mockReturnValue(of([]));
     });
 
@@ -180,6 +181,7 @@ describe('ThreatsDialogComponent', () => {
     });
 
     it.each([
+      ['getThreat', 'threatEditor.openFailed'],
       ['getThreatMetadata', 'threatEditor.openFailed'],
       ['updateThreat', 'threatEditor.saveFailed'],
     ])('tells the user when %s fails', (request, message) => {
@@ -193,7 +195,8 @@ describe('ThreatsDialogComponent', () => {
     });
 
     it('sends the stored metadata, not the empty list copy, when saving an edit', () => {
-      const threat = makeThreat('t1', { metadata: [], version: 3 });
+      // Threats in a threat model carry no version
+      const threat = makeThreat('t1', { metadata: [] });
       mockDialog.open.mockReturnValue({
         afterClosed: vi.fn().mockReturnValue(of({ name: 'Renamed', threat_type: [] })),
       });
@@ -219,7 +222,8 @@ describe('ThreatsDialogComponent', () => {
       mockThreatModelService['updateThreat'].mockReturnValue(
         throwError(() => new LoadLatestError()),
       );
-      mockThreatModelService['getThreat'] = vi.fn(() => of(latest));
+      mockThreatModelService['getThreat'].mockReturnValueOnce(of(threat));
+      mockThreatModelService['getThreat'].mockReturnValueOnce(of(latest));
       const component = build({ threats: [threat], threatModelId: 'tm-1' });
 
       component.editThreat(threat);
@@ -237,12 +241,13 @@ describe('ThreatsDialogComponent', () => {
         cvss: [{ vector: 'CVSS:3.1/AV:N', score: 5 }],
         ssvc: { vector: 'SSVCv2/', decision: 'Track', methodology: 'Supplier' },
       } as never);
+      mockThreatModelService['getThreat'].mockReturnValue(of(threat));
       mockDialog.open.mockReturnValue({
         afterClosed: vi.fn().mockReturnValue(of({ name: 'Renamed', threat_type: [] })),
       });
-      const component = build({ threats: [threat], threatModelId: 'tm-1' });
+      const component = build({ threats: [makeThreat('t1')], threatModelId: 'tm-1' });
 
-      component.editThreat(threat);
+      component.editThreat(makeThreat('t1'));
 
       const body = JSON.parse(
         JSON.stringify(mockThreatModelService['updateThreat'].mock.calls[0][2]),

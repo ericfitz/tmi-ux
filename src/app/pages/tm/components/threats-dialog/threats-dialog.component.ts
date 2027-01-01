@@ -165,18 +165,19 @@ export class ThreatsDialogComponent implements OnInit {
    * Opens the threat editor dialog with the provided data
    */
   private openThreatEditorDialog(threat: Threat, framework?: FrameworkModel): void {
-    // The threat update PUT replaces stored metadata, and threats from the list
-    // endpoint carry none (#1076); load it first so an edit cannot clear it.
+    // The listed threat has no version and lacks fields and metadata (#1076), which a
+    // save based on it would clear; edit the stored one.
     forkJoin({
+      stored: this.threatModelService.getThreat(this.data.threatModelId!, threat.id),
       metadata: this.threatModelService.getThreatMetadata(this.data.threatModelId!, threat.id),
       assets: this.threatModelService.getAllAssetsForThreatModel(this.data.threatModelId!),
     })
       .pipe(take(1))
       .subscribe({
-        next: ({ metadata, assets }) =>
-          this.openThreatEditorDialogWith({ ...threat, metadata }, assets, framework),
+        next: ({ stored, metadata, assets }) =>
+          this.openThreatEditorDialogWith({ ...stored, metadata }, assets, framework),
         error: error => {
-          this.logger.error('Failed to load threat metadata or assets for edit', error);
+          this.logger.error('Failed to load the stored threat or assets for edit', error);
           this.showError('threatEditor.openFailed');
         },
       });

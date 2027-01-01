@@ -36,6 +36,7 @@ import { TranslocoRootModule } from './i18n/transloco.module';
 import { CacheControlInterceptor } from './core/interceptors/cache-control.interceptor';
 import { CredentialsInterceptor } from './core/interceptors/credentials.interceptor';
 import { HttpLoggingInterceptor } from './core/interceptors/http-logging.interceptor';
+import { SavedVersionInterceptor } from './core/interceptors/saved-version.interceptor';
 import { JwtInterceptor } from './auth/interceptors/jwt.interceptor';
 import { SecurityConfigService } from './core/services/security-config.service';
 import { DialogDirectionService } from './core/services/dialog-direction.service';
@@ -199,6 +200,12 @@ export const appConfig: ApplicationConfig = {
     {
       provide: HTTP_INTERCEPTORS,
       useClass: HttpLoggingInterceptor,
+      multi: true,
+    },
+    // 5. SavedVersionInterceptor - takes the version of a saved object from the ETag
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: SavedVersionInterceptor,
       multi: true,
     },
     // Initialize security monitoring

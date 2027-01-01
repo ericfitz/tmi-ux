@@ -176,7 +176,11 @@ describe('ThreatPageComponent', () => {
     };
     threatModelService = {
       updateThreat: vi.fn().mockReturnValue(of(mockThreat)),
-      getThreat: vi.fn(),
+      // As stored: what the page was opened with, and the version the copy there lacks
+      getThreat: vi.fn(() => {
+        const model = (route.snapshot.data as { threatModel: ThreatModel }).threatModel;
+        return of({ ...model.threats![0], version: 3 });
+      }),
       deleteThreat: vi.fn().mockReturnValue(of(true)),
       getThreatMetadata: vi.fn().mockReturnValue(of(storedMetadata)),
       updateThreatMetadata: vi.fn((_tm: string, _id: string, md: unknown) => of(md)),
@@ -236,7 +240,7 @@ describe('ThreatPageComponent', () => {
       expect(component.threatModelId).toBe('tm-1');
       expect(component.threatId).toBe('threat-1');
       expect(component.threatModel).toBe(mockThreatModel);
-      expect(component.threat).toBe(mockThreat);
+      expect(component.threat).toEqual({ ...mockThreat, metadata: storedMetadata });
     });
 
     it('should navigate to dashboard if threat model is not found', () => {
@@ -296,6 +300,25 @@ describe('ThreatPageComponent', () => {
       expect(snackBar.open).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/tm', 'tm-1']);
     });
+  });
+
+  it('edits the stored threat, not the copy in the threat model, which has no version (#1157)', () => {
+    const stored = new Subject<Threat>();
+    threatModelService.getThreat.mockReturnValue(stored);
+    component.ngOnInit();
+    expect(component.threatForm.disabled).toBe(true);
+
+    stored.next({ ...mockThreat, name: 'Stored', cwe_id: ['CWE-79'], version: 7 });
+    stored.complete();
+    expect(component.threatForm.enabled).toBe(true);
+    component.save();
+
+    expect(threatModelService.updateThreat).toHaveBeenCalledWith(
+      'tm-1',
+      'threat-1',
+      expect.objectContaining({ name: 'Stored', cwe_id: ['CWE-79'] }),
+      7,
+    );
   });
 
   it('fills the form again when the user wants the version that someone else saved (#1157)', () => {
@@ -375,7 +398,7 @@ describe('ThreatPageComponent', () => {
       );
     });
 
-    it('blocks save and warns when loading the metadata failed', () => {
+    it('blocks save and warns when loading the stored threat failed', () => {
       threatModelService.getThreatMetadata.mockReturnValue(throwError(() => new Error('boom')));
       component.ngOnInit();
       component.threatForm.markAsDirty();
@@ -384,7 +407,7 @@ describe('ThreatPageComponent', () => {
 
       expect(threatModelService.updateThreat).not.toHaveBeenCalled();
       expect(snackBar.open).toHaveBeenCalledWith(
-        'common.metadataLoadFailed',
+        'common.requestFailed.load',
         'common.close',
         expect.anything(),
       );
@@ -403,6 +426,7 @@ describe('ThreatPageComponent', () => {
       expect(dialog.open).not.toHaveBeenCalled();
 
       pending.next(storedMetadata);
+      pending.complete();
       component.save();
       expect(threatModelService.updateThreat).toHaveBeenCalledWith(
         'tm-1',

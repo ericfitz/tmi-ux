@@ -20,7 +20,7 @@
       <button
         mat-icon-button
         data-testid="threat-page-metadata-button"
-        [disabled]="!metadataLoaded"
+        [disabled]="!threatLoaded"
         (click)="openMetadataDialog()"
         [matTooltip]="
           canEdit ? ('common.manageMetadata' | transloco) : ('common.viewMetadata' | transloco)
@@ -32,7 +32,7 @@
         <button
           mat-icon-button
           color="primary"
-          [disabled]="threatForm.invalid || !threatForm.dirty || isSaving || !metadataLoaded"
+          [disabled]="threatForm.invalid || !threatForm.dirty || isSaving || !threatLoaded"
           (click)="save()"
           [matTooltip]="'common.save' | transloco"
           data-testid="threat-page-save-button"
