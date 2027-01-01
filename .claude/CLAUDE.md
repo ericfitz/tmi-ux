@@ -41,6 +41,24 @@ TMI-UX is the Angular application for a security review workflow, from request (
 
 Three user groups: security reviewers (triage, prioritize, perform reviews), requesters (submit intake surveys, check status), administrators (manage runtime configuration).
 
+## Use cases
+
+Use cases: one organization per deployment, signed-in users on desktop browsers.
+
+- **Typical scale (not maximums):** 100 users, 200 cells per diagram, 100 threats per threat model, 10 people in a diagram session. The hard limits are the ones in the API spec.
+- **Exposure:** served on the public internet. Treat all content from other users, automation and imported files as untrusted when it is displayed.
+
+1. **Requester:** fills in an intake survey (draft, resume, submit, revise when returned) and checks its status.
+2. **Security reviewer, triage:** reviews submitted responses, returns them or turns them into threat models, sets priority and assigns a reviewer.
+3. **Security reviewer, analysis:** edits a threat model and its threats, assets, documents, repositories, notes and diagrams; shares it; exports a report; uses its history to audit or restore.
+4. **Collaborators:** edit one data flow diagram together live; readers watch. Concurrent edits converge, and no one's saved work is lost silently.
+5. **Any user:** organizes work in teams and projects, links external documents, runs addons, asks Timmy about a threat model, and sets preferences (language, including right-to-left, and theme).
+6. **Administrator:** manages users, groups, quotas, surveys, settings, webhooks, addons and automation credentials, and reads audit logs.
+7. **Automation:** changes the same threat models through the API. The client shows those changes correctly and does not overwrite them.
+8. **Operator:** deploys the client to AWS or Kubernetes and customizes branding and settings without code changes.
+
+Not use cases: phones and other mobile devices, offline editing, anonymous access to content, several organizations in one deployment.
+
 ## Related projects and API
 
 Sibling repos (notably the `tmi` server) are registered in `.local/repos.json`; look up local paths there before fetching from GitHub. `github:create-issue` and `wiki:verify-doc` read that registry.
