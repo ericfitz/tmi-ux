@@ -110,7 +110,7 @@ describe('DfdComponent when the diagram does not load', () => {
 });
 
 describe('DfdComponent outside a session that may still be running (#1138)', () => {
-  function setup(permission: 'writer' | 'reader' = 'writer') {
+  function setup(permission: 'writer' | 'reader' = 'writer', joinCollaboration = false) {
     const orchestrator = {
       getState: () => ({ initialized: false }),
       initialize: vi.fn(() => of(true)),
@@ -118,6 +118,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       disableAutoSave: vi.fn(),
       enableAutoSave: vi.fn(),
       reload: vi.fn(() => of(true)),
+      loadDiagram: vi.fn(() => new Subject()),
       cellsLoaded$: new Subject(),
       saveRefused$: new Subject<void>(),
       saveConflict$: new Subject(),
@@ -130,6 +131,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       leftActiveSession$: new Subject<void>(),
       checkForExistingSession: vi.fn<() => Observable<object | null>>(() => of({})),
       joinCollaboration: vi.fn(() => of(true)),
+      startOrJoinCollaboration: vi.fn<() => Observable<boolean>>(() => new Subject()),
     };
     const notificationService = { showSaveRefused: vi.fn(() => of(undefined)) };
     const component = Object.assign(Object.create(DfdComponent.prototype), {
@@ -139,6 +141,9 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       appDfdOrchestrator: orchestrator,
       collaborationService,
       notificationService,
+      dfdId: 'diagram',
+      joinCollaboration,
+      _awaitingSessionDiagram: false,
       appPersistenceCoordinator: { saveStatus$: new Subject() },
       sessionElsewhere: null,
       _sessionWatch: null,
@@ -208,6 +213,38 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
     document.dispatchEvent(new Event('visibilitychange'));
 
     expect(component.sessionElsewhere).toBeNull();
+  });
+
+  it('loads the stored diagram when the user leaves before the session has sent it (#1130)', () => {
+    vi.useFakeTimers();
+    const { component, orchestrator, collaborationService } = setup('writer', true);
+    expect(orchestrator.loadDiagram).not.toHaveBeenCalled();
+
+    collaborationService.leftActiveSession$.next();
+    expect(orchestrator.loadDiagram).toHaveBeenCalledExactlyOnceWith('diagram', true);
+    expect(component.isReadOnlyMode).toBe(true);
+  });
+
+  it('does not load it again when the user leaves after the session has sent it (#1130)', () => {
+    vi.useFakeTimers();
+    const { orchestrator, collaborationService } = setup('writer', true);
+
+    orchestrator.cellsLoaded$.next('loaded');
+    collaborationService.leftActiveSession$.next();
+    expect(orchestrator.loadDiagram).not.toHaveBeenCalled();
+  });
+
+  it('loads it once when the connection fails, which is also reported as leaving (#1130)', () => {
+    vi.useFakeTimers();
+    const join$ = new Subject<boolean>();
+    const { component, orchestrator, collaborationService } = setup('reader');
+    collaborationService.startOrJoinCollaboration.mockReturnValue(join$);
+    Object.assign(component, { joinCollaboration: true });
+    component.initializeWithPermission('reader');
+
+    collaborationService.leftActiveSession$.next();
+    join$.error(new Error('no ticket'));
+    expect(orchestrator.loadDiagram).toHaveBeenCalledTimes(1);
   });
 
   it('says so when a save is refused, and rejoins the session', () => {

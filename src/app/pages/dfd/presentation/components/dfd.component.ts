@@ -275,6 +275,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private _sessionWatch: Subscription | null = null;
   private _rejoin: Subscription | null = null;
   private _closingSave: Subscription | null = null;
+  /** Set from joining through a link until the session, or the API, has filled the canvas. */
+  private _awaitingSessionDiagram = false;
   /** Set while the canvas does not show the whole stored diagram. */
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
   /** The dialog of a save conflict the user has not resolved yet. */
@@ -566,6 +568,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             );
             // Automatically start/join collaboration which will establish WebSocket
             // The diagram will be loaded via diagram_state_sync WebSocket message
+            this._awaitingSessionDiagram = true;
             this._subscriptions.add(
               this.collaborationService.startOrJoinCollaboration().subscribe({
                 next: success => {
@@ -583,20 +586,12 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                     // to avoid duplicate cell creation.
                   } else {
                     this.logger.error('Failed to join collaboration session');
-                    // Fall back to loading via REST API if collaboration fails
-                    if (this.dfdId) {
-                      this.logger.info('Falling back to non-collaborative load via REST API');
-                      this.loadDiagramData(this.dfdId);
-                    }
+                    this._loadWithoutSession();
                   }
                 },
                 error: error => {
                   this.logger.error('Error joining collaboration session', { error });
-                  // Fall back to loading without collaboration
-                  if (this.dfdId) {
-                    this.logger.info('Falling back to non-collaborative load via REST API');
-                    this.loadDiagramData(this.dfdId);
-                  }
+                  this._loadWithoutSession();
                 },
               }),
             );
@@ -676,9 +671,10 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     );
 
     this._subscriptions.add(
-      this.collaborationService.leftActiveSession$.subscribe(() =>
-        this._enterSessionElsewhere(false),
-      ),
+      this.collaborationService.leftActiveSession$.subscribe(() => {
+        this._enterSessionElsewhere(false);
+        this._loadWithoutSession();
+      }),
     );
     this._subscriptions.add(
       this.appDfdOrchestrator.saveRefused$.subscribe(() => this._handleSaveRefused()),
@@ -950,6 +946,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
    * that gets them all lifts that.
    */
   private _handleCellsLoaded(outcome: CellLoadOutcome): void {
+    this._awaitingSessionDiagram = false;
     const problem = outcome === 'loaded' ? null : outcome;
     const changed = problem !== this._loadProblem;
     this._loadProblem = problem;
@@ -1108,9 +1105,21 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /** Load the stored diagram if the session this user meant to join never sent it. */
+  private _loadWithoutSession(): void {
+    if (!this._awaitingSessionDiagram || !this.dfdId) return;
+    // A failed connection reports both as leaving and as an error
+    this._awaitingSessionDiagram = false;
+    this.logger.info('Falling back to non-collaborative load via REST API');
+    this.loadDiagramData(this.dfdId);
+  }
+
   private loadDiagramData(dfdId: string): void {
     // Use AppDfdOrchestrator to load diagram
-    const loaded$ = this.appDfdOrchestrator.loadDiagram(dfdId).pipe(takeUntil(this._destroy$));
+    // Forced: what was drawn while waiting for the session could not be saved
+    const loaded$ = this.appDfdOrchestrator
+      .loadDiagram(dfdId, true)
+      .pipe(takeUntil(this._destroy$));
     loaded$.subscribe({
       next: result => {
         if (result.success) {

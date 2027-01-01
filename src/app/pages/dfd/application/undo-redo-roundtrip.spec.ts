@@ -124,7 +124,7 @@ describe('undo/redo round trip', () => {
         updateConnectedEdgesZOrder: vi.fn(),
       }),
       partialMock<InfraX6EmbeddingAdapter>({ updateAllEmbeddingAppearances: vi.fn() }),
-      partialMock({}),
+      new InfraNodeConfigurationService(),
       partialMock({}),
       new InfraEdgeService(logger, ports$, coreOps, stateManager),
       ports$,
@@ -957,6 +957,46 @@ describe('undo/redo round trip', () => {
       expect(holds()).toBe(true);
       setCellParent(graph, 'a', null);
       expect(holds()).toBe(false);
+    });
+
+    it('is in the container of both its ends after a load, so its bends move along (#1130)', () => {
+      const logger = createTypedMockLoggerService();
+      const ports = new InfraPortStateService(new InfraEdgeQueryService(logger), logger);
+      const service = new AppDiagramService(
+        logger,
+        partialMock({}),
+        stateManager,
+        ports,
+        nodeService,
+        new InfraEdgeService(logger, ports, new InfraX6CoreOperationsService(logger), stateManager),
+      );
+      const at = (id: string, parent?: string): object => ({
+        id,
+        shape: parent ? 'process' : 'security-boundary',
+        position: { x: 10, y: 10 },
+        size: { width: 80, height: 60 },
+        parent,
+      });
+      const edgeCell = {
+        id: 'e',
+        shape: 'flow',
+        source: { cell: 'a', port: 'right' },
+        target: { cell: 'b', port: 'left' },
+        vertices: [{ x: 200, y: 200 }],
+      };
+
+      service.loadDiagramCellsBatch(
+        [edgeCell, at('a', 'box'), at('b', 'box'), at('box')],
+        graph,
+        'd',
+        new InfraNodeConfigurationService(),
+      );
+
+      const box = graph.getCellById('box') as Node;
+      const loaded = graph.getCellById('e') as Edge;
+      expect(loaded.getParent()).toBe(box);
+      box.translate(50, 0);
+      expect(loaded.getVertices()).toEqual([{ x: 250, y: 200 }]);
     });
 
     it('leaves one drawing of a cell that is removed and added again at once (#1130)', async () => {
