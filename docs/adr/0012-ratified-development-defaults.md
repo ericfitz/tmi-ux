@@ -20,7 +20,7 @@ Eric confirmed all of them on 2027-01-02. The date after each one is the day it 
 - A node's own parent wins over a stored children list; a list still places a node that has no parent, because other clients may write only lists (2026-12-25)
 - If ending a session fails, the host leaves it locally and is told it may still be active (2026-12-25)
 - A waiting save that is replaced passes its thumbnail on if the newer save has none (2026-12-25)
-- An autosave retry is dropped, not postponed, during a drag or a session: the next edit or leaving saves (2026-12-25)
+- An autosave retry is dropped, not postponed, during a drag or a session: the next edit or leaving saves (2026-12-25). Replaced for drags by [ADR 0014](0014-ratified-development-defaults-2.md)
 - One rejection limit, more than 3 in any 60 s, replaces 3 reloads / 5 rejections: every rejection now reloads (2026-12-25)
 - Repeated rejected edits over a second apart can delay the reload; accepted and noted on #1130 (2026-12-25)
 - If the reload at the limit fails, the user stays in the session: leaving could save the rejected edit (2026-12-25)
