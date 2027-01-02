@@ -1121,11 +1121,19 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Store the canvas over the newer diagram. */
   private _overwriteStoredDiagram(): void {
+    if (!this._destroyed && this.sessionElsewhere && this._saveConflict) {
+      // Nothing can be saved until that session ends, and the reload after it spares the
+      // canvas only while the conflict is open
+      this._saveConflict.message = 'editor.saveConflict.overwriteFailed';
+      this._askAboutSaveConflict(this._saveConflict);
+      return;
+    }
     this._saveConflict = null;
     if (!this._destroyed) this._applyMayEdit();
-    // Without the editor, nothing but the dialog would tell the user of a failure
+    // Without the editor, nothing but the dialog would tell the user of a failure. If a session
+    // refused the save, the reload after it would replace the canvas
     const askAgain = (): void => {
-      if (!this._destroyed) return;
+      if (!this._destroyed && !this.sessionElsewhere) return;
       // The save made on leaving may still store the canvas
       this.appDfdOrchestrator.whenSettled().subscribe(stored => {
         if (!stored) this._handleSaveConflict('editor.saveConflict.overwriteFailed');
