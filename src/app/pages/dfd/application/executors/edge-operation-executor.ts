@@ -134,7 +134,6 @@ export class EdgeOperationExecutor extends BaseOperationExecutor {
               fill: DFD_STYLING.EDGES.LABEL_TEXT_COLOR,
               fontFamily: DFD_STYLING.TEXT_FONT_FAMILY,
               textAnchor: 'middle',
-              dominantBaseline: 'middle',
             },
           },
         },

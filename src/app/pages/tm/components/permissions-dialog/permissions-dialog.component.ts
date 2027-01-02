@@ -975,15 +975,9 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
       subject !== (auth.email ?? '').trim() && subject !== (auth.provider_id ?? '').trim();
     const parsed = this.authorizationPrepare.parseSubject(subject, auth.provider, 'user');
 
-    // An email subject parses to email with an empty provider_id, which is submittable as
-    // an authorization entry but not as an owner, so the email doubles as the provider_id.
-    // The API defines provider_id as "email or OAuth sub", so this is right wherever the
-    // provider keys users by email; where it does not, the server answers 404 and leaves
-    // the owner alone. The client has nothing better to send — the autocomplete's value is
-    // itself only "provider_user_id or email".
     const providerId = rowRetyped
-      ? parsed.provider_id || parsed.email
-      : (!auth._providerIdStale && auth.provider_id?.trim()) || parsed.provider_id || parsed.email;
+      ? parsed.provider_id
+      : (!auth._providerIdStale && auth.provider_id?.trim()) || parsed.provider_id;
 
     if (!providerId) {
       return null;
