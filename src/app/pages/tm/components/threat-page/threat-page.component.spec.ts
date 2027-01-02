@@ -321,6 +321,18 @@ describe('ThreatPageComponent', () => {
     );
   });
 
+  it('can load the stored threat again after a failure (#1171)', () => {
+    threatModelService.getThreat.mockReturnValueOnce(throwError(() => new Error('offline')));
+    component.ngOnInit();
+    expect(component.threatLoadFailed).toBe(true);
+    expect(component.threatForm.disabled).toBe(true);
+
+    component.loadThreat();
+
+    expect(component.threatLoadFailed).toBe(false);
+    expect(component.threatForm.enabled).toBe(true);
+  });
+
   it('fills the form again when the user wants the version that someone else saved (#1157)', () => {
     component.ngOnInit();
     threatModelService.updateThreat.mockReturnValue(throwError(() => new LoadLatestError()));

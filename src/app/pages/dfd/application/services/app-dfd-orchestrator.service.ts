@@ -152,6 +152,8 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _resyncCount = 0;
   /** Thumbnail of the save refused by a conflict, for the overwrite */
   private _refusedImage: SaveOperation['imageData'];
+  /** The thumbnail captured on leaving the editor with an open conflict, if any. */
+  private _leavingThumbnail$: Observable<string | null> = of(null);
   private readonly _sessionDiagramLoaded$ = new Subject<void>();
   private readonly _saveConflict$ = new Subject<void>();
   private _autoSaveRetryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -409,9 +411,7 @@ export class AppDfdOrchestrator implements OnDestroy {
    * Delegates to loadDiagram() and returns a boolean indicating success
    */
   load(diagramId?: string): Observable<boolean> {
-    // Delegate to loadDiagram with forceLoad=true to skip unsaved changes check
-    // (load() is used during initialization when there are no unsaved changes to protect)
-    return this.loadDiagram(diagramId, true).pipe(
+    return this.loadDiagram(diagramId).pipe(
       map(result => !!(result.success && result.data && result.data.cells)),
       catchError(() => of(false)),
     );
@@ -883,20 +883,31 @@ export class AppDfdOrchestrator implements OnDestroy {
    * diagram reopened meanwhile waits for it.
    */
   saveWithThumbnail(captureThumbnail: () => Promise<string | null>): Observable<boolean> {
+    return this._saveAfter(this._capture(captureThumbnail), svg =>
+      this.saveManuallyWithImage({ svg: svg || undefined }),
+    );
+  }
+
+  /** Save once the thumbnail is there; the save counts as pending from now on. */
+  private _saveAfter(
+    thumbnail$: Observable<string | null>,
+    save: (svg: string | null) => Observable<boolean>,
+  ): Observable<boolean> {
     const result$ = new AsyncSubject<boolean>();
     if (this._initParams) this.appPendingSaves.track(this._initParams.diagramId, result$);
-    defer(captureThumbnail)
-      .pipe(
-        // X6 never answers if an image fails in some ways, and loading waits for this save
-        timeout(5000),
-        catchError((error: unknown) => {
-          this.logger.error('Error capturing SVG thumbnail, saving without it', error);
-          return of(null);
-        }),
-        switchMap(svg => this.saveManuallyWithImage({ svg: svg || undefined })),
-      )
-      .subscribe(result$);
+    thumbnail$.pipe(switchMap(save)).subscribe(result$);
     return result$.asObservable();
+  }
+
+  private _capture(captureThumbnail: () => Promise<string | null>): Observable<string | null> {
+    return defer(captureThumbnail).pipe(
+      // X6 never answers if an image fails in some ways, and loading waits for this save
+      timeout(5000),
+      catchError((error: unknown) => {
+        this.logger.error('Error capturing SVG thumbnail, saving without it', error);
+        return of(null);
+      }),
+    );
   }
 
   /** Emits when the server refuses a save with 409: a collaboration session is active. */
@@ -912,17 +923,28 @@ export class AppDfdOrchestrator implements OnDestroy {
     return this._saveConflict$.asObservable();
   }
 
-  /** Use this thumbnail if the user overwrites the stored diagram after leaving the editor. */
-  keepThumbnailForOverwrite(svg: string): void {
-    this._refusedImage = { svg };
+  /**
+   * Capture a thumbnail on leaving the editor, for the case that the user then overwrites the
+   * stored diagram: the canvas cannot be captured any more at that point.
+   */
+  keepThumbnailForOverwrite(captureThumbnail: () => Promise<string | null>): void {
+    const thumbnail$ = new AsyncSubject<string | null>();
+    this._capture(captureThumbnail).subscribe(thumbnail$);
+    this._leavingThumbnail$ = thumbnail$;
   }
 
-  /** Save the canvas over whatever is stored, after a conflict. */
+  /**
+   * Save the canvas over whatever is stored, after a conflict. Counts as pending while it still
+   * waits for the thumbnail, so a diagram reopened meanwhile waits for it.
+   */
   overwriteStoredDiagram(): Observable<boolean> {
-    this._baseVersion = '*';
-    // Not setReadOnlyMode: it would turn the canvas shortcuts back on outside the editor
-    if (this._destroyed) this._updateState({ readOnly: false });
-    return this._requestSave('manual', { imageData: this._refusedImage, retryOnFailure: true });
+    return this._saveAfter(this._leavingThumbnail$, svg => {
+      this._baseVersion = '*';
+      // Not setReadOnlyMode: it would turn the canvas shortcuts back on outside the editor
+      if (this._destroyed) this._updateState({ readOnly: false });
+      const imageData = svg ? { svg } : this._refusedImage;
+      return this._requestSave('manual', { imageData, retryOnFailure: true });
+    });
   }
 
   /** Save the name, description or flags; the request outlives the caller. */
@@ -985,26 +1007,9 @@ export class AppDfdOrchestrator implements OnDestroy {
     return this.appDiagramLoadingService.notLoadedCells;
   }
 
-  loadDiagram(forceLoad?: boolean): Observable<LoadResult>;
-  loadDiagram(diagramId?: string, forceLoad?: boolean): Observable<LoadResult>;
-  loadDiagram(diagramIdOrForceLoad?: string | boolean, forceLoad = false): Observable<LoadResult> {
-    let targetDiagramId: string | undefined;
-    let shouldForceLoad: boolean;
-
-    if (typeof diagramIdOrForceLoad === 'boolean') {
-      // Called as loadDiagram(forceLoad)
-      shouldForceLoad = diagramIdOrForceLoad;
-      targetDiagramId = this._initParams?.diagramId;
-    } else {
-      // Called as loadDiagram(diagramId, forceLoad)
-      targetDiagramId = diagramIdOrForceLoad || this._initParams?.diagramId;
-      shouldForceLoad = forceLoad;
-    }
-
-    if (!shouldForceLoad && this._state$.value.hasUnsavedChanges) {
-      return throwError(() => new Error('Unsaved changes exist. Use forceLoad=true to override.'));
-    }
-
+  /** Put the stored diagram on the canvas, also over unsaved changes. */
+  loadDiagram(diagramId?: string): Observable<LoadResult> {
+    const targetDiagramId = diagramId || this._initParams?.diagramId;
     if (!targetDiagramId) {
       return throwError(() => new Error('No diagram ID provided'));
     }
@@ -1024,7 +1029,6 @@ export class AppDfdOrchestrator implements OnDestroy {
     const loadOperation = {
       diagramId: targetDiagramId,
       threatModelId,
-      forceRefresh: shouldForceLoad,
     };
 
     const graph = this.dfdInfrastructure.getGraph();

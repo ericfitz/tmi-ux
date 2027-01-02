@@ -558,13 +558,14 @@ describe('ApiService', () => {
 
     it('overwrites the newer version only when the user says so', () => {
       vi.mocked(httpClient.put).mockReturnValueOnce(throwError(() => stale));
-      // The first dialog is closed by a navigation: ask again
+      // The first dialog is closed by a change of the text direction: ask again
       answer(undefined, { confirmed: true });
       const saved = vi.fn();
 
       save(5).subscribe(saved);
 
       expect(dialog.open).toHaveBeenCalledTimes(2);
+      expect(dialog.open.mock.calls[0][1]).toMatchObject({ closeOnNavigation: false });
       expect(sentVersions()).toEqual(['"5"', '*']);
       expect(saved).toHaveBeenCalledTimes(1);
     });

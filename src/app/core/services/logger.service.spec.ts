@@ -10,6 +10,7 @@ import '@angular/compiler';
 
 import { LoggerService, LogLevel, LogEntry } from './logger.service';
 import { vi, expect, beforeEach, afterEach, describe, it } from 'vitest';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 // Mock the environment module
 vi.mock('../../../environments/environment', () => ({
@@ -229,6 +230,15 @@ describe('LoggerService', () => {
         param3,
       );
     });
+  });
+
+  it('does not report the choice to load the latest version as an error (#1171)', () => {
+    service.setLogLevel(LogLevel.DEBUG);
+
+    service.error('Failed to update threat', new LoadLatestError());
+
+    expect(consoleSpy.error).not.toHaveBeenCalled();
+    expect(consoleSpy.info).toHaveBeenCalledTimes(1);
   });
 
   describe('Performance Considerations', () => {

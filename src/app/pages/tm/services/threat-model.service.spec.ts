@@ -3326,6 +3326,24 @@ describe('ThreatModelService', () => {
       }
     });
 
+    it('does not retry a version-checked save, which could conflict with itself (#1171)', async () => {
+      vi.useFakeTimers();
+      try {
+        const outage = new HttpErrorResponse({ status: 503 });
+        vi.mocked(apiService.patch).mockReturnValue(
+          timer(1).pipe(mergeMap(() => throwError(() => outage))),
+        );
+        const error = vi.fn();
+
+        service.patchThreatModel(tmId, { authorization: [] }, 5).subscribe({ error });
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(error).toHaveBeenCalledWith(outage);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('does not retry a 400 client error and propagates it immediately', () =>
       new Promise<void>((resolve, reject) => {
         const clientError = new HttpErrorResponse({ status: 400, statusText: 'Bad Request' });

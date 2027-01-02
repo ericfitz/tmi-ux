@@ -230,6 +230,7 @@ export class ApiService {
     >(ConfirmActionDialogComponent, {
       width: '450px',
       disableClose: true,
+      closeOnNavigation: false,
       data: {
         title: 'common.saveConflictTitle',
         message: 'editor.saveConflict.message',
@@ -238,7 +239,7 @@ export class ApiService {
       },
     });
     return dialogRef.afterClosed().pipe(
-      // Closed without a choice, by a navigation or a change of the text direction: ask again
+      // Closed without a choice, as a change of the text direction does: ask again
       switchMap(result => (result ? of(result.confirmed) : this._askToOverwrite())),
       // Whoever asked for the save is gone: an answer would do nothing
       finalize(() => dialogRef.close()),

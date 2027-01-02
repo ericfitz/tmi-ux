@@ -17,6 +17,7 @@
 
 import { Injectable } from '@angular/core';
 
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { environment } from '../../../environments/environment';
 
 /**
@@ -172,6 +173,11 @@ export class LoggerService {
    * Log an error message
    */
   error(message: string, ...optionalParams: unknown[]): void {
+    // The user chose not to save: no failure
+    if (optionalParams.some(param => param instanceof LoadLatestError)) {
+      this.info(message, ...optionalParams);
+      return;
+    }
     const redactedParams = optionalParams.map(p => this.redactSensitiveData(p));
     this.bufferEntry(LogLevel.ERROR, message, redactedParams);
     if (this.shouldLog(LogLevel.ERROR)) {

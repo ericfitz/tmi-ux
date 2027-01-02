@@ -827,13 +827,22 @@ export class ThreatModelService implements OnDestroy {
       { updateKeys: Object.keys(filteredUpdates), operationCount: operations.length },
     );
 
-    const send = (ifMatch: IfMatch): Observable<ThreatModel> =>
-      this.apiService.patch<ThreatModel>(
+    const send = (ifMatch: IfMatch): Observable<ThreatModel> => {
+      const request$ = this.apiService.patch<ThreatModel>(
         `threat_models/${threatModelId}`,
         operations,
         undefined,
         ifMatch,
       );
+      // If only the answer was lost, a checked retry would conflict with this very save
+      return ifMatch === '*'
+        ? request$.pipe(
+            retryWhen(errors =>
+              this.getRetryStrategy(errors, `patch threat model ${threatModelId}`),
+            ),
+          )
+        : request$;
+    };
     return this.apiService.saveVersioned(version, send).pipe(
       map(updatedModel => {
         if (updatedModel) {
@@ -886,7 +895,6 @@ export class ThreatModelService implements OnDestroy {
           }
         }
       }),
-      retryWhen(errors => this.getRetryStrategy(errors, `patch threat model ${threatModelId}`)),
       catchError(error => {
         this.logger.error(`Error patching threat model with ID: ${threatModelId}`, error, {
           updates,

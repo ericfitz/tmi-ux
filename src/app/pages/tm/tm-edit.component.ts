@@ -115,7 +115,6 @@ import {
 import { ProjectPickerComponent } from '@app/shared/components/project-picker/project-picker.component';
 import { environment } from '../../../environments/environment';
 import { LoadLatestError } from '@app/shared/utils/http-error.utils';
-import { versionAfterSave } from '@app/core/services/api.service';
 
 @Component({
   selector: 'app-tm-edit',
@@ -303,6 +302,8 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
   private _isLoadingInitialData = false;
   private _originalFormValues?: ThreatModelFormValues;
   private _isSaving = false;
+  /** Versions that this page's own saves made, and that do not follow the held one yet. */
+  private readonly _ownVersions = new Set<number>();
 
   constructor(
     private route: ActivatedRoute,
@@ -2030,6 +2031,8 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
                 next: updatedModel => {
                   if (updatedModel && this.threatModel) {
                     this.threatModel.version = updatedModel.version;
+                    // Also count saves of single fields that were answered before this one
+                    this._keepVersion(updatedModel);
                     // Update the relevant fields from the result
                     // Note: authorization from server response should already have display_name filtered out
                     // by ThreatModelService.patchThreatModel(), but we defensively ensure it here as well
@@ -2523,9 +2526,16 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  /** Saves of single fields raise the version that the permissions are saved with. */
+  /**
+   * Saves of single fields raise the version that the permissions are saved with. They can be
+   * answered out of order; a gap that stays is a save by someone else, and keeps the held version.
+   */
   private _keepVersion(saved: ThreatModel): void {
-    this.threatModel!.version = versionAfterSave(this.threatModel!.version, saved.version);
+    let held = this.threatModel!.version;
+    if (held === undefined || saved.version === undefined) return;
+    this._ownVersions.add(saved.version);
+    while (this._ownVersions.delete(held + 1)) held++;
+    this.threatModel!.version = held;
   }
 
   /**

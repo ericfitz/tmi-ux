@@ -23,8 +23,8 @@ interface SavePayload {
   answers: Record<string, unknown>;
   uiState: SurveyUIState;
   surveyId: string;
-  /** Value of `loads` when the answers were given */
-  loads: number;
+  /** Value of `saves` when the answers were given */
+  order: number;
 }
 
 /**
@@ -53,8 +53,11 @@ export class SurveyDraftService implements OnDestroy {
    */
   private draft: Readonly<SurveyResponse> | null = null;
 
-  /** Times the latest version replaced the answers; a save queued before that is dropped. */
-  private loads = 0;
+  /** Counts the saves asked for, to tell which answers are newer. */
+  private saves = 0;
+
+  /** Per response, the last save whose answers are out of date: stored, or replaced by a load. */
+  private settled = new Map<string, number>();
 
   private loadLatestSubject$ = new Subject<string>();
   /** Emits the response ID when the user chose the version that someone else saved. */
@@ -123,7 +126,12 @@ export class SurveyDraftService implements OnDestroy {
       const result$ = new ReplaySubject<T>(1);
       this.requests$.next(
         defer(request).pipe(
-          tap(result$),
+          // Not tap(result$): that also subscribes to it, without handling its error
+          tap({
+            next: value => result$.next(value),
+            error: error => result$.error(error),
+            complete: () => result$.complete(),
+          }),
           catchError(() => EMPTY),
         ),
       );
@@ -131,11 +139,11 @@ export class SurveyDraftService implements OnDestroy {
     });
   }
 
-  /** Save the answers; completes without a value if the latest version replaced them. */
+  /** Save the answers; completes without a value if newer ones were stored or loaded. */
   private save(payload: SavePayload): Observable<SurveyResponse> {
     const { responseId, answers, uiState, surveyId } = payload;
     return this.inTurn(() => {
-      if (payload.loads !== this.loads) return EMPTY;
+      if (payload.order <= (this.settled.get(responseId) ?? 0)) return EMPTY;
       this.isSavingSubject$.next(true);
       this.saveErrorSubject$.next(null);
       const draft = this.draft?.id === responseId ? this.draft : null;
@@ -147,13 +155,14 @@ export class SurveyDraftService implements OnDestroy {
         .pipe(
           tap(response => {
             this.recordSaved(response);
+            this.settled.set(responseId, payload.order);
             this.isSavingSubject$.next(false);
             this.lastSavedSubject$.next(new Date());
             this.hasUnsavedChangesSubject$.next(false);
           }),
           catchError((error: unknown) => {
             if (error instanceof LoadLatestError) {
-              this.loads++;
+              this.settled.set(responseId, this.saves);
               this.clearState();
               this.loadLatestSubject$.next(responseId);
               return EMPTY;
@@ -178,7 +187,7 @@ export class SurveyDraftService implements OnDestroy {
     surveyId: string,
   ): void {
     this.hasUnsavedChangesSubject$.next(true);
-    this.saveSubject$.next({ responseId, answers, uiState, surveyId, loads: this.loads });
+    this.saveSubject$.next({ responseId, answers, uiState, surveyId, order: ++this.saves });
   }
 
   /**
@@ -191,7 +200,7 @@ export class SurveyDraftService implements OnDestroy {
     uiState: SurveyUIState,
     surveyId: string,
   ): Observable<SurveyResponse> {
-    return this.save({ responseId, answers, uiState, surveyId, loads: this.loads });
+    return this.save({ responseId, answers, uiState, surveyId, order: ++this.saves });
   }
 
   /**

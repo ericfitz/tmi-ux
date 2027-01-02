@@ -17,6 +17,12 @@
       </h1>
     </div>
     <div class="action-buttons">
+      @if (threatLoadFailed) {
+        <button mat-button (click)="loadThreat()" data-testid="threat-page-retry-button">
+          <mat-icon>refresh</mat-icon>
+          {{ 'common.retry' | transloco }}
+        </button>
+      }
       <button
         mat-icon-button
         data-testid="threat-page-metadata-button"

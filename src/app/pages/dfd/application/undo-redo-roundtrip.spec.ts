@@ -1195,7 +1195,7 @@ describe('undo/redo round trip', () => {
           'a load',
           (): void => {
             loadCells.mockImplementation(addLoaded);
-            orchestrator.loadDiagram(true).subscribe();
+            orchestrator.loadDiagram().subscribe();
           },
         ],
         [
@@ -1222,7 +1222,7 @@ describe('undo/redo round trip', () => {
         loadCells.mockImplementation(() => {
           throw new Error('bad cell');
         });
-        await expect(firstValueFrom(orchestrator.loadDiagram(true))).rejects.toThrow('bad cell');
+        await expect(firstValueFrom(orchestrator.loadDiagram())).rejects.toThrow('bad cell');
         expect(graph.getCells()).toHaveLength(0);
         drag(() => undefined);
         await settle();
