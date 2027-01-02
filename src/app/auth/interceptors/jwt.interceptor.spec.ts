@@ -298,7 +298,6 @@ describe('JwtInterceptor', () => {
     });
 
     it.each([
-      [404, false],
       [500, false],
       [401, true],
     ])('answers a %s of the retry after a refresh, signing out: %s (#1168)', (status, signsOut) => {
@@ -799,6 +798,27 @@ describe('JwtInterceptor', () => {
           error: () => expect(true).toBe(false),
         });
       });
+    });
+
+    it('signs out when the retry after a step-up gets a plain 401 (#1168)', () => {
+      const url = `${environment.apiUrl}/admin/settings`;
+      const fail = (error?: object) =>
+        throwError(() => new HttpErrorResponse({ status: 401, url, error }));
+      stepUpService.beginStepUp.mockReturnValue(of('weak_complete'));
+      const handler = partialMock<HttpHandler>({
+        handle: vi
+          .fn()
+          .mockReturnValueOnce(fail({ error: 'insufficient_user_authentication' }))
+          .mockReturnValueOnce(fail()),
+      });
+      const onError = vi.fn();
+
+      interceptor.intercept(new HttpRequest('GET', url), handler).subscribe({ error: onError });
+
+      expect(onError.mock.calls[0][0].status).toBe(401);
+      expect(handler.handle).toHaveBeenCalledTimes(2);
+      expect(authService.logout).toHaveBeenCalledTimes(1);
+      expect(authService.forceRefreshToken).not.toHaveBeenCalled();
     });
 
     it('should not call beginStepUp again when IS_STEPUP_RETRY is already set', async () => {

@@ -95,10 +95,6 @@ describe('EditTeamDialogComponent', () => {
         'note',
         'createNote',
         (c: EditTeamDialogComponent): void => {
-          mockDialog.open.mockReturnValue({
-            componentInstance: { saveEvent: of({}) },
-            afterClosed: () => of(undefined),
-          });
           c.addNote();
         },
       ],
@@ -107,10 +103,6 @@ describe('EditTeamDialogComponent', () => {
         'note',
         'updateNote',
         (c: EditTeamDialogComponent): void => {
-          mockDialog.open.mockReturnValue({
-            componentInstance: { saveEvent: of({}) },
-            afterClosed: () => of(undefined),
-          });
           mockTeamService['getNoteById'] = vi.fn(() => of({ id: 'n1' }));
           c.editNote({ id: 'n1' } as never);
         },
@@ -125,6 +117,10 @@ describe('EditTeamDialogComponent', () => {
         },
       ],
     ])('tells the user when it cannot %s: %s (%s)', (operation, item, method, act) => {
+      mockDialog.open.mockReturnValue({
+        componentInstance: { saveEvent: of({}) },
+        afterClosed: () => of(undefined),
+      });
       mockTeamService[method] = vi.fn(() => throwError(() => error));
 
       act(build({ team: makeTeam() }));

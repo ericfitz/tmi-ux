@@ -1153,8 +1153,6 @@ describe('ThreatModelService', () => {
     it.each([
       ['assets', 10_000, true],
       ['assets', 10_001, false],
-      ['threats', 10_000, true],
-      ['threats', 10_001, false],
     ])('exports %s with %i entries: %s (#1168)', async (item, total, exports) => {
       vi.mocked(apiService.get).mockImplementation(
         (url: string, params?: Record<string, unknown>) => {

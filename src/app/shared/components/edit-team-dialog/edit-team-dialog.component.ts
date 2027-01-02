@@ -444,12 +444,7 @@ export class EditTeamDialogComponent implements OnInit {
               this.loadNotes();
             },
             error: (error: unknown) => {
-              this.notificationService.showRequestFailed(
-                'save',
-                'common.objectTypes.note',
-                'Failed to create team note',
-                error,
-              );
+              this._noteRequestFailed('save', 'Failed to create team note', error);
             },
           });
       },
@@ -464,12 +459,7 @@ export class EditTeamDialogComponent implements OnInit {
           .subscribe({
             next: () => this.loadNotes(),
             error: (error: unknown) => {
-              this.notificationService.showRequestFailed(
-                'save',
-                'common.objectTypes.note',
-                'Failed to update team note on close',
-                error,
-              );
+              this._noteRequestFailed('save', 'Failed to update team note on close', error);
             },
           });
       } else if (result) {
@@ -507,12 +497,7 @@ export class EditTeamDialogComponent implements OnInit {
                 .subscribe({
                   next: () => this.loadNotes(),
                   error: (error: unknown) => {
-                    this.notificationService.showRequestFailed(
-                      'save',
-                      'common.objectTypes.note',
-                      'Failed to update team note',
-                      error,
-                    );
+                    this._noteRequestFailed('save', 'Failed to update team note', error);
                   },
                 });
             },
@@ -525,12 +510,7 @@ export class EditTeamDialogComponent implements OnInit {
           });
         },
         error: (error: unknown) => {
-          this.notificationService.showRequestFailed(
-            'load',
-            'common.objectTypes.note',
-            'Failed to load team note',
-            error,
-          );
+          this._noteRequestFailed('load', 'Failed to load team note', error);
         },
       });
   }
@@ -552,15 +532,23 @@ export class EditTeamDialogComponent implements OnInit {
           .subscribe({
             next: () => this.loadNotes(),
             error: (error: unknown) => {
-              this.notificationService.showRequestFailed(
-                'delete',
-                'common.objectTypes.note',
-                'Failed to delete team note',
-                error,
-              );
+              this._noteRequestFailed('delete', 'Failed to delete team note', error);
             },
           });
       }
     });
+  }
+
+  private _noteRequestFailed(
+    operation: 'save' | 'delete' | 'load',
+    logMessage: string,
+    error: unknown,
+  ): void {
+    this.notificationService.showRequestFailed(
+      operation,
+      'common.objectTypes.note',
+      logMessage,
+      error,
+    );
   }
 }

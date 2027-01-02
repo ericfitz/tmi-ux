@@ -104,10 +104,6 @@ describe('EditProjectDialogComponent', () => {
         'note',
         'createNote',
         (c: EditProjectDialogComponent): void => {
-          mockDialog.open.mockReturnValue({
-            componentInstance: { saveEvent: of({}) },
-            afterClosed: () => of(undefined),
-          });
           c.addNote();
         },
       ],
@@ -116,10 +112,6 @@ describe('EditProjectDialogComponent', () => {
         'note',
         'updateNote',
         (c: EditProjectDialogComponent): void => {
-          mockDialog.open.mockReturnValue({
-            componentInstance: { saveEvent: of({}) },
-            afterClosed: () => of(undefined),
-          });
           mockProjectService['getNoteById'] = vi.fn(() => of({ id: 'n1' }));
           c.editNote({ id: 'n1' } as never);
         },
@@ -134,6 +126,10 @@ describe('EditProjectDialogComponent', () => {
         },
       ],
     ])('tells the user when it cannot %s: %s (%s)', (operation, item, method, act) => {
+      mockDialog.open.mockReturnValue({
+        componentInstance: { saveEvent: of({}) },
+        afterClosed: () => of(undefined),
+      });
       mockProjectService[method] = vi.fn(() => throwError(() => error));
 
       act(build({ project: makeProject() }));

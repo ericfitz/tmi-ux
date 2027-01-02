@@ -317,7 +317,9 @@ export class ThreatModelService implements OnDestroy {
             this._exportPart('common.objectTypes.assets'),
           ),
           diagrams: this.fetchAllDiagrams(id).pipe(this._exportPart('common.objectTypes.diagrams')),
-          threats: this.fetchAllThreats(id).pipe(this._exportPart('common.objectTypes.threats')),
+          threats: this.fetchAllPages<Threat>(`threat_models/${id}/threats`, 'threats').pipe(
+            this._exportPart('common.objectTypes.threats'),
+          ),
         }).pipe(map(subEntities => ({ ...threatModel, ...subEntities }))),
       ),
     );
@@ -411,46 +413,6 @@ export class ThreatModelService implements OnDestroy {
         }
         return forkJoin(listItems.map(item => this.getDiagramById(threatModelId, item.id)));
       }),
-    );
-  }
-
-  /**
-   * Fetch all threats across all pages.
-   * Threats use a different query-param shape (ThreatListParams) so they
-   * cannot go through the generic fetchAllPages helper.
-   * @param threatModelId ID of the threat model
-   * @param pageSize Number of items to request per page
-   * @param maxPages Safety bound to prevent infinite loops from broken pagination metadata; more
-   *   pages are an error, because a part must not pass for the whole list
-   */
-  private fetchAllThreats(
-    threatModelId: string,
-    pageSize = 100,
-    maxPages = 100,
-  ): Observable<Threat[]> {
-    let pageCount = 1; // counts the initial request
-    return this.getThreatsForThreatModel(threatModelId, { limit: pageSize, offset: 0 }).pipe(
-      expand(response => {
-        if (response.threats.length === 0) {
-          return EMPTY;
-        }
-        const nextOffset = (response.offset ?? 0) + response.threats.length;
-        if (response.total != null && nextOffset >= response.total) {
-          return EMPTY;
-        }
-        if (pageCount >= maxPages) {
-          return throwError(
-            () => new Error(`More than ${maxPages} pages of threats in ${threatModelId}`),
-          );
-        }
-        pageCount++;
-        return this.getThreatsForThreatModel(threatModelId, {
-          limit: pageSize,
-          offset: nextOffset,
-        });
-      }),
-      map(response => response.threats),
-      reduce((all: Threat[], page: Threat[]) => all.concat(page), []),
     );
   }
 
