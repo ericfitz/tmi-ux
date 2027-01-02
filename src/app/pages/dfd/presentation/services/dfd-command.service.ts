@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 
 import { LoggerService } from '../../../../core/services/logger.service';
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
-import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
+import { isAlreadyReported } from '@app/shared/utils/http-error.utils';
 import { AppNotificationService } from '../../application/services/app-notification.service';
 import { AppExportService } from '../../application/services/app-export.service';
 import { InfraX6GraphAdapter } from '../../infrastructure/adapters/infra-x6-graph.adapter';
@@ -86,7 +86,7 @@ export class DfdCommandService {
       },
       error: error => {
         this.logger.error('Failed to create threat', error);
-        if (isReportedByApiService(error)) return;
+        if (isAlreadyReported(error)) return;
         this.notificationService.showThreatError('saveFailed').subscribe();
       },
     });

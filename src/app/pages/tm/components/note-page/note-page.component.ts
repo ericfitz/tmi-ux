@@ -29,7 +29,7 @@ import {
   FEEDBACK_MATERIAL_IMPORTS,
 } from '@app/shared/imports';
 
-import { isReportedByApiService } from '@app/shared/utils/http-error.utils';
+import { isAlreadyReported } from '@app/shared/utils/http-error.utils';
 import { NotificationService } from '@app/shared/services/notification.service';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
@@ -357,7 +357,7 @@ export class NotePageComponent
         error: err => {
           this.isSaving = false;
           this.logger.error('Failed to save note', err);
-          if (isReportedByApiService(err)) return;
+          if (isAlreadyReported(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
             this.translocoService.translate('common.close'),

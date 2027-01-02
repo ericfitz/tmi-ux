@@ -1197,6 +1197,49 @@ describe('AppDfdOrchestrator', () => {
         expect(service.getState().hasUnsavedChanges).toBe(true);
       });
 
+      it.each([
+        [undefined, false, 1],
+        [0, false, 1],
+        [500, false, 1],
+        [401, false, 1],
+        [401, true, 0],
+        [409, false, 0],
+      ])(
+        'should report a failed manual save (status %s, already reported: %s) %s times (#1175)',
+        (errorStatus, alreadyReported, times) => {
+          const onFailed = vi.fn();
+          service.saveFailed$.subscribe(onFailed);
+          edit();
+          service.saveManually().subscribe();
+          // The manual save will store what the autosave could not
+          respond(0, { success: false, errorStatus, alreadyReported });
+          expect(onFailed).not.toHaveBeenCalled();
+
+          respond(1, { success: false, errorStatus, alreadyReported });
+          expect(onFailed).toHaveBeenCalledTimes(times);
+        },
+      );
+
+      it('should report a failed autosave only once its retry has failed too (#1175)', () => {
+        const onFailed = vi.fn();
+        service.saveFailed$.subscribe(onFailed);
+        edit();
+        respond(0, { success: false, errorStatus: 500 });
+        expect(onFailed).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(5000);
+        respond(1, { success: false, errorStatus: 500 });
+        expect(onFailed).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not report a failed save without unsaved changes (#1175)', () => {
+        const onFailed = vi.fn();
+        service.saveFailed$.subscribe(onFailed);
+        service.saveManuallyWithImage({ svg: 'thumbnail' }).subscribe();
+        respond(0, { success: false, errorStatus: 500 });
+        expect(onFailed).not.toHaveBeenCalled();
+      });
+
       it('should report, and not retry, a save refused for an active session (#1138)', () => {
         let refused = 0;
         service.saveRefused$.subscribe(() => refused++);

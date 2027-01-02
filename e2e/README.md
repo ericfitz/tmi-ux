@@ -4,9 +4,21 @@ Playwright-based integration tests for TMI-UX, running against a live local back
 
 ## Prerequisites
 
-Only the backend must be running:
+Only the backend must be running, on `http://localhost:30080` (or set `E2E_API_URL`). The
+simplest one is a throwaway bed in plain Docker containers, seeded and empty otherwise:
 
-1. **TMI backend** on `http://localhost:30080` (tmi-server NodePort; or set `E2E_API_URL`)
+```bash
+pnpm run e2e:bed up                          # start and seed it
+pnpm run e2e:bed down                        # remove it, with its data
+pnpm run e2e:bed run --project=workflows     # up, run these tests, down
+```
+
+It runs the newest local `tmi/tmi-server:vX.Y.Z` image (or the one in `BED_SERVER_TAG`) and leaves
+a Kubernetes dev stack alone, but needs port 30080 for itself. It has no NATS, workers or Timmy.
+There is one bed: a second `up` or `run` replaces it, also under a run in progress. Requirements
+are listed in `scripts/e2e-bed.sh`.
+
+For any other backend:
 
 The backend must have the `tmi` OAuth provider configured (auto-grants tokens without IdP interaction).
 
@@ -110,6 +122,7 @@ Users are selected via the `login_hint` parameter in the TMI OAuth provider dial
 ```
 e2e/
 ├── config/          # Environment configuration
+├── bed/             # Docker Compose file of the throwaway backend (scripts/e2e-bed.sh)
 ├── setup/           # Global setup (service availability check)
 ├── fixtures/        # Playwright test fixtures
 │   ├── test-fixtures.ts   # Page object + flow fixtures

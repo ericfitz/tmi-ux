@@ -24,11 +24,13 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       cellsLoaded$: new Subject(),
       saveRefused$: new Subject<void>(),
       saveConflict$: new Subject<void>(),
+      saveFailed$: new Subject<void>(),
       state$: new Subject(),
       selectionChanged$: new Subject(),
       historyChanged$: new Subject(),
     };
     const cdr = { detectChanges: vi.fn() };
+    const showRequestFailed = vi.fn();
     const leftActiveSession$ = new Subject<void>();
     const checkForExistingSession = vi.fn<() => Observable<object | null>>(() => of(null));
     const closed: Subject<{ confirmed: boolean } | undefined>[] = [];
@@ -54,6 +56,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       },
       appPersistenceCoordinator: { saveStatus$: new Subject() },
       notificationService: { showSaveRefused: () => of(undefined) },
+      requestErrors: { showRequestFailed },
       dialog,
       threatModelId: 'tm',
       dfdId: 'diagram',
@@ -95,8 +98,20 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       cdr,
       leftActiveSession$,
       checkForExistingSession,
+      showRequestFailed,
     };
   }
+
+  it('reports a failed save, also one that fails after the editor is left (#1175)', () => {
+    const { component, orchestrator, showRequestFailed } = setup();
+    component.ngOnDestroy();
+    orchestrator.saveFailed$.next();
+    expect(showRequestFailed).toHaveBeenCalledExactlyOnceWith(
+      'save',
+      'common.objectTypes.diagram',
+      expect.any(String),
+    );
+  });
 
   it('locks the editor and asks once', () => {
     const { component, orchestrator, dialog } = setup();

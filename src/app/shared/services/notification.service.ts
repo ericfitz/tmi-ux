@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TranslocoService } from '@jsverse/transloco';
 
 import { LoggerService } from '../../core/services/logger.service';
-import { extractHttpErrorMessage, isReportedByApiService } from '../utils/http-error.utils';
+import { extractHttpErrorMessage, isAlreadyReported } from '../utils/http-error.utils';
 
 /**
  * Configuration for save error notifications
@@ -37,8 +37,7 @@ export class NotificationService {
 
   /**
    * Log a failed request and tell the user what could not be saved, deleted or loaded.
-   * No message for 400 or 403: ApiService already answers those with a validation
-   * dialog and the unauthorized page.
+   * No message if the user already knows, see isAlreadyReported.
    * @param operation What the request was doing
    * @param itemKey Translation key of the noun naming what failed
    * @param logMessage Technical message for the log
@@ -51,7 +50,7 @@ export class NotificationService {
     error?: unknown,
   ): void {
     this.logger.error(logMessage, error);
-    if (isReportedByApiService(error)) {
+    if (isAlreadyReported(error)) {
       return;
     }
     this.snackBar.open(

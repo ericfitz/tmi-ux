@@ -605,6 +605,10 @@ export class AppNotificationService implements OnDestroy, ICollaborationNotifica
     );
   }
 
+  showExportFailed(): Observable<void> {
+    return this.showPreset('error', this._transloco.translate('mermaidViewer.exportFailed'));
+  }
+
   showDiagramLoadFailed(): Observable<void> {
     return this.showPreset('error', this._transloco.translate('notifications.diagramLoadFailed'), {
       duration: 10000,

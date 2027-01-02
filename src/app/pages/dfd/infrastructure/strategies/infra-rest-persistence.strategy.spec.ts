@@ -131,6 +131,20 @@ describe('InfraRestPersistenceStrategy', () => {
       expect(result).toMatchObject({ success: false, errorStatus: 409 });
     });
 
+    it.each([
+      [403, true],
+      [500, false],
+    ])('should tell whether the user already knows of a %s: %s', (status, alreadyReported) => {
+      mockThreatModelService.patchDiagramCells.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
+      const onResult = vi.fn();
+      strategy
+        .save({ diagramId: 'diagram-1', threatModelId: 'tm-1', data: { nodes: [], edges: [] } })
+        .subscribe(onResult);
+      expect(onResult).toHaveBeenCalledWith(expect.objectContaining({ alreadyReported }));
+    });
+
     it.each([{ imageData: undefined }, { imageData: { svg: '<svg/>' } }])(
       'should send ifMatch and return the new version with image $imageData',
       ({ imageData }) => {

@@ -177,12 +177,14 @@ test.describe.serial('DFD with two users', () => {
     await owner.editor.addActorButton().click();
     await expect.poll(async () => (await stored()).cells.length, { timeout: 20000 }).toBe(5);
 
-    await writer.editor.addTextBoxButton().click();
+    // Once: the conflict dialog may cover the button before a second click
     await writer.editor.addTextBoxButton().click();
     await expect(conflictDialog(writer)).toBeVisible({ timeout: 20000 });
     await conflictDialog(writer).getByRole('button', { name: 'Overwrite with mine' }).click();
 
-    await expect.poll(async () => (await stored()).cells.length, { timeout: 20000 }).toBe(6);
+    await expect.poll(labels, { timeout: 20000 }).toContain('Text');
+    // The writer's text box instead of the owner's actor
+    expect((await stored()).cells).toHaveLength(5);
   });
 
   test('live edits by both users are accepted, and the last label survives leaving', async () => {

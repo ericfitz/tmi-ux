@@ -19,6 +19,7 @@ import {
 import { AuthService } from '../services/auth.service';
 import { StepUpService } from '../services/step-up.service';
 import { isStepUpChallenge } from '../utils/step-up.utils';
+import { LeavingForSignInError } from '../../shared/utils/http-error.utils';
 import { environment } from '../../../environments/environment';
 import { AuthError } from '../models/auth.models';
 
@@ -135,8 +136,9 @@ export class JwtInterceptor implements HttpInterceptor {
    * Handle a step-up challenge (401 + insufficient_user_authentication).
    * Token refresh cannot satisfy a freshness challenge, so this branches
    * before the refresh path. Weak providers complete in-flight and the
-   * original request is retried once; strong providers redirect (the page
-   * unloads) or the user cancels — either way the original error propagates.
+   * original request is retried once. Strong providers redirect: the page
+   * unloads, so callers must not report anything. If the user cancels, the
+   * original error propagates.
    */
   private handleStepUpChallenge(
     request: HttpRequest<unknown>,
@@ -165,22 +167,29 @@ export class JwtInterceptor implements HttpInterceptor {
           const retryRequest = request.clone({
             context: new HttpContext().set(IS_STEPUP_RETRY, true),
           });
-          return next.handle(retryRequest).pipe(
-            catchError((error: HttpErrorResponse) =>
-              // Callers show nothing for a plain 401, because they rely on the sign-out
-              error.status === 401 && !isStepUpChallenge(error)
-                ? this._signOut(
-                    request,
-                    'unauthorized_after_step_up',
-                    'Authentication failed after step-up',
-                  )
-                : throwError(() => error),
-            ),
-          );
+          return next
+            .handle(retryRequest)
+            .pipe(
+              catchError((error: HttpErrorResponse) =>
+                error.status === 401 && !isStepUpChallenge(error)
+                  ? this._signOut(
+                      request,
+                      'unauthorized_after_step_up',
+                      'Authentication failed after step-up',
+                    )
+                  : throwError(() => error),
+              ),
+            );
         }
-        // 'redirecting': page is unloading; 'cancelled': user dismissed dialog.
-        // Either way, propagate the original challenge error.
-        return throwError(() => originalError);
+        return throwError(() =>
+          outcome === 'redirecting'
+            ? new LeavingForSignInError(
+                request.url,
+                'Leaving the page for a step-up sign-in',
+                originalError.headers,
+              )
+            : originalError,
+        );
       }),
     );
   }
@@ -235,7 +244,7 @@ export class JwtInterceptor implements HttpInterceptor {
     );
   }
 
-  /** Sign out. Callers get a 401, which tells them that the user already knows. */
+  /** Sign out. The error tells callers that the user already knows. */
   private _signOut(
     request: HttpRequest<unknown>,
     code: string,
@@ -243,15 +252,7 @@ export class JwtInterceptor implements HttpInterceptor {
   ): Observable<never> {
     this.authService.handleAuthError({ code, message, retryable: false });
     this.authService.logout();
-    return throwError(
-      () =>
-        new HttpErrorResponse({
-          status: 401,
-          statusText: 'Unauthorized',
-          url: request.url ?? undefined,
-          error: { message },
-        }),
-    );
+    return throwError(() => new LeavingForSignInError(request.url, message));
   }
 
   private handleError(error: HttpErrorResponse, _request: HttpRequest<unknown>): Observable<never> {

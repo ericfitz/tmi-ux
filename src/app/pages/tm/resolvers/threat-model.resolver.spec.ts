@@ -22,6 +22,7 @@ import { threatModelResolver } from './threat-model.resolver';
 import { ThreatModelService } from '../services/threat-model.service';
 import { ThreatModelAuthorizationService } from '../services/threat-model-authorization.service';
 import { LoggerService } from '../../../core/services/logger.service';
+import { LeavingForSignInError } from '../../../shared/utils/http-error.utils';
 import { NotificationService } from '../../../shared/services/notification.service';
 import type { ThreatModel, User } from '../models/threat-model.model';
 import { createTestUser } from '../../../../testing/mocks';
@@ -252,10 +253,11 @@ describe('threatModelResolver', () => {
       });
     }
 
-    it.each([401, 403])('leaves a %s to the handlers that already answer it', async status => {
-      mockThreatModelService.getThreatModelById.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status })),
-      );
+    it.each([
+      ['a 403', new HttpErrorResponse({ status: 403 })],
+      ['a sign-in', new LeavingForSignInError('/x', 'signed out')],
+    ])('leaves %s to the handlers that already answer it', async (_name, error) => {
+      mockThreatModelService.getThreatModelById.mockReturnValue(throwError(() => error));
 
       expect(await resolveWithError()).toEqual([]);
       expect(mockRouter.navigate).not.toHaveBeenCalled();

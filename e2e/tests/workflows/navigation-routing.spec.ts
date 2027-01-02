@@ -268,9 +268,12 @@ reviewerTest.describe('Admin Guard (Reviewer)', () => {
 userTest.describe('Reviewer Guard (User)', () => {
   userTest.setTimeout(60000);
 
-  userTest('/triage redirects user to landing page', async ({ userPage }) => {
+  userTest('/triage redirects to the landing page and says why', async ({ userPage }) => {
     await userPage.goto('/triage');
     await userPage.waitForURL(url => !url.pathname.startsWith('/triage'), { timeout: 10000 });
     expect(userPage.url()).toContain('/intake');
+    await expect(
+      userPage.getByText('You do not have permission to access this page.'),
+    ).toBeVisible();
   });
 });

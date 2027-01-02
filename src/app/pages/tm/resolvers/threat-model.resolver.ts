@@ -8,7 +8,7 @@ import { ThreatModelService } from '../services/threat-model.service';
 import { ThreatModelAuthorizationService } from '../services/threat-model-authorization.service';
 import { LoggerService } from '../../../core/services/logger.service';
 import { NotificationService } from '../../../shared/services/notification.service';
-import { isStepUpChallenge } from '../../../auth/utils/step-up.utils';
+import { LeavingForSignInError } from '../../../shared/utils/http-error.utils';
 
 /**
  * Resolver that loads threat model data before route activation
@@ -65,11 +65,10 @@ export const threatModelResolver: ResolveFn<ThreatModel | null> = (
       }),
     ),
     catchError((error: unknown) => {
-      // ApiService shows the "unauthorized" page on 403, and JwtInterceptor signs out on 401,
-      // unless the user canceled a step-up sign-in
+      // ApiService shows the "unauthorized" page on 403, and JwtInterceptor leaves for a sign-in
       if (
-        error instanceof HttpErrorResponse &&
-        (error.status === 403 || (error.status === 401 && !isStepUpChallenge(error)))
+        error instanceof LeavingForSignInError ||
+        (error instanceof HttpErrorResponse && error.status === 403)
       ) {
         logger.warn('Not allowed to load threat model', { threatModelId, status: error.status });
         return EMPTY;

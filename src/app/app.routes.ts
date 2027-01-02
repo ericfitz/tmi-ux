@@ -16,10 +16,9 @@
 
 import { Routes } from '@angular/router';
 
-import { adminGuard } from './auth/guards/admin.guard';
 import { authGuard } from './auth/guards/auth.guard';
 import { homeGuard } from './auth/guards/home.guard';
-import { reviewerGuard } from './auth/guards/reviewer.guard';
+import { adminGuard, reviewerGuard } from './auth/guards/role.guard';
 
 export const routes: Routes = [
   {

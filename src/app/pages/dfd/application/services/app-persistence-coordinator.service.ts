@@ -35,6 +35,8 @@ export interface SaveResult {
   readonly errorStatus?: number;
   /** The `error` code from a failed REST save's response body */
   readonly errorCode?: string;
+  /** Whether the user already knows of the failure, see isAlreadyReported */
+  readonly alreadyReported?: boolean;
   /** Version of the diagram after a successful save */
   readonly version?: number;
   readonly metadata?: Record<string, any>;

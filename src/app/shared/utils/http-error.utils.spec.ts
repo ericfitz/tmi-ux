@@ -13,7 +13,8 @@ import {
   extractHttpErrorMessage,
   extractHttpErrorDetails,
   getErrorMessage,
-  isReportedByApiService,
+  isAlreadyReported,
+  LeavingForSignInError,
 } from './http-error.utils';
 
 function makeErrorResponse(error: unknown, status = 400): HttpErrorResponse {
@@ -148,18 +149,19 @@ describe('http-error.utils', () => {
     });
   });
 
-  describe('isReportedByApiService', () => {
-    const stepUp = { error: 'insufficient_user_authentication' };
-
+  describe('isAlreadyReported', () => {
     it.each([
-      [400, undefined, true],
-      [401, undefined, true],
-      [401, stepUp, false],
-      [403, undefined, true],
-      [404, undefined, false],
-      [500, undefined, false],
-    ])('for a %s with body %o: %s', (status, error, expected) => {
-      expect(isReportedByApiService(new HttpErrorResponse({ status, error }))).toBe(expected);
+      [400, true],
+      [401, false],
+      [403, true],
+      [404, false],
+      [500, false],
+    ])('for a %s: %s', (status, expected) => {
+      expect(isAlreadyReported(new HttpErrorResponse({ status }))).toBe(expected);
+    });
+
+    it('for a 401 that made the interceptor leave for a sign-in: true (#1175)', () => {
+      expect(isAlreadyReported(new LeavingForSignInError('/x', 'signed out'))).toBe(true);
     });
   });
 

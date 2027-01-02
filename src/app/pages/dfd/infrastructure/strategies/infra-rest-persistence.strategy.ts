@@ -8,6 +8,7 @@ import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 
+import { isAlreadyReported } from '../../../../shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { AppDiagramService } from '../../application/services/app-diagram.service';
 import { ThreatModelService } from '../../../tm/services/threat-model.service';
@@ -111,6 +112,7 @@ export class InfraRestPersistenceStrategy {
           error: errorMessage,
           errorStatus: httpError?.status,
           errorCode: typeof errorCode === 'string' ? errorCode : undefined,
+          alreadyReported: isAlreadyReported(error),
         });
       }),
     );

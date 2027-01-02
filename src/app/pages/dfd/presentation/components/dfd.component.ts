@@ -56,7 +56,7 @@ import {
 import { Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
-import { isReportedByApiService } from '../../../../shared/utils/http-error.utils';
+import { isAlreadyReported } from '../../../../shared/utils/http-error.utils';
 import { AuthService } from '../../../../auth/services/auth.service';
 import {
   COMMON_IMPORTS,
@@ -699,8 +699,15 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     this._subscriptions.add(
       this.appDfdOrchestrator.saveRefused$.subscribe(() => this._handleSaveRefused()),
     );
-    // Not in _subscriptions: the save made on leaving can be refused after ngOnDestroy
+    // Not in _subscriptions: the save made on leaving can fail after ngOnDestroy
     this.appDfdOrchestrator.saveConflict$.subscribe(() => this._handleSaveConflict());
+    this.appDfdOrchestrator.saveFailed$.subscribe(() =>
+      this.requestErrors.showRequestFailed(
+        'save',
+        'common.objectTypes.diagram',
+        'The diagram was not saved',
+      ),
+    );
 
     // Subscribe to collaboration state changes to initialize services when collaboration starts
     this._subscriptions.add(
@@ -1558,6 +1565,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: error => {
         this.logger.error('Error exporting diagram', { error, format });
+        this.notificationService.showExportFailed().subscribe();
       },
     });
   }
@@ -1659,7 +1667,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private _showThreatEditorNotOpened(error: unknown): void {
-    if (isReportedByApiService(error)) return;
+    if (isAlreadyReported(error)) return;
     this.notificationService.showThreatError('openFailed').subscribe();
   }
 
