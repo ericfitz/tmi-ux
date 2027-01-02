@@ -32,6 +32,9 @@ would be asked anyway.
   in the API, so their last save still wins.
 - The client's own single-field saves raise the version. `versionAfterSave` follows only a step of
   one, so a save by someone else in between still counts as a conflict.
+- A version-checked threat model PATCH (permissions) is not retried automatically (human decision,
+  2027-01-01, #1171): if only the answer was lost, the retry would conflict with the user's own
+  save. Single-field saves, sent with `If-Match: *`, are still retried.
 - Draft saves of a survey run one at a time; otherwise a second autosave could conflict with the
   first.
 - The version after a save comes from the `ETag` (`SavedVersionInterceptor`), because the body of a
