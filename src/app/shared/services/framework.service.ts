@@ -37,11 +37,7 @@ export class FrameworkService {
       map(frameworks => {
         return frameworks.map(framework => this._convertToFrameworkModel(framework));
       }),
-      // Not an HttpErrorResponse: nothing else reports a 400 or 403 for a static file, see
-      // isAlreadyReported
-      catchError((error: unknown) =>
-        throwError(() => new Error(getErrorMessage(error), { cause: error })),
-      ),
+      catchError(this._rethrowUnreported),
     );
   }
 
@@ -60,8 +56,16 @@ export class FrameworkService {
         this.logger.info('Successfully loaded framework', { frameworkName });
         return this._convertToFrameworkModel(framework);
       }),
+      catchError(this._rethrowUnreported),
     );
   }
+
+  /**
+   * Rethrow as something other than an HttpErrorResponse: nothing else reports a 400 or 403
+   * for a static file, see isAlreadyReported.
+   */
+  private readonly _rethrowUnreported = (error: unknown): Observable<never> =>
+    throwError(() => new Error(getErrorMessage(error), { cause: error }));
 
   /**
    * Convert Framework JSON structure to FrameworkModel

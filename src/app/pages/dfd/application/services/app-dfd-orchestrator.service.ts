@@ -1702,13 +1702,12 @@ export class AppDfdOrchestrator implements OnDestroy {
   }
 
   /**
-   * Retry a failed autosave once, unless the server refused it, a newer save is waiting or
-   * the editor has closed.
+   * Retry a failed autosave once, unless the server refused it or a newer save is waiting.
    * @returns Whether it will be retried
    */
   private _scheduleAutoSaveRetry(save: QueuedSave, { errorStatus }: SaveResult): boolean {
     const refused = errorStatus !== undefined && errorStatus >= 400 && errorStatus < 500;
-    if (!save.retryOnFailure || this._pendingSave || refused || this._destroyed) {
+    if (!save.retryOnFailure || this._pendingSave || refused) {
       return false;
     }
 

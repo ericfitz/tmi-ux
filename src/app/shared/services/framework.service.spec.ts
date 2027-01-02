@@ -9,7 +9,7 @@ import '@angular/compiler';
 import { vi, expect, beforeEach, describe, it } from 'vitest';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { partialMock } from '@testing/partial-mock';
-import { of, throwError, lastValueFrom } from 'rxjs';
+import { Observable, of, throwError, lastValueFrom } from 'rxjs';
 import { FrameworkService } from './framework.service';
 import { Framework } from '../models/framework.model';
 import { isAlreadyReported } from '../utils/http-error.utils';
@@ -236,16 +236,20 @@ describe('FrameworkService', () => {
       await expect(lastValueFrom(service.loadAllFrameworks())).rejects.toThrow('Network error');
     });
 
-    it('should not look like an API answer that is already reported (#1178)', async () => {
-      mockHttp.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    it.each<[string, () => Observable<unknown>]>([
+      ['loadAllFrameworks', () => service.loadAllFrameworks()],
+      ['loadFramework', () => service.loadFramework('STRIDE')],
+    ])(
+      '%s should not fail like an API answer that is already reported (#1178)',
+      async (_, load) => {
+        mockHttp.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
 
-      const error: unknown = await lastValueFrom(service.loadAllFrameworks()).catch(
-        (e: unknown) => e,
-      );
+        const error: unknown = await lastValueFrom(load()).catch((e: unknown) => e);
 
-      expect(error).toBeInstanceOf(Error);
-      expect(isAlreadyReported(error)).toBe(false);
-    });
+        expect(error).toBeInstanceOf(Error);
+        expect(isAlreadyReported(error)).toBe(false);
+      },
+    );
 
     it('should handle HTTP errors when loading single framework', async () => {
       mockHttp.get.mockReturnValue(throwError(() => new Error('File not found')));

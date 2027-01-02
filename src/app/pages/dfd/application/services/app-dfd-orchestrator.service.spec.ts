@@ -1253,15 +1253,6 @@ describe('AppDfdOrchestrator', () => {
         expect(responses).toHaveLength(2);
       });
 
-      it('should report a failed autosave at once when the editor has closed (#1178)', () => {
-        const onFailed = vi.fn();
-        service.saveFailed$.subscribe(onFailed);
-        service.ngOnDestroy();
-        edit();
-        respond(0, { success: false, errorStatus: 500 });
-        expect(onFailed).toHaveBeenCalledTimes(1);
-      });
-
       it('should report, and not retry, a save refused for an active session (#1138)', () => {
         let refused = 0;
         service.saveRefused$.subscribe(() => refused++);
