@@ -25,13 +25,14 @@ import {
   UrlDropZoneDirective,
 } from '@app/shared/imports';
 
-import { isAlreadyReported, LoadLatestError } from '@app/shared/utils/http-error.utils';
+import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
 import { ThreatModelAuthorizationService } from '../../services/threat-model-authorization.service';
 import { CellDataExtractionService } from '../../../../shared/services/cell-data-extraction.service';
 import { FrameworkService } from '../../../../shared/services/framework.service';
+import { NotificationService } from '../../../../shared/services/notification.service';
 import {
   CVSSScore,
   Metadata,
@@ -211,6 +212,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
     private frameworkService: FrameworkService,
     private addonService: AddonService,
     private cweService: CweService,
+    private notificationService: NotificationService,
     @Optional() destroyRef?: DestroyRef,
   ) {
     this.destroyRef = destroyRef ?? null;
@@ -262,11 +264,11 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
     this.threat = this.threatModel.threats?.find(t => t.id === this.threatId) || null;
 
     if (!this.threat) {
-      this.logger.warn('Threat not found', {
-        threatModelId: this.threatModelId,
-        threatId: this.threatId,
-      });
-      this.showLoadFailed('common.objectTypes.threat');
+      this.notificationService.showRequestFailed(
+        'load',
+        'common.objectTypes.threat',
+        'Threat not found in the threat model',
+      );
       void this.router.navigate(['/tm', this.threatModelId]);
       return;
     }
@@ -346,9 +348,12 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.loadThreat();
         },
         error: (err: unknown) => {
-          this.logger.error('Failed to load frameworks', err);
-          // Without the error: nothing else reports a 400 or 403 for a static file
-          this.showLoadFailed('createThreatModel.framework');
+          this.notificationService.showRequestFailed(
+            'load',
+            'createThreatModel.framework',
+            'Failed to load frameworks',
+            err,
+          );
           // Initialize with defaults even if frameworks fail to load
           this.initializeDropdownOptions();
           this.populateForm();
@@ -536,12 +541,16 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         },
         error: (err: unknown) => {
           this.isLoadingCells = false;
-          this.logger.error('Failed to load diagram cells', err);
           this.loadedDiagram = null;
           this.cellOptions = [notAssociatedOption];
           this.selectedDiagramHasNoCells = false;
           this.keepSelectedCellListed();
-          this.showLoadFailed('common.objectTypes.diagram', err);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.diagram',
+            'Failed to load diagram cells',
+            err,
+          );
         },
       });
   }
@@ -693,13 +702,12 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         },
         error: err => {
           this.isSaving = false;
-          this.logger.error('Failed to save threat', err);
           if (err instanceof LoadLatestError) this.loadThreat();
-          if (isAlreadyReported(err)) return;
-          this.snackBar.open(
-            this.translocoService.translate('common.saveFailed'),
-            this.translocoService.translate('common.close'),
-            { duration: 5000 },
+          this.notificationService.showRequestFailed(
+            'save',
+            'common.objectTypes.threat',
+            'Failed to save threat',
+            err,
           );
         },
       });
@@ -725,11 +733,15 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.setThreatLoaded(true);
         },
         error: (err: unknown) => {
-          this.logger.error('Failed to load the stored threat', err);
           // After a conflict the form still holds the old version; its next save asks again
           this.setThreatLoaded(loadedBefore);
           this.threatLoadFailed = !loadedBefore;
-          this.showLoadFailed('common.objectTypes.threat', err);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.threat',
+            'Failed to load the stored threat',
+            err,
+          );
         },
       });
   }
@@ -737,17 +749,6 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
   private setThreatLoaded(loaded: boolean): void {
     this.threatLoaded = loaded;
     this.updateFormEditability();
-  }
-
-  private showLoadFailed(itemKey: string, error?: unknown): void {
-    if (isAlreadyReported(error)) return;
-    this.snackBar.open(
-      this.translocoService.translate('common.requestFailed.load', {
-        item: this.translocoService.translate<string>(itemKey),
-      }),
-      this.translocoService.translate('common.close'),
-      { duration: 5000 },
-    );
   }
 
   private buildThreatData(): Partial<ApiThreatInput> {
@@ -821,12 +822,11 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
               this.navigateBack();
             },
             error: err => {
-              this.logger.error('Failed to delete threat', err);
-              if (isAlreadyReported(err)) return;
-              this.snackBar.open(
-                this.translocoService.translate('common.deleteFailed') || 'Delete failed',
-                this.translocoService.translate('common.close') || 'Close',
-                { duration: 5000 },
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.threat',
+                'Failed to delete threat',
+                err,
               );
             },
           });
@@ -867,12 +867,11 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
               this.threat.metadata = updated ?? result;
             },
             error: (err: unknown) => {
-              this.logger.error('Failed to update threat metadata', err);
-              if (isAlreadyReported(err)) return;
-              this.snackBar.open(
-                this.translocoService.translate('common.saveFailed'),
-                this.translocoService.translate('common.close'),
-                { duration: 3000 },
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.metadata',
+                'Failed to update threat metadata',
+                err,
               );
             },
           });
@@ -1176,9 +1175,13 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           );
         },
         error: error => {
-          this.logger.error('Failed to load addons', error);
           this.addonsForThreat = [];
-          this.showLoadFailed('common.addons', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.addons',
+            'Failed to load addons',
+            error,
+          );
         },
       });
   }

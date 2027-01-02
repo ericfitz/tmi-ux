@@ -29,6 +29,7 @@ import {
   AddAddonDialogData,
 } from './add-addon-dialog/add-addon-dialog.component';
 import { navigateFromAdminPage } from '../shared/admin-navigation.util';
+import { NotificationService } from '@app/shared/services/notification.service';
 import { PaginatorIntlService } from '@app/shared/services/paginator-intl.service';
 import {
   DEFAULT_PAGE_SIZE,
@@ -90,6 +91,7 @@ export class AdminAddonsComponent implements OnInit {
     private logger: LoggerService,
     private transloco: TranslocoService,
     private authService: AuthService,
+    private notificationService: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -133,8 +135,13 @@ export class AdminAddonsComponent implements OnInit {
           });
         },
         error: error => {
-          this.logger.error('Failed to load addons', error);
           this.loading = false;
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.addons',
+            'Failed to load addons',
+            error,
+          );
         },
       });
   }
@@ -234,7 +241,12 @@ export class AdminAddonsComponent implements OnInit {
             this.updateUrl();
           },
           error: error => {
-            this.logger.error('Failed to delete addon', error);
+            this.notificationService.showRequestFailed(
+              'delete',
+              'common.addons',
+              'Failed to delete addon',
+              error,
+            );
           },
         });
     }

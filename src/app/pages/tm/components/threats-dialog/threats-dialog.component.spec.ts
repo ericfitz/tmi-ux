@@ -19,6 +19,7 @@ describe('ThreatsDialogComponent', () => {
   let mockFrameworkService: Record<string, ReturnType<typeof vi.fn>>;
   let mockTransloco: TranslocoService;
   let showMessage: ReturnType<typeof vi.fn>;
+  let showRequestFailed: ReturnType<typeof vi.fn>;
 
   function makeThreat(id: string, overrides: Partial<Threat> = {}): Threat {
     return {
@@ -43,6 +44,7 @@ describe('ThreatsDialogComponent', () => {
       mockFrameworkService as never,
       mockTransloco,
       { open: showMessage } as never,
+      { showRequestFailed } as never,
     );
     component.ngOnInit();
     return component;
@@ -59,6 +61,7 @@ describe('ThreatsDialogComponent', () => {
     };
     mockDialog = { open: vi.fn() };
     showMessage = vi.fn();
+    showRequestFailed = vi.fn();
     mockThreatModelService = { getThreatModelById: vi.fn(), updateThreat: vi.fn() };
     mockFrameworkService = { loadAllFrameworks: vi.fn() };
     mockTransloco = {
@@ -192,6 +195,23 @@ describe('ThreatsDialogComponent', () => {
       build({ threats: [threat], threatModelId: 'tm-1' }).editThreat(threat);
 
       expect(showMessage).toHaveBeenCalledWith(message, 'common.close', { duration: 5000 });
+    });
+
+    it('tells the user when the frameworks do not load, and opens the editor (#1178)', () => {
+      const error = new Error('boom');
+      mockFrameworkService['loadAllFrameworks'].mockReturnValue(throwError(() => error));
+      mockDialog.open.mockReturnValue({ afterClosed: () => of(null) });
+      const threat = makeThreat('t1');
+
+      build({ threats: [threat], threatModelId: 'tm-1' }).editThreat(threat);
+
+      expect(showRequestFailed).toHaveBeenCalledWith(
+        'load',
+        'createThreatModel.framework',
+        expect.any(String),
+        error,
+      );
+      expect(mockDialog.open).toHaveBeenCalledTimes(1);
     });
 
     it('sends the stored metadata, not the empty list copy, when saving an edit', () => {

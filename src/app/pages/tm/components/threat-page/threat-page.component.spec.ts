@@ -18,6 +18,9 @@ import {
 } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
 import { HttpErrorResponse } from '@angular/common/http';
+import type { MatSnackBar } from '@angular/material/snack-bar';
+import type { TranslocoService } from '@jsverse/transloco';
+import { NotificationService } from '@app/shared/services/notification.service';
 import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 // Mock interfaces
@@ -227,6 +230,12 @@ describe('ThreatPageComponent', () => {
       partialMock<Deps[11]>(frameworkService),
       partialMock<Deps[12]>(addonService),
       partialMock<Deps[13]>(cweService),
+      // The real one, because which failures it leaves out is under test
+      new NotificationService(
+        partialMock<MatSnackBar>(snackBar),
+        loggerService,
+        partialMock<TranslocoService>(translocoService),
+      ),
     );
   });
 
@@ -499,10 +508,7 @@ describe('ThreatPageComponent', () => {
     const shown = (): unknown[] => snackBar.open.mock.calls.map(call => call[0] as unknown);
 
     it('tells the user when frameworks or addons do not load', () => {
-      // A static file: nothing else reports its 403
-      frameworkService.loadAllFrameworks.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 403 })),
-      );
+      frameworkService.loadAllFrameworks.mockReturnValue(throwError(() => new Error('boom')));
       component.ngOnInit();
       expect(shown()).toEqual(['common.requestFailed.load']);
 
@@ -516,7 +522,7 @@ describe('ThreatPageComponent', () => {
     it.each([
       [400, []],
       [403, []],
-      [500, ['common.deleteFailed', 'common.saveFailed']],
+      [500, ['common.requestFailed.delete', 'common.requestFailed.save']],
     ])('reports a failed delete and metadata save on a %s once', (status, messages) => {
       component.ngOnInit();
       component.canEdit = true;

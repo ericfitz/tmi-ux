@@ -29,7 +29,6 @@ import {
   FEEDBACK_MATERIAL_IMPORTS,
 } from '@app/shared/imports';
 
-import { isAlreadyReported } from '@app/shared/utils/http-error.utils';
 import { NotificationService } from '@app/shared/services/notification.service';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
@@ -356,12 +355,11 @@ export class NotePageComponent
         },
         error: err => {
           this.isSaving = false;
-          this.logger.error('Failed to save note', err);
-          if (isAlreadyReported(err)) return;
-          this.snackBar.open(
-            this.translocoService.translate('common.saveFailed'),
-            this.translocoService.translate('common.close'),
-            { duration: 5000 },
+          this.notificationService.showRequestFailed(
+            'save',
+            'common.objectTypes.note',
+            'Failed to save note',
+            err,
           );
         },
       });
@@ -402,11 +400,11 @@ export class NotePageComponent
               this.navigateBack();
             },
             error: err => {
-              this.logger.error('Failed to delete note', err);
-              this.snackBar.open(
-                this.translocoService.translate('common.deleteFailed') || 'Delete failed',
-                this.translocoService.translate('common.close') || 'Close',
-                { duration: 5000 },
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.note',
+                'Failed to delete note',
+                err,
               );
             },
           });
@@ -446,11 +444,11 @@ export class NotePageComponent
               if (this.note) this.note.metadata = updated ?? result;
             },
             error: (err: unknown) => {
-              this.logger.error('Failed to update note metadata', err);
-              this.snackBar.open(
-                this.translocoService.translate('common.saveFailed'),
-                this.translocoService.translate('common.close'),
-                { duration: 3000 },
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.metadata',
+                'Failed to update note metadata',
+                err,
               );
             },
           });
@@ -471,8 +469,13 @@ export class NotePageComponent
           );
         },
         error: error => {
-          this.logger.error('Failed to load addons', error);
           this.addonsForNote = [];
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.addons',
+            'Failed to load addons',
+            error,
+          );
         },
       });
   }

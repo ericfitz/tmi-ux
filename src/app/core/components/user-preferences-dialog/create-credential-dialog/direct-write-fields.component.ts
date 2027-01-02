@@ -11,7 +11,7 @@ import { FormGroup } from '@angular/forms';
 import { TranslocoModule } from '@jsverse/transloco';
 import { COMMON_IMPORTS, FORM_MATERIAL_IMPORTS } from '@app/shared/imports';
 import { AddonService } from '@app/core/services/addon.service';
-import { LoggerService } from '@app/core/services/logger.service';
+import { NotificationService } from '@app/shared/services/notification.service';
 import { Addon } from '@app/types/addon.types';
 
 /** Form controls the host dialog must declare for {@link DirectWriteFieldsComponent}. */
@@ -104,7 +104,7 @@ export class DirectWriteFieldsComponent implements OnInit {
 
   constructor(
     private addonService: AddonService,
-    private logger: LoggerService,
+    private notificationService: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -131,7 +131,12 @@ export class DirectWriteFieldsComponent implements OnInit {
         next: response => (this.addons = response.addons ?? []),
         error: (error: unknown) => {
           this.addonsLoaded = false;
-          this.logger.error('Failed to load addons for direct-write link', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.addons',
+            'Failed to load addons for direct-write link',
+            error,
+          );
         },
       });
   }
