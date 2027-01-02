@@ -22,7 +22,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       overwriteStoredDiagram: vi.fn<() => Observable<boolean>>(() => of(true)),
       saveProperties: vi.fn(() => of({ name: 'New' })),
       cellsLoaded$: new Subject(),
-      saveRefused$: new Subject(),
+      saveRefused$: new Subject<void>(),
       saveConflict$: new Subject<void>(),
       state$: new Subject(),
       selectionChanged$: new Subject(),
@@ -30,6 +30,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
     };
     const cdr = { detectChanges: vi.fn() };
     const leftActiveSession$ = new Subject<void>();
+    const checkForExistingSession = vi.fn<() => Observable<object | null>>(() => of(null));
     const closed: Subject<{ confirmed: boolean } | undefined>[] = [];
     const dialog = {
       open: vi.fn(
@@ -49,9 +50,10 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
         isCollaborating$: new Subject(),
         leavingSession$: new Subject<void>(),
         leftActiveSession$,
-        checkForExistingSession: () => of(null),
+        checkForExistingSession,
       },
       appPersistenceCoordinator: { saveStatus$: new Subject() },
+      notificationService: { showSaveRefused: () => of(undefined) },
       dialog,
       threatModelId: 'tm',
       dfdId: 'diagram',
@@ -92,6 +94,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       message,
       cdr,
       leftActiveSession$,
+      checkForExistingSession,
     };
   }
 
@@ -206,6 +209,53 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
     expect(dialog.open).toHaveBeenCalledTimes(1);
     orchestrator.saveConflict$.next();
     expect(dialog.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again, keeping the canvas, when it cannot overwrite during a session (#1171)', () => {
+    vi.useFakeTimers();
+    try {
+      const { component, orchestrator, dialog, answer, message, checkForExistingSession } = setup();
+      checkForExistingSession.mockReturnValue(of({}));
+
+      orchestrator.saveConflict$.next();
+      orchestrator.saveRefused$.next();
+      answer({ confirmed: true });
+      checkForExistingSession.mockReturnValue(of(null));
+      vi.advanceTimersByTime(0);
+
+      expect(dialog.open).toHaveBeenCalledTimes(2);
+      expect(message()).toBe('editor.saveConflict.overwriteFailed');
+      expect(orchestrator.overwriteStoredDiagram).not.toHaveBeenCalled();
+      expect(orchestrator.reload).not.toHaveBeenCalled();
+
+      answer({ confirmed: true });
+      expect(orchestrator.overwriteStoredDiagram).toHaveBeenCalledTimes(1);
+      expect(component.isReadOnlyMode).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks again, keeping the canvas, when a session refuses the overwrite (#1171)', () => {
+    vi.useFakeTimers();
+    try {
+      const { component, orchestrator, dialog, answer, message } = setup();
+      orchestrator.overwriteStoredDiagram.mockImplementation(() => {
+        orchestrator.saveRefused$.next();
+        return of(false);
+      });
+
+      orchestrator.saveConflict$.next();
+      answer({ confirmed: true });
+      vi.advanceTimersByTime(0);
+
+      expect(dialog.open).toHaveBeenCalledTimes(2);
+      expect(message()).toBe('editor.saveConflict.overwriteFailed');
+      expect(orchestrator.reload).not.toHaveBeenCalled();
+      expect(component.isReadOnlyMode).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('after the editor is left', () => {
