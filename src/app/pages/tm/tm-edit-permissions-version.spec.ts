@@ -23,6 +23,7 @@ describe('TmEditComponent permissions version check', () => {
     component = Object.assign(Object.create(TmEditComponent.prototype), {
       threatModel: { id: 'tm-1', version: 5, authorization: [], owner: {} },
       canEdit: true,
+      _ownVersions: new Set<number>(),
       _subscriptions: new Subscription(),
       cdr: { detectChanges: vi.fn() },
       logger: { info: vi.fn(), debugComponent: vi.fn() },
@@ -56,6 +57,14 @@ describe('TmEditComponent permissions version check', () => {
 
     saveProject(8);
     expect(component.threatModel?.version).toBe(6);
+  });
+
+  it('counts its own saves that are answered out of order (#1171)', () => {
+    saveProject(7);
+    expect(component.threatModel?.version).toBe(5);
+
+    saveProject(6);
+    expect(component.threatModel?.version).toBe(7);
   });
 
   it('shows the stored permissions when the user wants the version that someone else saved', () => {

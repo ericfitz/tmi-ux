@@ -122,6 +122,7 @@ describe('DfdComponent outside a session that may still be running (#1138)', () 
       disableAutoSave: vi.fn(),
       enableAutoSave: vi.fn(),
       reload: vi.fn(() => of(true)),
+      whenSettled: () => of(true),
       cellsLoaded$: new Subject(),
       saveRefused$: new Subject<void>(),
       saveConflict$: new Subject(),

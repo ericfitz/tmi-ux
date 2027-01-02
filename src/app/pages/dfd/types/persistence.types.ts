@@ -78,7 +78,6 @@ export type SaveAction =
 export interface LoadOperation {
   readonly diagramId: string;
   readonly threatModelId: string;
-  readonly forceRefresh?: boolean;
   readonly includeHistory?: boolean;
 }
 

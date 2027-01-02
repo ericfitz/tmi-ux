@@ -18,7 +18,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       updateDiagramMetadata: vi.fn(),
       reload: vi.fn<() => Observable<boolean>>(() => of(true)),
       whenSettled: vi.fn<() => Observable<boolean>>(() => of(false)),
-      keepThumbnailForOverwrite: vi.fn(),
+      keepThumbnailForOverwrite: vi.fn<(capture: () => Promise<string | null>) => void>(),
       overwriteStoredDiagram: vi.fn<() => Observable<boolean>>(() => of(true)),
       saveProperties: vi.fn(() => of({ name: 'New' })),
       cellsLoaded$: new Subject(),
@@ -60,6 +60,7 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       _sessionWatch: null,
       _loadProblem: null,
       _saveConflict: null,
+      _checkboxSaves: new Map(),
       _destroy$: new Subject<void>(),
       _subscriptions: new Subscription(),
       setupContextMenuHandlers: vi.fn(),
@@ -137,6 +138,24 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
 
       expect(orchestrator.reload).not.toHaveBeenCalled();
       expect(component.isReadOnlyMode).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the canvas when a save under way ends in a conflict after the session (#1171)', () => {
+    vi.useFakeTimers();
+    try {
+      const { orchestrator, leftActiveSession$ } = setup();
+      const settled$ = new Subject<boolean>();
+      orchestrator.whenSettled.mockReturnValue(settled$);
+
+      leftActiveSession$.next();
+      vi.advanceTimersByTime(0);
+      orchestrator.saveConflict$.next();
+      settled$.next(false);
+
+      expect(orchestrator.reload).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -243,8 +262,8 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       component.ngOnDestroy();
 
       expect(cancelLabel()).toBe('editor.saveConflict.discard');
-      await Promise.resolve();
-      expect(orchestrator.keepThumbnailForOverwrite).toHaveBeenCalledWith('thumbnail');
+      const capture = orchestrator.keepThumbnailForOverwrite.mock.calls[0][0];
+      expect(await capture()).toBe('thumbnail');
     });
   });
 
@@ -255,6 +274,28 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
 
     expect(orchestrator.saveProperties).toHaveBeenCalledWith({ name: 'New' });
     expect(component.diagramName).toBe('New');
+  });
+
+  it.each([
+    ['answered', (save$: Subject<object>) => save$.next({ include_in_report: false })],
+    ['refused', (save$: Subject<object>) => save$.error({ status: 409 })],
+  ])('ignores the save of a checkbox toggled again before it is %s (#1171)', (_, respond) => {
+    const { component, orchestrator } = setup();
+    const first$ = new Subject<{ name: string }>();
+    orchestrator.saveProperties
+      .mockReturnValueOnce(first$)
+      .mockReturnValueOnce(new Subject<{ name: string }>())
+      .mockReturnValueOnce(new Subject<{ name: string }>());
+    Object.assign(component, { includeInReport: true, _handleMetadataSaveError: vi.fn() });
+
+    component.onIncludeInReportChange({ checked: false });
+    component.onIncludeInReportChange({ checked: true });
+    component.onIncludeInReportChange({ checked: false });
+    orchestrator.updateDiagramMetadata.mockClear();
+    respond(first$ as Subject<object>);
+
+    expect(component.includeInReport).toBe(false);
+    expect(orchestrator.updateDiagramMetadata).not.toHaveBeenCalled();
   });
 
   it('keeps a checkbox as set while its save waits', () => {

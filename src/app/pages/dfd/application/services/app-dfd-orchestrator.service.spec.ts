@@ -819,7 +819,8 @@ describe('AppDfdOrchestrator', () => {
       });
     });
 
-    it('should load diagram', () => {
+    it('should load diagram, also over unsaved changes', () => {
+      service['_hasUnsavedChanges'] = true;
       const loadResult: LoadResult = {
         success: true,
         diagramId: 'test-diagram',
@@ -839,46 +840,6 @@ describe('AppDfdOrchestrator', () => {
             const state = service.getState();
             expect(state.hasUnsavedChanges).toBe(false);
             expect(state.lastSaved).not.toBeNull();
-            resolve();
-          },
-          error: reject,
-        });
-      });
-    });
-
-    it('should prevent loading when unsaved changes exist', () => {
-      // Simulate unsaved changes
-      service['_hasUnsavedChanges'] = true;
-
-      return new Promise<void>((resolve, reject) => {
-        service.loadDiagram(false).subscribe({
-          next: () => reject(new Error('Should have prevented load')),
-          error: error => {
-            expect(error.message).toContain('Unsaved changes exist');
-            resolve();
-          },
-        });
-      });
-    });
-
-    it('should force load when requested', () => {
-      // Simulate unsaved changes
-      service['_hasUnsavedChanges'] = true;
-
-      const loadResult: LoadResult = {
-        success: true,
-        diagramId: 'test-diagram',
-        data: { cells: [] },
-        source: 'api',
-        timestamp: Date.now(),
-      };
-
-      mockPersistenceCoordinator.load.mockReturnValue(of(loadResult));
-
-      return new Promise<void>((resolve, reject) => {
-        service.loadDiagram(true).subscribe({
-          next: (result: LoadResult) => {
-            expect(result.success).toBe(true);
             resolve();
           },
           error: reject,
@@ -1146,7 +1107,7 @@ describe('AppDfdOrchestrator', () => {
         service.saveManually().subscribe();
         mockPersistenceCoordinator.load.mockClear();
 
-        service.loadDiagram(true).subscribe();
+        service.loadDiagram().subscribe();
         respond(0, { success: true });
         expect(mockPersistenceCoordinator.load).not.toHaveBeenCalled();
 
@@ -1283,7 +1244,7 @@ describe('AppDfdOrchestrator', () => {
       // A late retry could overwrite newer work, or the saved position could be mid-drag
       it.each<[string, () => void]>([
         ['a session started', () => mockCollaborationService.isCollaborating.mockReturnValue(true)],
-        ['the diagram was reloaded', () => service.loadDiagram(true).subscribe()],
+        ['the diagram was reloaded', () => service.loadDiagram().subscribe()],
         ['the editor closed', () => service.ngOnDestroy()],
         ['a drag is under way', () => (mockAppHistoryService.isGestureActive = true)],
       ])('should drop the retry when %s', (_case, change) => {
@@ -1315,7 +1276,7 @@ describe('AppDfdOrchestrator', () => {
         mockPersistenceCoordinator.load.mockReturnValue(
           of({ success: true, data: { cells: [], version } }),
         );
-        await firstValueFrom(service.loadDiagram(true));
+        await firstValueFrom(service.loadDiagram());
       };
       const conflict = { success: false, errorStatus: 409, errorCode: 'version_mismatch' };
 
@@ -1545,20 +1506,44 @@ describe('AppDfdOrchestrator', () => {
         expect(mockAppDiagramResyncService.triggerResync).not.toHaveBeenCalled();
       });
 
-      it('retries a failed overwrite with any version', () => {
+      it('retries a failed overwrite with any version', async () => {
         vi.useFakeTimers();
         try {
           edit();
           respond(0, conflict);
           service.setReadOnlyMode(false);
-          service.keepThumbnailForOverwrite('thumbnail');
+          service.keepThumbnailForOverwrite(() => Promise.resolve('thumbnail'));
           service.overwriteStoredDiagram().subscribe();
+          await vi.advanceTimersByTimeAsync(0);
           respond(1, { success: false, errorStatus: 0 });
           vi.advanceTimersByTime(5000);
 
           expect(saves).toHaveLength(3);
           expect(sent(2).ifMatch).toBe('*');
           expect(sent(2).imageData).toEqual({ svg: 'thumbnail' });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('overwrites with the thumbnail still being captured, or without it after 5 s (#1171)', async () => {
+        vi.useFakeTimers();
+        try {
+          edit();
+          respond(0, conflict);
+          service.keepThumbnailForOverwrite(() => new Promise(() => {}));
+          service.ngOnDestroy();
+          const settled = vi.fn();
+          service.overwriteStoredDiagram().subscribe();
+          service.whenSettled().subscribe(settled);
+          await vi.advanceTimersByTimeAsync(4999);
+          expect(saves).toHaveLength(1);
+          expect(settled).not.toHaveBeenCalled();
+
+          await vi.advanceTimersByTimeAsync(1);
+          expect(sent(1).ifMatch).toBe('*');
+          respond(1, { success: true, version: 9 });
+          expect(settled).toHaveBeenCalledWith(true);
         } finally {
           vi.useRealTimers();
         }

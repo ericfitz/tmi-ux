@@ -25,6 +25,7 @@ describe('DfdComponent failed requests', () => {
       requestErrors: { showRequestFailed },
       notificationService: { showSaveRefused },
       _enterSessionElsewhere: vi.fn(),
+      _checkboxSaves: new Map(),
       _destroy$: new Subject<void>(),
     }) as DfdComponent;
     component.onIncludeInReportChange({ checked: true });

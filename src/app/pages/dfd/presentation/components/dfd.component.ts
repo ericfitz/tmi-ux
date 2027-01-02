@@ -283,6 +283,8 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
   /** The dialog of a save conflict the user has not resolved yet. */
   private _saveConflict: ConfirmActionDialogData | null = null;
+  /** The last save of each checkbox; only its answer is shown. */
+  private readonly _checkboxSaves = new Map<string, Observable<unknown>>();
   private _destroyed = false;
   private _leavingSession = false;
   /** Set while "Load latest version" replaces the canvas. */
@@ -632,10 +634,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     // An open conflict dialog stays, and there is no editor left to load into
     if (this._saveConflict) {
       this._saveConflict.cancelLabel = 'editor.saveConflict.discard';
-      // The canvas cannot be captured any more once the user has chosen to overwrite
-      void this._captureDiagramSvgThumbnail().then(svg => {
-        if (svg) this.appDfdOrchestrator.keepThumbnailForOverwrite(svg);
-      });
+      this.appDfdOrchestrator.keepThumbnailForOverwrite(() => this._captureDiagramSvgThumbnail());
     }
 
     this._graphResizeObserver?.disconnect();
@@ -1008,8 +1007,15 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
             catchError(() => EMPTY),
             switchMap(session => {
               if (session) return EMPTY;
-              // The canvas holds the changes that the open dialog offers to keep
-              return this._saveConflict ? of(true) : this.appDfdOrchestrator.reload();
+              // A save under way can still end in a conflict. The canvas then holds the
+              // changes that the open dialog offers to keep
+              return this.appDfdOrchestrator
+                .whenSettled()
+                .pipe(
+                  switchMap(() =>
+                    this._saveConflict ? of(true) : this.appDfdOrchestrator.reload(),
+                  ),
+                );
             }),
           ),
         ),
@@ -1503,19 +1509,18 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     };
     show(checked);
 
-    this.appDfdOrchestrator
-      .saveProperties({ [property]: checked })
-      .pipe(takeUntil(this._destroy$))
-      .subscribe({
-        next: updatedDiagram => {
-          show(updatedDiagram[property] ?? checked);
-          this.logger.info(`Diagram ${property} updated`, { [property]: this[field] });
-        },
-        error: error => {
-          this._handleMetadataSaveError(itemKey, `Failed to update diagram ${property}`, error);
-          show(previous);
-        },
-      });
+    const save$ = this.appDfdOrchestrator.saveProperties({ [property]: checked });
+    this._checkboxSaves.set(field, save$);
+    save$.pipe(takeUntil(this._destroy$)).subscribe({
+      next: updatedDiagram => {
+        if (this._checkboxSaves.get(field) === save$) show(updatedDiagram[property] ?? checked);
+        this.logger.info(`Diagram ${property} updated`, { [property]: this[field] });
+      },
+      error: error => {
+        this._handleMetadataSaveError(itemKey, `Failed to update diagram ${property}`, error);
+        if (this._checkboxSaves.get(field) === save$) show(previous);
+      },
+    });
   }
 
   onExport(format: ExportFormat): void {

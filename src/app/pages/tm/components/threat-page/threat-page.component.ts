@@ -193,6 +193,8 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
    * metadata, so a save without it would clear it.
    */
   threatLoaded = false;
+  /** The stored threat did not load, so the form stays read-only until a retry succeeds. */
+  threatLoadFailed = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -704,8 +706,9 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
    * Fill the form with the threat as it is stored now. The copy in the threat model has no
    * version and lacks fields and metadata, which a save based on it would clear.
    */
-  private loadThreat(): void {
+  loadThreat(): void {
     const loadedBefore = this.threatLoaded;
+    this.threatLoadFailed = false;
     this.setThreatLoaded(false);
     forkJoin({
       threat: this.threatModelService.getThreat(this.threatModelId, this.threatId),
@@ -722,6 +725,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.logger.error('Failed to load the stored threat', err);
           // After a conflict the form still holds the old version; its next save asks again
           this.setThreatLoaded(loadedBefore);
+          this.threatLoadFailed = !loadedBefore;
           if (!isReportedByApiService(err)) this.showLoadFailed();
         },
       });

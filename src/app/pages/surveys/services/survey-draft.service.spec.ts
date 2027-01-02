@@ -414,6 +414,23 @@ describe('SurveyDraftService', () => {
       expect(service.saveError).toBeNull();
     });
 
+    it('drops a waiting autosave once newer answers are stored (#1171)', () => {
+      service.queueSave('response-123', { q1: 'old' }, testUiState, 'survey-1');
+      save().subscribe();
+      vi.advanceTimersByTime(2000);
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it('still sends a waiting autosave when the save after it failed (#1171)', () => {
+      mockResponseService.updateDraft.mockReturnValueOnce(throwError(() => new Error('boom')));
+      service.queueSave('response-123', testAnswers, testUiState, 'survey-1');
+      save().subscribe({ error: () => {} });
+      vi.advanceTimersByTime(2000);
+
+      expect(mockResponseService.updateDraft).toHaveBeenCalledTimes(2);
+    });
+
     it('asks for a reload, and drops the saves queued before it, when the user wants the newer version', () => {
       const first$ = new Subject<SurveyResponse>();
       mockResponseService.updateDraft.mockReturnValueOnce(first$);
