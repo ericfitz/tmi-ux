@@ -33,6 +33,26 @@ describe('TmEditComponent failed requests', () => {
     expect(component.threatModel?.project_id).toBe('old');
   });
 
+  it('reports addons that did not load (#1178)', () => {
+    const error = new Error('boom');
+    const showRequestFailed = vi.fn();
+    const component = Object.assign(Object.create(TmEditComponent.prototype), {
+      addonService: { list: () => throwError(() => error) },
+      filterAndCacheAddons: vi.fn(),
+      notificationService: { showRequestFailed },
+      _subscriptions: new Subscription(),
+    }) as Record<string, () => void>;
+
+    component['loadAddons']();
+
+    expect(showRequestFailed).toHaveBeenCalledWith(
+      'load',
+      'common.addons',
+      expect.any(String),
+      error,
+    );
+  });
+
   it.each([
     ['loadDiagrams', 'diagramCrud', 'diagrams'],
     ['loadDocuments', 'documentCrud', 'documents'],

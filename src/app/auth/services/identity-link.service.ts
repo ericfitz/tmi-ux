@@ -1,10 +1,10 @@
 import { Injectable } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { MonoTypeOperatorFunction, Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { ApiService } from '@app/core/services/api.service';
 import { LoggerService } from '@app/core/services/logger.service';
+import { LeavingForSignInError } from '@app/shared/utils/http-error.utils';
 import {
   IdentityLinkStartResponse,
   LinkedIdentity,
@@ -14,9 +14,9 @@ import {
 } from '../models/identity-link.types';
 
 /**
- * Wraps the /me/identities* endpoints. Step-up-protected calls that return
- * 401 + WWW-Authenticate: insufficient_user_authentication are rethrown as
- * StepUpRequiredError so callers can run AuthService.initiateStepUp and retry.
+ * Wraps the /me/identities* endpoints. When JwtInterceptor leaves the page for a step-up
+ * sign-in, StepUpRequiredError is thrown so callers can run AuthService.initiateStepUp, which
+ * returns to their own page. A canceled step-up passes through as the original 401.
  * All other HTTP errors pass through unchanged (callers branch on error.details.code).
  */
 @Injectable({ providedIn: 'root' })
@@ -57,10 +57,10 @@ export class IdentityLinkService {
     return this.api.delete<void>(`me/identities/${encodeURIComponent(id)}`).pipe(this.mapStepUp());
   }
 
-  /** Rethrow the step-up 401 as StepUpRequiredError; pass everything else through. */
+  /** Rethrow a confirmed step-up as StepUpRequiredError; pass everything else through. */
   private mapStepUp<T>(): MonoTypeOperatorFunction<T> {
     return catchError<T, Observable<T>>((err: unknown) => {
-      if (err instanceof HttpErrorResponse && err.status === 401) {
+      if (err instanceof LeavingForSignInError) {
         const challenge = err.headers?.get('WWW-Authenticate') ?? '';
         if (challenge.includes('insufficient_user_authentication')) {
           this.logger.info('Identity-link call requires step-up re-authentication');

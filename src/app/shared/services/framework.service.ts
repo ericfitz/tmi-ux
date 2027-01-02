@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, throwError } from 'rxjs';
 import { Framework, FrameworkModel } from '../models/framework.model';
 import { LoggerService } from '../../core/services/logger.service';
+import { getErrorMessage } from '../utils/http-error.utils';
 
 @Injectable({
   providedIn: 'root',
@@ -36,6 +37,11 @@ export class FrameworkService {
       map(frameworks => {
         return frameworks.map(framework => this._convertToFrameworkModel(framework));
       }),
+      // Not an HttpErrorResponse: nothing else reports a 400 or 403 for a static file, see
+      // isAlreadyReported
+      catchError((error: unknown) =>
+        throwError(() => new Error(getErrorMessage(error), { cause: error })),
+      ),
     );
   }
 

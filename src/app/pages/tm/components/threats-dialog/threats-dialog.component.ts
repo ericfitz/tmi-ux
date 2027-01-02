@@ -19,6 +19,7 @@ import {
 import { ThreatModelService } from '../../services/threat-model.service';
 import { buildThreatPutBody } from '../../services/tm-threat-crud.service';
 import { FrameworkService } from '../../../../shared/services/framework.service';
+import { NotificationService } from '../../../../shared/services/notification.service';
 import { FrameworkModel } from '../../../../shared/models/framework.model';
 import { getFieldLabel } from '../../../../shared/utils/field-value-helpers';
 
@@ -63,6 +64,7 @@ export class ThreatsDialogComponent implements OnInit {
     private frameworkService: FrameworkService,
     private translocoService: TranslocoService,
     private snackBar: MatSnackBar,
+    private notificationService: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -148,7 +150,12 @@ export class ThreatsDialogComponent implements OnInit {
                 this.openThreatEditorDialog(threat, framework);
               },
               error: error => {
-                this.logger.error('Failed to load frameworks for threat edit', error);
+                this.notificationService.showRequestFailed(
+                  'load',
+                  'createThreatModel.framework',
+                  'Failed to load frameworks for threat edit',
+                  error,
+                );
                 // Fallback: open without framework
                 this.openThreatEditorDialog(threat);
               },

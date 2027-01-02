@@ -45,13 +45,14 @@ describe('directWriteRequestFields', () => {
 
 describe('DirectWriteFieldsComponent', () => {
   let mockAddonService: { list: ReturnType<typeof vi.fn> };
-  let mockLogger: Record<string, ReturnType<typeof vi.fn>>;
+  let showRequestFailed: ReturnType<typeof vi.fn>;
   let envInjector: EnvironmentInjector;
 
   function build(): DirectWriteFieldsComponent {
     const component = runInInjectionContext(
       envInjector,
-      () => new DirectWriteFieldsComponent(mockAddonService as never, mockLogger as never),
+      () =>
+        new DirectWriteFieldsComponent(mockAddonService as never, { showRequestFailed } as never),
     );
     component.form = new FormBuilder().group({ ...DIRECT_WRITE_CONTROLS });
     component.ngOnInit();
@@ -60,7 +61,7 @@ describe('DirectWriteFieldsComponent', () => {
 
   beforeEach(() => {
     mockAddonService = { list: vi.fn(() => of({ addons: [{ id: 'a1', name: 'Scanner' }] })) };
-    mockLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    showRequestFailed = vi.fn();
     envInjector = createEnvironmentInjector([], {
       get: () => null,
     } as unknown as EnvironmentInjector);
@@ -90,7 +91,7 @@ describe('DirectWriteFieldsComponent', () => {
     expect(component.form.get('addonId')?.value).toBeNull();
   });
 
-  it('logs and allows a retry when the addon list fails to load', () => {
+  it('tells the user and allows a retry when the addon list fails to load', () => {
     mockAddonService.list.mockReturnValueOnce(throwError(() => new Error('boom')));
     const component = build();
 
@@ -98,7 +99,7 @@ describe('DirectWriteFieldsComponent', () => {
     component.form.get('directWrite')?.setValue(false);
     component.form.get('directWrite')?.setValue(true);
 
-    expect(mockLogger['error']).toHaveBeenCalledTimes(1);
+    expect(showRequestFailed).toHaveBeenCalledTimes(1);
     expect(mockAddonService.list).toHaveBeenCalledTimes(2);
     expect(component.addons).toEqual([{ id: 'a1', name: 'Scanner' }]);
   });

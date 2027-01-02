@@ -1657,7 +1657,7 @@ export class AppDfdOrchestrator implements OnDestroy {
           this._handleConflict(save);
         } else {
           if (result.errorStatus === 409) this._saveRefused$.next();
-          if (!this._scheduleAutoSaveRetry(save, result)) this._reportFailedSave(save, result);
+          if (!this._scheduleAutoSaveRetry(save, result)) this._reportFailedSave(result);
         }
         return result.success;
       }),
@@ -1689,12 +1689,11 @@ export class AppDfdOrchestrator implements OnDestroy {
     this._saveConflict$.next();
   }
 
-  private _reportFailedSave(save: QueuedSave, result: SaveResult): void {
+  private _reportFailedSave(result: SaveResult): void {
     if (
       !result.alreadyReported &&
       // saveRefused$ answers this one
       result.errorStatus !== 409 &&
-      !save.useWebSocket &&
       !this._pendingSave &&
       this._state$.value.hasUnsavedChanges
     ) {
@@ -1703,26 +1702,36 @@ export class AppDfdOrchestrator implements OnDestroy {
   }
 
   /**
-   * Retry a failed autosave once, unless the server refused it or a newer save is waiting.
+   * Retry a failed autosave once, unless the server refused it, a newer save is waiting or
+   * the editor has closed.
    * @returns Whether it will be retried
    */
   private _scheduleAutoSaveRetry(save: QueuedSave, { errorStatus }: SaveResult): boolean {
     const refused = errorStatus !== undefined && errorStatus >= 400 && errorStatus < 500;
-    if (!save.retryOnFailure || this._pendingSave || refused) {
+    if (!save.retryOnFailure || this._pendingSave || refused || this._destroyed) {
       return false;
     }
 
+    this._waitForAutoSaveRetry(save);
+    return true;
+  }
+
+  private _waitForAutoSaveRetry(save: QueuedSave): void {
     this._autoSaveRetryTimer = setTimeout(() => {
       if (
-        !this._destroyed &&
-        this._state$.value.hasUnsavedChanges &&
-        !this.appHistoryService.isGestureActive &&
-        !this.collaborationService.isCollaborating()
+        this._destroyed ||
+        !this._state$.value.hasUnsavedChanges ||
+        this.collaborationService.isCollaborating()
       ) {
-        this._triggerAutoSave(false, save.operation.imageData);
+        return;
       }
+      if (this.appHistoryService.isGestureActive) {
+        // The cells could be mid-drag, and the gesture may end without an edit that saves them
+        this._waitForAutoSaveRetry(save);
+        return;
+      }
+      this._triggerAutoSave(false, save.operation.imageData);
     }, AUTO_SAVE_RETRY_DELAY_MS);
-    return true;
   }
 
   private _getGraphData(): { nodes: any[]; edges: any[] } | null {

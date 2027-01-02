@@ -306,6 +306,21 @@ describe('DfdComponent when a save meets a newer diagram (#1152)', () => {
       expect(cdr.detectChanges).not.toHaveBeenCalled();
     });
 
+    it('asks again without a second message when the overwrite is refused (#1178)', () => {
+      const { component, orchestrator, dialog, answer, showRequestFailed } = setup();
+      orchestrator.overwriteStoredDiagram.mockImplementation(() => {
+        orchestrator.saveFailed$.next();
+        return of(false);
+      });
+      component.ngOnDestroy();
+
+      orchestrator.saveConflict$.next();
+      answer({ confirmed: true });
+
+      expect(dialog.open).toHaveBeenCalledTimes(2);
+      expect(showRequestFailed).not.toHaveBeenCalled();
+    });
+
     it('does not ask when the save made on leaving stored the canvas', () => {
       const { component, orchestrator, dialog, answer } = setup();
       const overwritten$ = new Subject<boolean>();

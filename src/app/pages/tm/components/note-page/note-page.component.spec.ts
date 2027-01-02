@@ -467,4 +467,25 @@ describe('NotePageComponent', () => {
       expect(() => component.ngOnDestroy()).not.toThrow();
     });
   });
+
+  it('reports failed requests through the notification service (#1178)', () => {
+    const error = new Error('boom');
+    const fail = (): unknown => throwError(() => error);
+    addonService.list.mockReturnValue(fail());
+    component.ngOnInit();
+    component.canEdit = true;
+    threatModelService.deleteNote = vi.fn(fail);
+    threatModelService.updateNoteMetadata = vi.fn(fail);
+
+    dialog.open.mockReturnValue({ afterClosed: () => of({ confirmed: true }) });
+    component.deleteNote();
+    dialog.open.mockReturnValue({ afterClosed: () => of([]) });
+    component.openMetadataDialog();
+
+    expect(showRequestFailed.mock.calls.map(call => [call[0], call[1], call[3]])).toEqual([
+      ['load', 'common.addons', error],
+      ['delete', 'common.objectTypes.note', error],
+      ['save', 'common.metadata', error],
+    ]);
+  });
 });

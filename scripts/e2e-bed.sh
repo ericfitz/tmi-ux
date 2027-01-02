@@ -37,8 +37,8 @@ tmi_repo() {
 }
 
 down() {
-  [[ -f "$STATE/env" ]] || { echo "e2e-bed: not running"; return; }
-  compose down --volumes --remove-orphans --timeout 1
+  # By project name: this also finds the containers when $STATE is gone
+  docker compose --project-name tmi-ux-e2e down --volumes --remove-orphans --timeout 1
   if [[ -f "$STATE/started-stub" ]]; then
     make -C "$(tmi_repo)" stop-oauth-stub
   fi
@@ -94,7 +94,7 @@ up() {
   : >"$STATE/dbtool.yml"
   # test-admin signs in first, which makes it the administrator (e2e/README.md). The seeder signs
   # in before it makes test-admin a reviewer, which the threat model needs: users go first.
-  jq 'del(.teams, .projects, .threat_models, .surveys, .survey_responses)' \
+  jq '{version, description, users}' \
     "$ROOT/e2e/seed/seed-spec.json" >"$STATE/users.json"
   (
     set -a

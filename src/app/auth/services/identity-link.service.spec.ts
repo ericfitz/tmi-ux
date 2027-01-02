@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { IdentityLinkService } from './identity-link.service';
 import type { ApiService } from '@app/core/services/api.service';
 import type { LoggerService } from '@app/core/services/logger.service';
+import { LeavingForSignInError } from '@app/shared/utils/http-error.utils';
 import { StepUpRequiredError } from '../models/identity-link.types';
 
 describe('IdentityLinkService', () => {
@@ -80,13 +81,18 @@ describe('IdentityLinkService', () => {
     expect(api.post).toHaveBeenCalledWith('me/identities/link/confirm', { token: 'tok' });
   });
 
-  it('maps 401 insufficient_user_authentication to StepUpRequiredError', async () => {
-    const err = new HttpErrorResponse({
-      status: 401,
-      headers: new HttpHeaders({
-        'WWW-Authenticate': 'Bearer error="insufficient_user_authentication"',
-      }),
-    });
+  const challenge = new HttpHeaders({
+    'WWW-Authenticate': 'Bearer error="insufficient_user_authentication"',
+  });
+
+  it('passes the challenge through when the user canceled the step-up (#1178)', async () => {
+    const err = new HttpErrorResponse({ status: 401, headers: challenge });
+    api.post.mockReturnValue(throwError(() => err));
+    await expect(firstValueFrom(service.confirmLink('tok'))).rejects.toBe(err);
+  });
+
+  it('maps a confirmed step-up to StepUpRequiredError', async () => {
+    const err = new LeavingForSignInError('/me/identities', 'Leaving the page', challenge);
     api.post.mockReturnValue(throwError(() => err));
     await expect(firstValueFrom(service.confirmLink('tok'))).rejects.toBeInstanceOf(
       StepUpRequiredError,

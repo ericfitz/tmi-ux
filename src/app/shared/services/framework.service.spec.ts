@@ -7,11 +7,12 @@
 
 import '@angular/compiler';
 import { vi, expect, beforeEach, describe, it } from 'vitest';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { partialMock } from '@testing/partial-mock';
 import { of, throwError, lastValueFrom } from 'rxjs';
 import { FrameworkService } from './framework.service';
 import { Framework } from '../models/framework.model';
+import { isAlreadyReported } from '../utils/http-error.utils';
 import { type MockLoggerService, createTypedMockLoggerService } from '../../../testing/mocks';
 
 describe('FrameworkService', () => {
@@ -233,6 +234,17 @@ describe('FrameworkService', () => {
       mockHttp.get.mockReturnValue(throwError(() => new Error('Network error')));
 
       await expect(lastValueFrom(service.loadAllFrameworks())).rejects.toThrow('Network error');
+    });
+
+    it('should not look like an API answer that is already reported (#1178)', async () => {
+      mockHttp.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+      const error: unknown = await lastValueFrom(service.loadAllFrameworks()).catch(
+        (e: unknown) => e,
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      expect(isAlreadyReported(error)).toBe(false);
     });
 
     it('should handle HTTP errors when loading single framework', async () => {

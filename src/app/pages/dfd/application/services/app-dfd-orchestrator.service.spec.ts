@@ -1240,6 +1240,28 @@ describe('AppDfdOrchestrator', () => {
         expect(onFailed).not.toHaveBeenCalled();
       });
 
+      // The saved position could be mid-drag, and the drag may end without an edit
+      it('should hold the retry until a drag has ended (#1178)', () => {
+        edit();
+        respond(0, { success: false });
+        mockAppHistoryService.isGestureActive = true;
+        vi.advanceTimersByTime(60000);
+        expect(responses).toHaveLength(1);
+
+        mockAppHistoryService.isGestureActive = false;
+        vi.advanceTimersByTime(5000);
+        expect(responses).toHaveLength(2);
+      });
+
+      it('should report a failed autosave at once when the editor has closed (#1178)', () => {
+        const onFailed = vi.fn();
+        service.saveFailed$.subscribe(onFailed);
+        service.ngOnDestroy();
+        edit();
+        respond(0, { success: false, errorStatus: 500 });
+        expect(onFailed).toHaveBeenCalledTimes(1);
+      });
+
       it('should report, and not retry, a save refused for an active session (#1138)', () => {
         let refused = 0;
         service.saveRefused$.subscribe(() => refused++);
@@ -1284,12 +1306,11 @@ describe('AppDfdOrchestrator', () => {
         expect(responses).toHaveLength(2);
       });
 
-      // A late retry could overwrite newer work, or the saved position could be mid-drag
+      // A late retry could overwrite newer work
       it.each<[string, () => void]>([
         ['a session started', () => mockCollaborationService.isCollaborating.mockReturnValue(true)],
         ['the diagram was reloaded', () => service.loadDiagram().subscribe()],
         ['the editor closed', () => service.ngOnDestroy()],
-        ['a drag is under way', () => (mockAppHistoryService.isGestureActive = true)],
       ])('should drop the retry when %s', (_case, change) => {
         edit();
         respond(0, { success: false });

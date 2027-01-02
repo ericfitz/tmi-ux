@@ -284,6 +284,7 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
   private _loadProblem: Exclude<CellLoadOutcome, 'loaded'> | null = null;
   /** The dialog of a save conflict the user has not resolved yet. */
   private _saveConflict: ConfirmActionDialogData | null = null;
+  private _overwriting = false;
   /** The last save of each checkbox; only its answer is shown. */
   private readonly _checkboxSaves = new Map<string, Observable<unknown>>();
   private _destroyed = false;
@@ -701,13 +702,15 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     );
     // Not in _subscriptions: the save made on leaving can fail after ngOnDestroy
     this.appDfdOrchestrator.saveConflict$.subscribe(() => this._handleSaveConflict());
-    this.appDfdOrchestrator.saveFailed$.subscribe(() =>
+    this.appDfdOrchestrator.saveFailed$.subscribe(() => {
+      // The dialog opens again and says so
+      if (this._overwriting && this._asksAgainAfterOverwrite) return;
       this.requestErrors.showRequestFailed(
         'save',
         'common.objectTypes.diagram',
         'The diagram was not saved',
-      ),
-    );
+      );
+    });
 
     // Subscribe to collaboration state changes to initialize services when collaboration starts
     this._subscriptions.add(
@@ -1143,24 +1146,34 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this._saveConflict = null;
     if (!this._destroyed) this._applyMayEdit();
-    // Without the editor, nothing but the dialog would tell the user of a failure. If a session
-    // refused the save, the reload after it would replace the canvas
     const askAgain = (): void => {
-      if (!this._destroyed && !this.sessionElsewhere) return;
+      if (!this._asksAgainAfterOverwrite) return;
       // The save made on leaving may still store the canvas
       this.appDfdOrchestrator.whenSettled().subscribe(stored => {
         if (!stored) this._handleSaveConflict('editor.saveConflict.overwriteFailed');
       });
     };
+    this._overwriting = true;
     this.appDfdOrchestrator.overwriteStoredDiagram().subscribe({
       next: saved => {
+        this._overwriting = false;
         if (!saved) askAgain();
       },
       error: (error: unknown) => {
+        this._overwriting = false;
         this.logger.error('Failed to overwrite the stored diagram', { error });
         askAgain();
       },
     });
+  }
+
+  /**
+   * Whether a failed overwrite opens the conflict dialog again. Without the editor there is no
+   * other way to keep the changes; if a session refused the save, the reload after it would
+   * replace the canvas.
+   */
+  private get _asksAgainAfterOverwrite(): boolean {
+    return this._destroyed || this.sessionElsewhere !== null;
   }
 
   /** Load the stored diagram if the session this user meant to join never sent it. */

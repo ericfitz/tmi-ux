@@ -477,9 +477,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           // });
         },
         error: error => {
-          this.logger.error('Failed to load frameworks', error);
-          // Set empty array as fallback
           this.frameworks = [];
+          this.notificationService.showRequestFailed(
+            'load',
+            'createThreatModel.framework',
+            'Failed to load frameworks',
+            error,
+          );
         },
       }),
     );
@@ -3017,8 +3021,13 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           this.filterAndCacheAddons(addons);
         },
         error: error => {
-          this.logger.error('Failed to load addons', error);
           this.filterAndCacheAddons([]);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.addons',
+            'Failed to load addons',
+            error,
+          );
         },
       }),
     );
