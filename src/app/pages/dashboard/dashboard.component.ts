@@ -181,6 +181,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // Loading state
   isLoadingThreatModels = true;
+  /** The last load failed, so an empty list does not mean that there are no threat models. */
+  loadFailed = false;
   isImporting = false;
 
   private subscription: Subscription | null = null;
@@ -651,7 +653,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   /**
    * Load threat models data with pagination and server-side filters.
    */
-  private loadData(): void {
+  loadData(): void {
     this.isLoadingThreatModels = true;
     this.cdr.detectChanges();
 
@@ -685,10 +687,12 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         this.totalItems = response.total;
         this.applyLocalSearch();
         this.isLoadingThreatModels = false;
+        this.loadFailed = false;
         this.cdr.detectChanges();
       },
       error: (error: unknown) => {
         this.isLoadingThreatModels = false;
+        this.loadFailed = true;
         this.notificationService.showRequestFailed(
           'load',
           'common.objectTypes.threatModels',

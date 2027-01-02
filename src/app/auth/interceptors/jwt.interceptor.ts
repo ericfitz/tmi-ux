@@ -165,7 +165,18 @@ export class JwtInterceptor implements HttpInterceptor {
           const retryRequest = request.clone({
             context: new HttpContext().set(IS_STEPUP_RETRY, true),
           });
-          return next.handle(retryRequest);
+          return next.handle(retryRequest).pipe(
+            catchError((error: HttpErrorResponse) =>
+              // Callers show nothing for a plain 401, because they rely on the sign-out
+              error.status === 401 && !isStepUpChallenge(error)
+                ? this._signOut(
+                    request,
+                    'unauthorized_after_step_up',
+                    'Authentication failed after step-up',
+                  )
+                : throwError(() => error),
+            ),
+          );
         }
         // 'redirecting': page is unloading; 'cancelled': user dismissed dialog.
         // Either way, propagate the original challenge error.
@@ -190,28 +201,25 @@ export class JwtInterceptor implements HttpInterceptor {
         method: request.method,
       });
 
-      const authError: AuthError = {
-        code: 'unauthorized_after_refresh',
-        message: 'Authentication failed after token refresh',
-        retryable: false,
-      };
-      this.authService.handleAuthError(authError);
-      this.authService.logout();
-
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 401,
-            statusText: 'Unauthorized',
-            url: request.url ?? undefined,
-            error: { message: 'Authentication failed after token refresh' },
-          }),
+      return this._signOut(
+        request,
+        'unauthorized_after_refresh',
+        'Authentication failed after token refresh',
       );
     }
 
     this.logger.warn('Received 401 Unauthorized - attempting cookie-based token refresh');
 
     return this.authService.forceRefreshToken().pipe(
+      // Before the retry, so that an error of the retry itself does not sign the user out
+      catchError((refreshError: unknown) => {
+        this.logger.error('Token refresh failed - triggering logout', refreshError);
+        return this._signOut(
+          request,
+          'token_refresh_failed',
+          'Unable to refresh authentication token',
+        );
+      }),
       switchMap(() => {
         this.logger.info('Token refresh successful - retrying original request');
 
@@ -222,21 +230,27 @@ export class JwtInterceptor implements HttpInterceptor {
           context: retryContext,
         });
 
-        return next.handle(retryRequest);
+        return this.intercept(retryRequest, next);
       }),
-      catchError((refreshError: unknown) => {
-        this.logger.error('Token refresh failed - triggering logout', refreshError);
+    );
+  }
 
-        const authError: AuthError = {
-          code: 'token_refresh_failed',
-          message: 'Unable to refresh authentication token',
-          retryable: false,
-        };
-        this.authService.handleAuthError(authError);
-        this.authService.logout();
-
-        return throwError(() => refreshError);
-      }),
+  /** Sign out. Callers get a 401, which tells them that the user already knows. */
+  private _signOut(
+    request: HttpRequest<unknown>,
+    code: string,
+    message: string,
+  ): Observable<never> {
+    this.authService.handleAuthError({ code, message, retryable: false });
+    this.authService.logout();
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 401,
+          statusText: 'Unauthorized',
+          url: request.url ?? undefined,
+          error: { message },
+        }),
     );
   }
 

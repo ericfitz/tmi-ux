@@ -56,6 +56,7 @@ import {
 import { Cell } from '@antv/x6';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { NotificationService } from '../../../../shared/services/notification.service';
+import { isReportedByApiService } from '../../../../shared/utils/http-error.utils';
 import { AuthService } from '../../../../auth/services/auth.service';
 import {
   COMMON_IMPORTS,
@@ -464,8 +465,13 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
                 this.logger.error('Threat model loaded but authorization still null');
               }
             },
-            error: error => {
-              this.logger.error('Error manually loading threat model', { error });
+            error: (error: unknown) => {
+              this.requestErrors.showRequestFailed(
+                'load',
+                'common.objectTypes.threatModel',
+                'Error manually loading threat model',
+                error,
+              );
             },
           }),
         );
@@ -1639,17 +1645,22 @@ export class DfdComponent implements OnInit, AfterViewInit, OnDestroy {
               },
               error: error => {
                 this.logger.error('Failed to load framework', error);
-                this.notificationService.showThreatError('openFailed').subscribe();
+                this._showThreatEditorNotOpened(error);
               },
             }),
           );
         },
         error: error => {
           this.logger.error('Failed to load threat model', error);
-          this.notificationService.showThreatError('openFailed').subscribe();
+          this._showThreatEditorNotOpened(error);
         },
       }),
     );
+  }
+
+  private _showThreatEditorNotOpened(error: unknown): void {
+    if (isReportedByApiService(error)) return;
+    this.notificationService.showThreatError('openFailed').subscribe();
   }
 
   manageThreats(): void {

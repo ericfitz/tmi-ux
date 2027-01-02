@@ -22,6 +22,7 @@ import {
 } from '@app/shared/imports';
 import { TeamService } from '@app/core/services/team.service';
 import { LoggerService } from '@app/core/services/logger.service';
+import { NotificationService } from '@app/shared/services/notification.service';
 import {
   Team,
   TeamPatch,
@@ -328,6 +329,7 @@ export class EditTeamDialogComponent implements OnInit {
     private fb: FormBuilder,
     private logger: LoggerService,
     private dialog: MatDialog,
+    private notificationService: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -400,7 +402,12 @@ export class EditTeamDialogComponent implements OnInit {
           this.notesLoaded = true;
         },
         error: (error: unknown) => {
-          this.logger.error('Failed to load team notes', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.notes',
+            'Failed to load team notes',
+            error,
+          );
           this.notesLoading = false;
         },
       });
@@ -437,7 +444,7 @@ export class EditTeamDialogComponent implements OnInit {
               this.loadNotes();
             },
             error: (error: unknown) => {
-              this.logger.error('Failed to create team note', error);
+              this._noteRequestFailed('save', 'Failed to create team note', error);
             },
           });
       },
@@ -452,7 +459,7 @@ export class EditTeamDialogComponent implements OnInit {
           .subscribe({
             next: () => this.loadNotes(),
             error: (error: unknown) => {
-              this.logger.error('Failed to update team note on close', error);
+              this._noteRequestFailed('save', 'Failed to update team note on close', error);
             },
           });
       } else if (result) {
@@ -467,12 +474,7 @@ export class EditTeamDialogComponent implements OnInit {
       .getNoteById(this.data.team.id, noteListItem.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (note: TeamNote | undefined) => {
-          if (!note) {
-            this.logger.error('Failed to load note for editing');
-            return;
-          }
-
+        next: (note: TeamNote) => {
           const dialogData: NoteEditorDialogData = {
             mode: 'edit',
             entityType: 'team',
@@ -495,7 +497,7 @@ export class EditTeamDialogComponent implements OnInit {
                 .subscribe({
                   next: () => this.loadNotes(),
                   error: (error: unknown) => {
-                    this.logger.error('Failed to update team note', error);
+                    this._noteRequestFailed('save', 'Failed to update team note', error);
                   },
                 });
             },
@@ -506,6 +508,9 @@ export class EditTeamDialogComponent implements OnInit {
             // Saves are already handled by saveEvent; just refresh the list
             this.loadNotes();
           });
+        },
+        error: (error: unknown) => {
+          this._noteRequestFailed('load', 'Failed to load team note', error);
         },
       });
   }
@@ -527,10 +532,23 @@ export class EditTeamDialogComponent implements OnInit {
           .subscribe({
             next: () => this.loadNotes(),
             error: (error: unknown) => {
-              this.logger.error('Failed to delete team note', error);
+              this._noteRequestFailed('delete', 'Failed to delete team note', error);
             },
           });
       }
     });
+  }
+
+  private _noteRequestFailed(
+    operation: 'save' | 'delete' | 'load',
+    logMessage: string,
+    error: unknown,
+  ): void {
+    this.notificationService.showRequestFailed(
+      operation,
+      'common.objectTypes.note',
+      logMessage,
+      error,
+    );
   }
 }

@@ -25,6 +25,7 @@ describe('EditProjectDialogComponent', () => {
   let mockTeamService: { list: ReturnType<typeof vi.fn> };
   let mockLogger: Record<string, ReturnType<typeof vi.fn>>;
   let mockDialog: { open: ReturnType<typeof vi.fn> };
+  let mockNotificationService: { showRequestFailed: ReturnType<typeof vi.fn> };
   let envInjector: EnvironmentInjector;
 
   function makeProject(overrides: Partial<Project> = {}): Project {
@@ -50,6 +51,7 @@ describe('EditProjectDialogComponent', () => {
           new FormBuilder(),
           mockLogger as never,
           mockDialog as never,
+          mockNotificationService as never,
         ),
     );
     component.ngOnInit();
@@ -71,6 +73,7 @@ describe('EditProjectDialogComponent', () => {
       error: vi.fn(),
     };
     mockDialog = { open: vi.fn() };
+    mockNotificationService = { showRequestFailed: vi.fn() };
     envInjector = createEnvironmentInjector([], {
       get: () => null,
     } as unknown as EnvironmentInjector);
@@ -78,6 +81,66 @@ describe('EditProjectDialogComponent', () => {
 
   afterEach(() => {
     envInjector.destroy();
+  });
+
+  describe('requests for notes that fail (#1168)', () => {
+    const error = new Error('boom');
+
+    it.each([
+      [
+        'load',
+        'notes',
+        'listNotes',
+        (c: EditProjectDialogComponent) => c.onTabChange({ index: 1 }),
+      ],
+      [
+        'load',
+        'note',
+        'getNoteById',
+        (c: EditProjectDialogComponent) => c.editNote({ id: 'n1' } as never),
+      ],
+      [
+        'save',
+        'note',
+        'createNote',
+        (c: EditProjectDialogComponent): void => {
+          c.addNote();
+        },
+      ],
+      [
+        'save',
+        'note',
+        'updateNote',
+        (c: EditProjectDialogComponent): void => {
+          mockProjectService['getNoteById'] = vi.fn(() => of({ id: 'n1' }));
+          c.editNote({ id: 'n1' } as never);
+        },
+      ],
+      [
+        'delete',
+        'note',
+        'deleteNote',
+        (c: EditProjectDialogComponent): void => {
+          mockDialog.open.mockReturnValue({ afterClosed: () => of({ confirmed: true }) });
+          c.deleteNote({ id: 'n1', name: 'N' } as never);
+        },
+      ],
+    ])('tells the user when it cannot %s: %s (%s)', (operation, item, method, act) => {
+      mockDialog.open.mockReturnValue({
+        componentInstance: { saveEvent: of({}) },
+        afterClosed: () => of(undefined),
+      });
+      mockProjectService[method] = vi.fn(() => throwError(() => error));
+
+      act(build({ project: makeProject() }));
+
+      expect(mockNotificationService.showRequestFailed).toHaveBeenCalledWith(
+        operation,
+        `common.objectTypes.${item}`,
+        expect.any(String),
+        error,
+      );
+    });
   });
 
   describe('initialization', () => {

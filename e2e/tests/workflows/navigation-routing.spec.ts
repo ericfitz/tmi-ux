@@ -237,12 +237,13 @@ adminTest.describe('Home Guard (Admin)', () => {
 userTest.describe('Admin Guard (User)', () => {
   userTest.setTimeout(60000);
 
-  userTest('/admin redirect includes error=admin_required', async ({ userPage }) => {
+  userTest('/admin redirects to the landing page and says why', async ({ userPage }) => {
     await userPage.goto('/admin');
     await userPage.waitForURL(url => !url.pathname.startsWith('/admin'), { timeout: 10000 });
-    const url = userPage.url();
-    expect(url).toContain('error=admin_required');
-    expect(url).toContain('/intake');
+    expect(userPage.url()).toContain('/intake');
+    await expect(
+      userPage.getByText('You do not have permission to access this page.'),
+    ).toBeVisible();
   });
 
   userTest('/admin/users sub-route is blocked', async ({ userPage }) => {

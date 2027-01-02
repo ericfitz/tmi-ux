@@ -13,6 +13,7 @@ import {
   extractHttpErrorMessage,
   extractHttpErrorDetails,
   getErrorMessage,
+  isReportedByApiService,
 } from './http-error.utils';
 
 function makeErrorResponse(error: unknown, status = 400): HttpErrorResponse {
@@ -144,6 +145,21 @@ describe('http-error.utils', () => {
       const result = extractHttpErrorDetails(response);
       expect(result.error).toBeNull();
       expect(result.errorDescription).toBeNull();
+    });
+  });
+
+  describe('isReportedByApiService', () => {
+    const stepUp = { error: 'insufficient_user_authentication' };
+
+    it.each([
+      [400, undefined, true],
+      [401, undefined, true],
+      [401, stepUp, false],
+      [403, undefined, true],
+      [404, undefined, false],
+      [500, undefined, false],
+    ])('for a %s with body %o: %s', (status, error, expected) => {
+      expect(isReportedByApiService(new HttpErrorResponse({ status, error }))).toBe(expected);
     });
   });
 

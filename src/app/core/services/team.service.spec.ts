@@ -275,14 +275,15 @@ describe('TeamService', () => {
       });
     });
 
-    it('should return undefined on error', () => {
+    it('logs an error and passes it on (#1168)', () => {
       const error = new Error('Not found');
+      const onError = vi.fn();
       mockApiService.get.mockReturnValue(throwError(() => error));
 
-      service.getNoteById('team-1', 'note-1').subscribe(result => {
-        expect(result).toBeUndefined();
-        expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to load team note', error);
-      });
+      service.getNoteById('team-1', 'note-1').subscribe({ error: onError });
+
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to load team note', error);
     });
   });
 

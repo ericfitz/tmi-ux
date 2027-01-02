@@ -365,22 +365,15 @@ describe('ProjectService', () => {
       expect(mockApiService.get).toHaveBeenCalledWith(`projects/${projectId}/notes/${noteId}`);
     });
 
-    it('should return undefined on error', () => {
+    it('logs an error and passes it on (#1168)', () => {
       const error = new Error('Not found');
+      const onError = vi.fn();
       mockApiService.get.mockReturnValue(throwError(() => error));
 
-      service.getNoteById(projectId, noteId).subscribe(note => {
-        expect(note).toBeUndefined();
-      });
-    });
+      service.getNoteById(projectId, noteId).subscribe({ error: onError });
 
-    it('should log error on API failure', () => {
-      const error = new Error('Not found');
-      mockApiService.get.mockReturnValue(throwError(() => error));
-
-      service.getNoteById(projectId, noteId).subscribe(() => {
-        expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to load project note', error);
-      });
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(mockLoggerService.error).toHaveBeenCalledWith('Failed to load project note', error);
     });
   });
 

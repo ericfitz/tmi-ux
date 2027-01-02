@@ -6,7 +6,7 @@
  */
 
 import { Injectable } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { LoggerService } from './logger.service';
@@ -164,12 +164,12 @@ export class ProjectService {
    * @param projectId Project ID
    * @param noteId Note ID
    */
-  getNoteById(projectId: string, noteId: string): Observable<ProjectNote | undefined> {
+  getNoteById(projectId: string, noteId: string): Observable<ProjectNote> {
     return this.apiService.get<ProjectNote>(`projects/${projectId}/notes/${noteId}`).pipe(
       tap(note => this.logger.debug('Project note loaded', { projectId, id: note.id })),
       catchError(error => {
         this.logger.error('Failed to load project note', error);
-        return of(undefined);
+        throw error;
       }),
     );
   }

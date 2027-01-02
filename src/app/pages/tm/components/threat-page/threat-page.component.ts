@@ -266,7 +266,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         threatModelId: this.threatModelId,
         threatId: this.threatId,
       });
-      this.showLoadFailed();
+      this.showLoadFailed('common.objectTypes.threat');
       void this.router.navigate(['/tm', this.threatModelId]);
       return;
     }
@@ -539,6 +539,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.cellOptions = [notAssociatedOption];
           this.selectedDiagramHasNoCells = false;
           this.keepSelectedCellListed();
+          this.showLoadFailed('common.objectTypes.diagram', err);
         },
       });
   }
@@ -726,7 +727,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           // After a conflict the form still holds the old version; its next save asks again
           this.setThreatLoaded(loadedBefore);
           this.threatLoadFailed = !loadedBefore;
-          if (!isReportedByApiService(err)) this.showLoadFailed();
+          this.showLoadFailed('common.objectTypes.threat', err);
         },
       });
   }
@@ -736,10 +737,11 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
     this.updateFormEditability();
   }
 
-  private showLoadFailed(): void {
+  private showLoadFailed(itemKey: string, error?: unknown): void {
+    if (isReportedByApiService(error)) return;
     this.snackBar.open(
       this.translocoService.translate('common.requestFailed.load', {
-        item: this.translocoService.translate<string>('common.objectTypes.threat'),
+        item: this.translocoService.translate<string>(itemKey),
       }),
       this.translocoService.translate('common.close'),
       { duration: 5000 },

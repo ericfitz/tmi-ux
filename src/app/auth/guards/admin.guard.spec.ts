@@ -9,6 +9,7 @@ import {
   runInInjectionContext,
 } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { partialMock } from '@testing/partial-mock';
@@ -16,6 +17,7 @@ import { partialMock } from '@testing/partial-mock';
 import { adminGuard } from './admin.guard';
 import { AuthService } from '../services/auth.service';
 import { LoggerService } from '../../core/services/logger.service';
+import { NotificationService } from '../../shared/services/notification.service';
 import { UserProfile } from '../models/auth.models';
 
 describe('adminGuard', () => {
@@ -31,6 +33,10 @@ describe('adminGuard', () => {
     warn: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
     debugComponent: ReturnType<typeof vi.fn>;
+  };
+  let mockNotificationService: {
+    showError: ReturnType<typeof vi.fn>;
+    showRequestFailed: ReturnType<typeof vi.fn>;
   };
   let envInjector: EnvironmentInjector;
 
@@ -54,11 +60,15 @@ describe('adminGuard', () => {
       debugComponent: vi.fn(),
     };
 
+    mockNotificationService = { showError: vi.fn(), showRequestFailed: vi.fn() };
+
     envInjector = createEnvironmentInjector(
       [
         { provide: AuthService, useValue: mockAuthService },
         { provide: Router, useValue: mockRouter },
         { provide: LoggerService, useValue: mockLogger },
+        { provide: NotificationService, useValue: mockNotificationService },
+        { provide: TranslocoService, useValue: { translate: (key: string) => key } },
       ],
       partialMock<EnvironmentInjector>({
         get: () => null,
@@ -116,9 +126,10 @@ describe('adminGuard', () => {
           expect(mockLogger.warn).toHaveBeenCalledWith(
             'Admin access denied: User is not an administrator',
           );
-          expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake'], {
-            queryParams: { error: 'admin_required' },
-          });
+          expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake']);
+          expect(mockNotificationService.showError).toHaveBeenCalledWith(
+            'auth.unauthorized.noPermission',
+          );
         });
       }
     });
@@ -140,9 +151,10 @@ describe('adminGuard', () => {
       if (result$ instanceof Object && 'subscribe' in result$) {
         result$.subscribe(allowed => {
           expect(allowed).toBe(false);
-          expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake'], {
-            queryParams: { error: 'admin_required' },
-          });
+          expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake']);
+          expect(mockNotificationService.showError).toHaveBeenCalledWith(
+            'auth.unauthorized.noPermission',
+          );
         });
       }
     });
@@ -159,13 +171,13 @@ describe('adminGuard', () => {
       if (result$ instanceof Object && 'subscribe' in result$) {
         result$.subscribe(allowed => {
           expect(allowed).toBe(false);
-          expect(mockLogger.error).toHaveBeenCalledWith(
+          expect(mockNotificationService.showRequestFailed).toHaveBeenCalledWith(
+            'load',
+            'admin.title',
             'Failed to verify admin status',
             expect.any(Error),
           );
-          expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake'], {
-            queryParams: { error: 'admin_check_failed' },
-          });
+          expect(mockRouter.navigate).toHaveBeenCalledWith(['/intake']);
         });
       }
     });
