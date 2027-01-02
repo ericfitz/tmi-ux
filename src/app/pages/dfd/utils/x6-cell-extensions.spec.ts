@@ -71,7 +71,7 @@ describe('x6-cell-extensions', () => {
       expect(edge.getLabels()[0].position).toBe(0.25);
     });
 
-    it('writes only label attributes that a reload also restores (#1092)', () => {
+    it('does not write dominantBaseline, which a reload would drop (#1092)', () => {
       const edge = graph.addEdge({ source: { x: 0, y: 0 }, target: { x: 100, y: 0 } });
 
       setCellLabel(edge, 'new');

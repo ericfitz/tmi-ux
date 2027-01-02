@@ -21,6 +21,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IdentityLinkService } from '@app/auth/services/identity-link.service';
 import { AuthService } from '@app/auth/services/auth.service';
 import { LoggerService } from '@app/core/services/logger.service';
+import { NotificationService } from '@app/shared/services/notification.service';
 import {
   LinkedIdentity,
   MyIdentitiesResponse,
@@ -191,6 +192,7 @@ export class IdentitiesTabComponent implements OnInit {
   private dialog = inject(MatDialog);
   private snackBar = inject(MatSnackBar);
   private transloco = inject(TranslocoService);
+  private notificationService = inject(NotificationService);
   private logger = inject(LoggerService);
   private destroyRef = inject(DestroyRef);
 
@@ -234,7 +236,13 @@ export class IdentitiesTabComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ids => this.identities.set(ids),
-        error: (err: unknown) => this.logger.warn('Failed to load identities', err),
+        error: (err: unknown) =>
+          this.notificationService.showRequestFailed(
+            'load',
+            'identities.tabTitle',
+            'Failed to load identities',
+            err,
+          ),
       });
   }
 

@@ -103,7 +103,8 @@ export class SecurityReviewerService {
     return {
       principal_type: 'user',
       provider: member.user_provider ?? '',
-      provider_id: member.user_provider_user_id ?? '',
+      // The API requires an id and resolves an email to the user who has it
+      provider_id: member.user_provider_user_id || member.user_email || '',
       email: member.user_email ?? '',
       display_name: member.user_name ?? member.user_email ?? '',
     };

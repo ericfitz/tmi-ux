@@ -819,7 +819,7 @@ export class TmEditComponent implements OnInit, OnDestroy, AfterViewInit {
           provider: selectedUser.provider,
           // SAML directory results carry no provider_user_id; the server
           // resolves sparse principals by provider + email
-          provider_id: selectedUser.provider_user_id ?? selectedUser.email,
+          provider_id: selectedUser.provider_user_id || selectedUser.email,
           email: selectedUser.email,
           display_name: selectedUser.name,
         };

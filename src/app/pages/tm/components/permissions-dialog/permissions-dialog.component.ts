@@ -950,45 +950,6 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Resolves the principal a permission row names, in the shape an owner is submitted in.
-   *
-   * What the user typed lives only in _subject until the save path parses it, so a row
-   * added but not yet saved has empty provider_id/email. Reading those straight off the
-   * row produced an owner with provider_id: '' — which the API rejects (provider_id is
-   * required, minLength 1), taking every other permission edit in the dialog with it.
-   *
-   * A saved row carries the identity the server assigned it, and provider_id there is the
-   * provider's own id (an OAuth sub), not the email the subject field displays — so that
-   * identity wins, but only while the row still names the same principal. ngOnInit seeds
-   * _subject from email || provider_id, so a subject matching neither means the user
-   * retyped the row. The save path submits what they typed; follow it here, or promoting
-   * would transfer ownership to the principal the row used to name.
-   *
-   * @param auth The permission row to resolve
-   * @returns The owner's provider_id and email, or null when the row names nobody
-   */
-  private resolveOwnerIdentity(
-    auth: AuthorizationWithSubject,
-  ): { provider_id: string; email: string } | null {
-    const subject = (auth._subject ?? '').trim();
-    const rowRetyped =
-      subject !== (auth.email ?? '').trim() && subject !== (auth.provider_id ?? '').trim();
-    const parsed = this.authorizationPrepare.parseSubject(subject, auth.provider, 'user');
-
-    const providerId = rowRetyped
-      ? parsed.provider_id
-      : (!auth._providerIdStale && auth.provider_id?.trim()) || parsed.provider_id;
-
-    if (!providerId) {
-      return null;
-    }
-
-    const email = rowRetyped ? parsed.email || '' : auth.email?.trim() || parsed.email || '';
-
-    return { provider_id: providerId, email };
-  }
-
-  /**
    * Sets the selected user as owner
    * @param index The index of the permission to set as owner
    */
@@ -1002,9 +963,12 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
         return;
       }
 
-      const identity = this.resolveOwnerIdentity(selectedAuth);
+      const identity = this.authorizationPrepare.resolveIdentity(
+        selectedAuth,
+        selectedAuth._subject ?? '',
+      );
 
-      if (!identity) {
+      if (!identity.provider_id) {
         // Nothing identifies this row yet. Flag it the way save() does rather than
         // building an owner the server will reject.
         this.validationIssues.set(index, 'missing_subject');
@@ -1019,7 +983,7 @@ export class PermissionsDialogComponent implements OnInit, OnDestroy {
         provider: selectedAuth.provider,
         provider_id: identity.provider_id,
         display_name: selectedAuth.display_name || identity.provider_id,
-        email: identity.email,
+        email: identity.email ?? '',
       };
 
       // Update the local owner value

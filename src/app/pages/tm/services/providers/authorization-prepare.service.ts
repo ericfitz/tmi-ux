@@ -129,13 +129,14 @@ export class AuthorizationPrepareService {
    * A saved row carries the identity the server assigned it (provider_id is the
    * provider's own id, not necessarily the email the subject field displays), so
    * that identity is kept while the subject still names it. Otherwise the subject
-   * is parsed.
+   * is parsed. An owner taken from a row must be resolved by this too, or ownership could
+   * go to someone the saved row does not name.
    *
    * @param auth - The authorization row as it was loaded or last edited
    * @param subject - The value shown in the row's subject field
    * @returns provider_id and email
    */
-  private resolveIdentity(
+  resolveIdentity(
     auth: Authorization & { _providerIdStale?: boolean },
     subject: string,
   ): { provider_id: string; email: string | undefined } {
