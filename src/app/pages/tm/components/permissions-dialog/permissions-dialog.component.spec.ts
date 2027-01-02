@@ -351,8 +351,7 @@ describe('PermissionsDialogComponent', () => {
       expect(component.rowIssue(1)).toBeUndefined();
     });
 
-    // An email subject parses to email with an empty provider_id, which the API accepts on an
-    // authorization entry but not on an owner (Principal.provider_id is required, minLength 1).
+    // Principal.provider_id is required, minLength 1
     it('should give an email subject a non-empty provider_id as well', () => {
       component.permissionsTable = { renderRows: vi.fn() } as never;
       component.ngOnInit();

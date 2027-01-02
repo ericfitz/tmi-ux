@@ -106,6 +106,14 @@ describe('IdentitiesTabComponent', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
+  it('tells the user when the linked accounts do not load (#1178)', () => {
+    mocks.identityLink.listIdentities.mockReturnValue(throwError(() => new Error('boom')));
+
+    fixture.componentInstance.ngOnInit();
+
+    expect(mocks.snackBar.open).toHaveBeenCalledTimes(1);
+  });
+
   describe('rows()', () => {
     it('puts the primary identity first with isPrimary true and maps linked identities', () => {
       const rows = fixture.componentInstance.rows(sampleIdentities);

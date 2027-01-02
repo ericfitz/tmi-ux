@@ -522,9 +522,9 @@ export function toX6EdgeStyle(kind: 'router' | 'connector', value: unknown): str
 
 /**
  * Keys within an EdgeLabel (additionalProperties: false at every level). The editor also
- * writes textAnchor, dominantBaseline and textVerticalAnchor in attrs.text for X6
- * rendering; those are not part of the schema and are removed for the API (X6's default
- * edge label supplies centered anchors when a diagram is reloaded).
+ * writes textAnchor and textVerticalAnchor in attrs.text for X6 rendering; those are not
+ * part of the schema and are removed for the API (X6's default edge label supplies centered
+ * anchors when a diagram is reloaded).
  */
 const EDGE_LABEL_TEXT_TYPES = {
   text: ['string'],

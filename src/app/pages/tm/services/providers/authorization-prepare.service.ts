@@ -129,14 +129,14 @@ export class AuthorizationPrepareService {
    * A saved row carries the identity the server assigned it (provider_id is the
    * provider's own id, not necessarily the email the subject field displays), so
    * that identity is kept while the subject still names it. Otherwise the subject
-   * is parsed; a typed email is submitted with an empty provider_id, because
-   * email resolution awaits ericfitz/tmi#1375.
+   * is parsed. An owner taken from a row must be resolved by this too, or ownership could
+   * go to someone the saved row does not name.
    *
    * @param auth - The authorization row as it was loaded or last edited
    * @param subject - The value shown in the row's subject field
    * @returns provider_id and email
    */
-  private resolveIdentity(
+  resolveIdentity(
     auth: Authorization & { _providerIdStale?: boolean },
     subject: string,
   ): { provider_id: string; email: string | undefined } {
@@ -157,7 +157,8 @@ export class AuthorizationPrepareService {
    *
    * Rules:
    * 1. If provider is "tmi" OR principal_type is "group": treat as provider_id
-   * 2. Else if subject matches email regex: treat as email
+   * 2. Else if subject matches email regex: treat as email, and as provider_id, which the
+   *    API requires and resolves to the user with that email
    * 3. Else: treat as provider_id
    *
    * @param subject - The subject value entered by the user
@@ -182,7 +183,7 @@ export class AuthorizationPrepareService {
 
     // Rule 2: If subject matches email regex, treat as email
     if (this.EMAIL_REGEX.test(trimmedSubject)) {
-      return { provider_id: '', email: trimmedSubject };
+      return { provider_id: trimmedSubject, email: trimmedSubject };
     }
 
     // Rule 3: Otherwise treat as provider_id

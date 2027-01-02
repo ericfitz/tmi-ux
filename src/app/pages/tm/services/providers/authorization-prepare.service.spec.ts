@@ -88,11 +88,11 @@ describe('AuthorizationPrepareService', () => {
     });
 
     describe('Rule 2: Email format detection', () => {
-      it('should treat valid email as email', () => {
+      it('should treat valid email as email and provider_id', () => {
         const result = service.parseSubject('user@example.com', 'google', 'user');
 
         expect(result).toEqual({
-          provider_id: '',
+          provider_id: 'user@example.com',
           email: 'user@example.com',
         });
       });
@@ -101,7 +101,7 @@ describe('AuthorizationPrepareService', () => {
         const result = service.parseSubject('user@mail.example.com', 'github', 'user');
 
         expect(result).toEqual({
-          provider_id: '',
+          provider_id: 'user@mail.example.com',
           email: 'user@mail.example.com',
         });
       });
@@ -110,7 +110,7 @@ describe('AuthorizationPrepareService', () => {
         const result = service.parseSubject('user+tag@example.com', 'google', 'user');
 
         expect(result).toEqual({
-          provider_id: '',
+          provider_id: 'user+tag@example.com',
           email: 'user+tag@example.com',
         });
       });
@@ -119,7 +119,7 @@ describe('AuthorizationPrepareService', () => {
         const result = service.parseSubject('  user@example.com  ', 'google', 'user');
 
         expect(result).toEqual({
-          provider_id: '',
+          provider_id: 'user@example.com',
           email: 'user@example.com',
         });
       });
@@ -298,7 +298,7 @@ describe('AuthorizationPrepareService', () => {
       expect(result).toEqual([
         {
           provider: 'google',
-          provider_id: '',
+          provider_id: 'user@example.com',
           email: 'user@example.com',
           principal_type: 'user',
           role: 'reader',
@@ -323,7 +323,7 @@ describe('AuthorizationPrepareService', () => {
       expect(result[0].email).toBe('user@example.com');
     });
 
-    it('should send a retyped email with an empty provider_id', () => {
+    it('should send a retyped email as the provider_id too (#1092)', () => {
       const result = service.prepareForApi([
         {
           _subject: 'other@example.com',
@@ -335,7 +335,7 @@ describe('AuthorizationPrepareService', () => {
         } as Authorization,
       ]);
 
-      expect(result[0].provider_id).toBe('');
+      expect(result[0].provider_id).toBe('other@example.com');
       expect(result[0].email).toBe('other@example.com');
     });
 
@@ -476,7 +476,7 @@ describe('AuthorizationPrepareService', () => {
       });
       expect(result[1]).toEqual({
         provider: 'google',
-        provider_id: '',
+        provider_id: 'user@example.com',
         email: 'user@example.com',
         principal_type: 'user',
         role: 'reader',

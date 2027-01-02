@@ -71,6 +71,16 @@ describe('x6-cell-extensions', () => {
       expect(edge.getLabels()[0].position).toBe(0.25);
     });
 
+    it('does not write dominantBaseline, which a reload would drop (#1092)', () => {
+      const edge = graph.addEdge({ source: { x: 0, y: 0 }, target: { x: 100, y: 0 } });
+
+      setCellLabel(edge, 'new');
+      setCellLabel(edge, 'newer');
+
+      // X6 centers the label; this would shift it until the next reload
+      expect(edge.getLabels()[0].attrs?.['text']).not.toHaveProperty('dominantBaseline');
+    });
+
     it('returns empty string for an unlabeled edge', () => {
       const edge = graph.addEdge({ source: { x: 0, y: 0 }, target: { x: 100, y: 0 } });
       expect(getCellLabel(edge)).toBe('');

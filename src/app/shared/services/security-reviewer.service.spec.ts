@@ -371,6 +371,15 @@ describe('SecurityReviewerService', () => {
       expect(user.display_name).toBe('');
     });
 
+    it.each([null, ''])('should use the email of a member whose id is %j (#1092)', id => {
+      const user = service.mapGroupMemberToUser({
+        ...mockGroupMember,
+        user_provider_user_id: id,
+        user_email: 'new@example.com',
+      });
+      expect(user.provider_id).toBe('new@example.com');
+    });
+
     it('should use email as display_name fallback when name is null', () => {
       const memberEmailOnly: GroupMember = {
         id: 'member-email',
