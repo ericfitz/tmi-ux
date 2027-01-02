@@ -5,7 +5,7 @@ import { MatTable, MatTableDataSource } from '@angular/material/table';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { forkJoin, take } from 'rxjs';
 
-import { isReportedByApiService, LoadLatestError } from '@app/shared/utils/http-error.utils';
+import { isAlreadyReported, LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { DIALOG_IMPORTS, DATA_MATERIAL_IMPORTS } from '@app/shared/imports';
 import { Asset, Threat } from '../../models/threat-model.model';
@@ -232,7 +232,7 @@ export class ThreatsDialogComponent implements OnInit {
             error: error => {
               this.logger.error('Failed to update threat', error);
               if (error instanceof LoadLatestError) this.loadLatestThreat(threat.id);
-              if (!isReportedByApiService(error)) this.showError('threatEditor.saveFailed');
+              if (!isAlreadyReported(error)) this.showError('threatEditor.saveFailed');
             },
           });
       }
@@ -248,7 +248,7 @@ export class ThreatsDialogComponent implements OnInit {
         next: threat => this.replaceThreat(threat),
         error: error => {
           this.logger.error('Failed to load the latest threat', error);
-          if (!isReportedByApiService(error)) this.showError('threatEditor.openFailed');
+          if (!isAlreadyReported(error)) this.showError('threatEditor.openFailed');
         },
       });
   }

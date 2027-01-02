@@ -32,6 +32,8 @@ vi.mock('../../../environments/environment', () => ({
   },
 }));
 
+import { isStepUpChallenge } from '../utils/step-up.utils';
+import { LeavingForSignInError } from '../../shared/utils/http-error.utils';
 import { environment } from '../../../environments/environment';
 
 describe('JwtInterceptor', () => {
@@ -815,7 +817,7 @@ describe('JwtInterceptor', () => {
 
       interceptor.intercept(new HttpRequest('GET', url), handler).subscribe({ error: onError });
 
-      expect(onError.mock.calls[0][0].status).toBe(401);
+      expect(onError.mock.calls[0][0]).toBeInstanceOf(LeavingForSignInError);
       expect(handler.handle).toHaveBeenCalledTimes(2);
       expect(authService.logout).toHaveBeenCalledTimes(1);
       expect(authService.forceRefreshToken).not.toHaveBeenCalled();
@@ -878,7 +880,7 @@ describe('JwtInterceptor', () => {
       });
     });
 
-    it('should propagate original error and not retry when redirecting', async () => {
+    it('tells callers that the page is leaving when redirecting, and does not retry (#1175)', async () => {
       stepUpService.beginStepUp.mockReturnValue(of('redirecting'));
 
       const mockRequest = makeAdminRequest();
@@ -892,7 +894,9 @@ describe('JwtInterceptor', () => {
         interceptor.intercept(mockRequest, mockHandler).subscribe({
           next: () => expect(true).toBe(false),
           error: error => {
-            expect(error).toBe(stepUpError);
+            expect(error).toBeInstanceOf(LeavingForSignInError);
+            // IdentityLinkService recognizes the challenge, and returns to its own page
+            expect(isStepUpChallenge(error)).toBe(true);
             expect(mockHandler.handle).toHaveBeenCalledTimes(1);
             resolve();
           },

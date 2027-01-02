@@ -1,0 +1,50 @@
+# Throwaway tmi server for the e2e tests; run it with scripts/e2e-bed.sh.
+# Nothing is kept: the databases live in memory and go away with the containers.
+name: tmi-ux-e2e
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tmi
+      POSTGRES_PASSWORD: ${BED_DB_PASSWORD:?set by scripts/e2e-bed.sh}
+      POSTGRES_DB: tmi
+    tmpfs: /var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:${BED_DB_PORT:?set by scripts/e2e-bed.sh}:5432
+    healthcheck:
+      test: pg_isready -U tmi -h 127.0.0.1
+      interval: 1s
+      retries: 60
+
+  redis:
+    image: cgr.dev/chainguard/redis:latest
+    command: --requirepass ${BED_REDIS_PASSWORD:?set by scripts/e2e-bed.sh} --save ""
+    tmpfs: /data
+
+  server:
+    image: tmi/tmi-server:${BED_SERVER_TAG:?set by scripts/e2e-bed.sh}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    ports:
+      - 127.0.0.1:30080:8080
+    environment:
+      TMI_BUILD_MODE: dev
+      TMI_SERVER_INTERFACE: 0.0.0.0
+      TMI_SERVER_PORT: '8080'
+      TMI_DATABASE_URL: postgres://tmi:${BED_DB_PASSWORD}@postgres:5432/tmi?sslmode=disable
+      TMI_REDIS_HOST: redis
+      TMI_REDIS_PORT: '6379'
+      TMI_REDIS_PASSWORD: ${BED_REDIS_PASSWORD}
+      TMI_JWT_SECRET: ${BED_JWT_SECRET:?set by scripts/e2e-bed.sh}
+      TMI_SECRET_SETTINGS_ENCRYPTION_KEY: ${BED_SETTINGS_KEY:?set by scripts/e2e-bed.sh}
+      TMI_SECRET_SETTINGS_ENCRYPTION_CONTEXT_ID: '1'
+      TMI_CORS_ALLOWED_ORIGINS: http://localhost:4200
+      TMI_OAUTH_CALLBACK_URL: http://localhost:30080/oauth2/callback
+      TMI_OAUTH_CLIENT_CALLBACK_ALLOWLIST: http://localhost:8079/,http://localhost:8079/*,http://localhost:4200/*
+      OAUTH_PROVIDERS_TMI_ENABLED: 'true'
+      TMI_AUTH_AUTO_PROMOTE_FIRST_USER: 'true'
+      TMI_DISABLE_RATE_LIMITING: 'true'
+      TMI_LOG_DIR: /tmp/logs
+      TMI_LOG_ALSO_LOG_TO_CONSOLE: 'true'

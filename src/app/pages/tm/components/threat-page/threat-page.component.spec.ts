@@ -17,6 +17,7 @@ import {
   type MockRouter,
 } from '../../../../../testing/mocks';
 import { partialMock } from '@testing/partial-mock';
+import { HttpErrorResponse } from '@angular/common/http';
 import { LoadLatestError } from '@app/shared/utils/http-error.utils';
 
 // Mock interfaces
@@ -491,6 +492,46 @@ describe('ThreatPageComponent', () => {
       component.threatForm.controls['diagram_id'].setValue('d1');
 
       expect(component.threatForm.controls['cell_id'].value).toBe('');
+    });
+  });
+
+  describe('failed requests (#1175)', () => {
+    const shown = (): unknown[] => snackBar.open.mock.calls.map(call => call[0] as unknown);
+
+    it('tells the user when frameworks or addons do not load', () => {
+      // A static file: nothing else reports its 403
+      frameworkService.loadAllFrameworks.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+      component.ngOnInit();
+      expect(shown()).toEqual(['common.requestFailed.load']);
+
+      snackBar.open.mockClear();
+      frameworkService.loadAllFrameworks.mockReturnValue(of([]));
+      addonService.list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.ngOnInit();
+      expect(shown()).toEqual(['common.requestFailed.load']);
+    });
+
+    it.each([
+      [400, []],
+      [403, []],
+      [500, ['common.deleteFailed', 'common.saveFailed']],
+    ])('reports a failed delete and metadata save on a %s once', (status, messages) => {
+      component.ngOnInit();
+      component.canEdit = true;
+      snackBar.open.mockClear();
+      const fail = (): unknown => throwError(() => new HttpErrorResponse({ status }));
+      threatModelService.deleteThreat.mockReturnValue(fail());
+      threatModelService.updateThreatMetadata.mockReturnValue(fail());
+
+      dialog.open.mockReturnValue({ afterClosed: () => of({ confirmed: true }) });
+      component.deleteThreat();
+      dialog.open.mockReturnValue({ afterClosed: () => of([]) });
+      component.openMetadataDialog();
+
+      expect(threatModelService.updateThreatMetadata).toHaveBeenCalledTimes(1);
+      expect(shown()).toEqual(messages);
     });
   });
 

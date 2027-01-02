@@ -95,7 +95,7 @@ import {
   hasActiveFilters as hasActiveServerFilters,
   hasAdvancedFilters as hasAdvancedServerFilters,
 } from './dashboard-filter.model';
-import { getErrorMessage } from '@app/shared/utils/http-error.utils';
+import { getErrorMessage, isAlreadyReported } from '@app/shared/utils/http-error.utils';
 import { NotificationService } from '@app/shared/services/notification.service';
 import { PluralKeyPipe } from '@app/i18n/plural-key.pipe';
 
@@ -436,6 +436,17 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.searchText.trim() !== '' || this.hasActiveFilters;
   }
 
+  /** What to show instead of the list, if anything. */
+  get emptyPanel(): 'loadFailed' | 'noThreatModels' | 'noMatches' | null {
+    if (this.isLoadingThreatModels) return null;
+    if (this.threatModels.length === 0) {
+      // Whether the list is empty is not known
+      if (this.loadFailed) return 'loadFailed';
+      return this.hasAnyFilterOrSearch ? 'noMatches' : 'noThreatModels';
+    }
+    return this.filteredThreatModels.length === 0 && this.hasAnyFilterOrSearch ? 'noMatches' : null;
+  }
+
   // --- Threat model operations ---
 
   createThreatModel(): void {
@@ -546,6 +557,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           },
           error: error => {
             this.logger.error('Error deleting threat model', error);
+            if (isAlreadyReported(error)) return;
             this.snackBar.open(
               this.transloco.translate('threatModels.deleteError', {
                 error: getErrorMessage(error),
@@ -681,7 +693,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     if (this.filters.statusUpdatedBefore)
       params.status_updated_before = this.filters.statusUpdatedBefore;
 
-    this.threatModelService.fetchThreatModels(params).subscribe({
+    // A late answer to an older request must not replace a newer one
+    this.subscription?.unsubscribe();
+    this.subscription = this.threatModelService.fetchThreatModels(params).subscribe({
       next: response => {
         this.threatModels = response.threat_models || [];
         this.totalItems = response.total;
@@ -896,6 +910,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       }
     } catch (error) {
       this.logger.error('Failed to import threat model', error);
+      if (isAlreadyReported(error)) return;
       this.showError(
         this.transloco.translate('threatModels.importError', {
           error: getErrorMessage(error),

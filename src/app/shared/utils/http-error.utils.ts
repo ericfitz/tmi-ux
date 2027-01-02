@@ -1,7 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { EMPTY, MonoTypeOperatorFunction, catchError, throwError } from 'rxjs';
-
-import { isStepUpChallenge } from '../../auth/utils/step-up.utils';
 
 /**
  * Extract a human-readable error message from any error type.
@@ -42,15 +40,25 @@ export function completeOnLoadLatest<T>(): MonoTypeOperatorFunction<T> {
 }
 
 /**
- * The user already knows: 400 (dialog), 401 (sign-out), 403 (page) or a version conflict; a second
- * message is noise. Nothing reports a step-up sign-in that the user canceled, which is a 401 too.
+ * A 401 for which JwtInterceptor has signed the user out, or is leaving the page for a step-up
+ * sign-in. Other 401s, such as a canceled step-up sign-in, have not told the user anything.
  */
-export function isReportedByApiService(error: unknown): boolean {
+export class LeavingForSignInError extends HttpErrorResponse {
+  /** @param headers Those of a step-up challenge, by which IdentityLinkService recognizes it */
+  constructor(url: string, message: string, headers?: HttpHeaders) {
+    super({ status: 401, statusText: 'Unauthorized', url, headers, error: { message } });
+  }
+}
+
+/**
+ * The user already knows: 400 (dialog), 403 (page), a sign-in or a version conflict; a second
+ * message is noise.
+ */
+export function isAlreadyReported(error: unknown): boolean {
   return (
     error instanceof LoadLatestError ||
-    (error instanceof HttpErrorResponse &&
-      [400, 401, 403].includes(error.status) &&
-      !isStepUpChallenge(error))
+    error instanceof LeavingForSignInError ||
+    (error instanceof HttpErrorResponse && [400, 403].includes(error.status))
   );
 }
 

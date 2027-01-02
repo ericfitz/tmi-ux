@@ -86,6 +86,22 @@ describe('DfdComponent failed requests', () => {
     expect(component.isDataAssetChecked('asset-1')).toBe(false);
   });
 
+  it('reports a failed export (#1175)', () => {
+    const showExportFailed = vi.fn(() => of(undefined));
+    const component = Object.assign(Object.create(DfdComponent.prototype), {
+      logger: { error: vi.fn() },
+      appDfdOrchestrator: {
+        getState: () => ({ initialized: true }),
+        exportDiagram: () => throwError(() => new Error('boom')),
+      },
+      notificationService: { showExportFailed },
+    }) as DfdComponent;
+
+    component.onExport('png');
+
+    expect(showExportFailed).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [500, 1],
     [403, 0],

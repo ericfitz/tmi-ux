@@ -632,8 +632,7 @@
       </div>
     }
 
-    <!-- The list did not load: whether it is empty is not known -->
-    @if (!isLoadingThreatModels && loadFailed && threatModels.length === 0) {
+    @if (emptyPanel === 'loadFailed') {
       <div class="no-threat-models" data-testid="dashboard-load-failed">
         <mat-icon class="empty-icon">error_outline</mat-icon>
         <p>
@@ -646,7 +645,7 @@
           <span [transloco]="'common.retry'">Retry</span>
         </button>
       </div>
-    } @else if (!isLoadingThreatModels && threatModels.length === 0 && !hasAnyFilterOrSearch) {
+    } @else if (emptyPanel === 'noThreatModels') {
       <!-- Empty state: no threat models at all (no filters active) -->
       <div class="no-threat-models">
         <mat-icon class="empty-icon">sentiment_dissatisfied</mat-icon>
@@ -655,11 +654,7 @@
           <span [transloco]="'threatModels.createFirstButton'">Create your first threat model</span>
         </button>
       </div>
-    } @else if (
-      !isLoadingThreatModels &&
-      (threatModels.length === 0 || filteredThreatModels.length === 0) &&
-      hasAnyFilterOrSearch
-    ) {
+    } @else if (emptyPanel === 'noMatches') {
       <!-- Empty state: no matching threat models (filters or search active) -->
       <div class="no-threat-models">
         <mat-icon class="empty-icon">search_off</mat-icon>

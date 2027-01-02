@@ -159,6 +159,7 @@ export class AppDfdOrchestrator implements OnDestroy {
   private _autoSaveRetryTimer: ReturnType<typeof setTimeout> | undefined;
   private _destroyed = false;
   private readonly _saveRefused$ = new Subject<void>();
+  private readonly _saveFailed$ = new Subject<void>();
 
   // Statistics tracking
   private _stats: DfdStats = {
@@ -915,6 +916,11 @@ export class AppDfdOrchestrator implements OnDestroy {
     return this._saveRefused$.asObservable();
   }
 
+  /** Emits when unsaved changes could not be stored, nothing retries, and nothing else says so. */
+  get saveFailed$(): Observable<void> {
+    return this._saveFailed$.asObservable();
+  }
+
   /**
    * Emits when a save with unsaved changes is refused because the stored diagram is newer.
    * The orchestrator is read-only from then on.
@@ -1651,7 +1657,7 @@ export class AppDfdOrchestrator implements OnDestroy {
           this._handleConflict(save);
         } else {
           if (result.errorStatus === 409) this._saveRefused$.next();
-          this._scheduleAutoSaveRetry(save, result);
+          if (!this._scheduleAutoSaveRetry(save, result)) this._reportFailedSave(save, result);
         }
         return result.success;
       }),
@@ -1683,11 +1689,27 @@ export class AppDfdOrchestrator implements OnDestroy {
     this._saveConflict$.next();
   }
 
-  /** Retry a failed autosave once, unless the server refused it or a newer save is waiting. */
-  private _scheduleAutoSaveRetry(save: QueuedSave, { errorStatus }: SaveResult): void {
+  private _reportFailedSave(save: QueuedSave, result: SaveResult): void {
+    if (
+      !result.alreadyReported &&
+      // saveRefused$ answers this one
+      result.errorStatus !== 409 &&
+      !save.useWebSocket &&
+      !this._pendingSave &&
+      this._state$.value.hasUnsavedChanges
+    ) {
+      this._saveFailed$.next();
+    }
+  }
+
+  /**
+   * Retry a failed autosave once, unless the server refused it or a newer save is waiting.
+   * @returns Whether it will be retried
+   */
+  private _scheduleAutoSaveRetry(save: QueuedSave, { errorStatus }: SaveResult): boolean {
     const refused = errorStatus !== undefined && errorStatus >= 400 && errorStatus < 500;
     if (!save.retryOnFailure || this._pendingSave || refused) {
-      return;
+      return false;
     }
 
     this._autoSaveRetryTimer = setTimeout(() => {
@@ -1700,6 +1722,7 @@ export class AppDfdOrchestrator implements OnDestroy {
         this._triggerAutoSave(false, save.operation.imageData);
       }
     }, AUTO_SAVE_RETRY_DELAY_MS);
+    return true;
   }
 
   private _getGraphData(): { nodes: any[]; edges: any[] } | null {

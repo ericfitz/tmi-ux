@@ -25,7 +25,7 @@ import {
   UrlDropZoneDirective,
 } from '@app/shared/imports';
 
-import { isReportedByApiService, LoadLatestError } from '@app/shared/utils/http-error.utils';
+import { isAlreadyReported, LoadLatestError } from '@app/shared/utils/http-error.utils';
 import { LoggerService } from '../../../../core/services/logger.service';
 import { LanguageService } from '../../../../i18n/language.service';
 import { ThreatModelService } from '../../services/threat-model.service';
@@ -347,6 +347,8 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         },
         error: (err: unknown) => {
           this.logger.error('Failed to load frameworks', err);
+          // Without the error: nothing else reports a 400 or 403 for a static file
+          this.showLoadFailed('createThreatModel.framework');
           // Initialize with defaults even if frameworks fail to load
           this.initializeDropdownOptions();
           this.populateForm();
@@ -693,7 +695,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
           this.isSaving = false;
           this.logger.error('Failed to save threat', err);
           if (err instanceof LoadLatestError) this.loadThreat();
-          if (isReportedByApiService(err)) return;
+          if (isAlreadyReported(err)) return;
           this.snackBar.open(
             this.translocoService.translate('common.saveFailed'),
             this.translocoService.translate('common.close'),
@@ -738,7 +740,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
   }
 
   private showLoadFailed(itemKey: string, error?: unknown): void {
-    if (isReportedByApiService(error)) return;
+    if (isAlreadyReported(error)) return;
     this.snackBar.open(
       this.translocoService.translate('common.requestFailed.load', {
         item: this.translocoService.translate<string>(itemKey),
@@ -820,6 +822,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
             },
             error: err => {
               this.logger.error('Failed to delete threat', err);
+              if (isAlreadyReported(err)) return;
               this.snackBar.open(
                 this.translocoService.translate('common.deleteFailed') || 'Delete failed',
                 this.translocoService.translate('common.close') || 'Close',
@@ -865,6 +868,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
             },
             error: (err: unknown) => {
               this.logger.error('Failed to update threat metadata', err);
+              if (isAlreadyReported(err)) return;
               this.snackBar.open(
                 this.translocoService.translate('common.saveFailed'),
                 this.translocoService.translate('common.close'),
@@ -1174,6 +1178,7 @@ export class ThreatPageComponent implements OnInit, OnDestroy {
         error: error => {
           this.logger.error('Failed to load addons', error);
           this.addonsForThreat = [];
+          this.showLoadFailed('common.addons', error);
         },
       });
   }
