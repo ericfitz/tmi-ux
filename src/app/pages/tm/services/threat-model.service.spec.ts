@@ -1150,6 +1150,39 @@ describe('ThreatModelService', () => {
       });
     });
 
+    it.each([
+      ['assets', 10_000, true],
+      ['assets', 10_001, false],
+      ['threats', 10_000, true],
+      ['threats', 10_001, false],
+    ])('exports %s with %i entries: %s (#1168)', async (item, total, exports) => {
+      vi.mocked(apiService.get).mockImplementation(
+        (url: string, params?: Record<string, unknown>) => {
+          const paged = url.endsWith(`/${item}`);
+          return of({
+            ...testThreatModel1,
+            notes: [],
+            documents: [],
+            repositories: [],
+            assets: [],
+            diagrams: [],
+            threats: [],
+            ...(paged ? { [item]: Array.from({ length: 100 }, () => ({ id: 'x' })) } : {}),
+            total: paged ? total : 0,
+            offset: Number(params?.['offset'] ?? 0),
+          });
+        },
+      );
+
+      const result = firstValueFrom(service.exportThreatModel(tmId));
+
+      if (exports) {
+        expect(await result).toMatchObject({ [item]: { length: 10_000 } });
+      } else {
+        await expect(result).rejects.toMatchObject({ itemKey: `common.objectTypes.${item}` });
+      }
+    });
+
     it('should fetch the threat model and all sub-entities', () =>
       waitForAsync(async () => {
         const baseTm = {
@@ -1949,23 +1982,6 @@ describe('ThreatModelService', () => {
               reject(e instanceof Error ? e : new Error(String(e)));
             }
           },
-        });
-      }));
-
-    it('getAssetMetadata returns an empty array on API error', () =>
-      new Promise<void>((resolve, reject) => {
-        vi.mocked(apiService.get).mockReturnValue(throwError(() => new Error('boom')));
-
-        service.getAssetMetadata(tmId, 'a1').subscribe({
-          next: result => {
-            try {
-              expect(result).toEqual([]);
-              resolve();
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          },
-          error: err => reject(err instanceof Error ? err : new Error(String(err))),
         });
       }));
 

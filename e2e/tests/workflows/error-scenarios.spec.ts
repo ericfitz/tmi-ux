@@ -162,7 +162,7 @@ adminTest.describe('Error Scenarios (Admin)', () => {
   adminTest('admin check failure redirects away from /admin', async ({ adminPage }) => {
     // Mocking /me to 500 trips the authGuard before reaching adminGuard,
     // producing a session_expired redirect to /login rather than the
-    // admin_check_failed redirect from adminGuard's error branch. The valuable
+    // redirect from adminGuard's error branch. The valuable
     // invariant is that /admin is never rendered when profile cannot be
     // confirmed — assert that instead of the specific error code.
     await adminPage.route('**/me', route =>

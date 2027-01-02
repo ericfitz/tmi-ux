@@ -1,7 +1,8 @@
 import '@angular/compiler';
 
 import { vi, describe, it, expect } from 'vitest';
-import { of, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, Subject, Subscription, throwError } from 'rxjs';
 
 import { DfdComponent } from './dfd.component';
 
@@ -83,5 +84,27 @@ describe('DfdComponent failed requests', () => {
       'refused',
     );
     expect(component.isDataAssetChecked('asset-1')).toBe(false);
+  });
+
+  it.each([
+    [500, 1],
+    [403, 0],
+  ])('reports once that the threat editor did not open on a %s (#1168)', (status, messages) => {
+    const showThreatError = vi.fn(() => of(undefined));
+    const component = Object.assign(Object.create(DfdComponent.prototype), {
+      logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+      threatModelId: 'tm',
+      threatModelService: {
+        getThreatModelById: () => throwError(() => new HttpErrorResponse({ status })),
+      },
+      notificationService: { showThreatError },
+      _subscriptions: new Subscription(),
+      _rightClickedCell: { id: 'cell-1' },
+      _mayEdit: () => true,
+    }) as DfdComponent;
+
+    component.openThreatEditor();
+
+    expect(showThreatError).toHaveBeenCalledTimes(messages);
   });
 });

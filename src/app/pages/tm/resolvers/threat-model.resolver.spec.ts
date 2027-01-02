@@ -265,6 +265,13 @@ describe('threatModelResolver', () => {
     it.each([
       ['500', new HttpErrorResponse({ status: 500 })],
       ['404', new HttpErrorResponse({ status: 404 })],
+      [
+        'a canceled step-up sign-in',
+        new HttpErrorResponse({
+          status: 401,
+          error: { error: 'insufficient_user_authentication' },
+        }),
+      ],
       ['a lost connection', new HttpErrorResponse({ status: 0 })],
       ['an error that is not an HTTP response', new Error('timeout')],
       ['null', null],

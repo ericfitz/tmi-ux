@@ -23,6 +23,7 @@ import {
 import { ProjectService } from '@app/core/services/project.service';
 import { TeamService } from '@app/core/services/team.service';
 import { LoggerService } from '@app/core/services/logger.service';
+import { NotificationService } from '@app/shared/services/notification.service';
 import {
   Project,
   ProjectPatch,
@@ -333,6 +334,7 @@ export class EditProjectDialogComponent implements OnInit {
     private fb: FormBuilder,
     private logger: LoggerService,
     private dialog: MatDialog,
+    private notificationService: NotificationService,
   ) {}
 
   ngOnInit(): void {
@@ -355,7 +357,12 @@ export class EditProjectDialogComponent implements OnInit {
           this.loadingTeams = false;
         },
         error: (error: unknown) => {
-          this.logger.error('Failed to load teams', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.teams',
+            'Failed to load teams',
+            error,
+          );
           this.loadingTeams = false;
         },
       });
@@ -420,7 +427,12 @@ export class EditProjectDialogComponent implements OnInit {
           this.notesLoaded = true;
         },
         error: (error: unknown) => {
-          this.logger.error('Failed to load project notes', error);
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.notes',
+            'Failed to load project notes',
+            error,
+          );
           this.notesLoading = false;
         },
       });
@@ -457,7 +469,12 @@ export class EditProjectDialogComponent implements OnInit {
               this.loadNotes();
             },
             error: (error: unknown) => {
-              this.logger.error('Failed to create project note', error);
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.note',
+                'Failed to create project note',
+                error,
+              );
             },
           });
       },
@@ -472,7 +489,12 @@ export class EditProjectDialogComponent implements OnInit {
           .subscribe({
             next: () => this.loadNotes(),
             error: (error: unknown) => {
-              this.logger.error('Failed to update project note on close', error);
+              this.notificationService.showRequestFailed(
+                'save',
+                'common.objectTypes.note',
+                'Failed to update project note on close',
+                error,
+              );
             },
           });
       } else if (result) {
@@ -487,12 +509,7 @@ export class EditProjectDialogComponent implements OnInit {
       .getNoteById(this.data.project.id, noteListItem.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (note: ProjectNote | undefined) => {
-          if (!note) {
-            this.logger.error('Failed to load note for editing');
-            return;
-          }
-
+        next: (note: ProjectNote) => {
           const dialogData: NoteEditorDialogData = {
             mode: 'edit',
             entityType: 'project',
@@ -515,7 +532,12 @@ export class EditProjectDialogComponent implements OnInit {
                 .subscribe({
                   next: () => this.loadNotes(),
                   error: (error: unknown) => {
-                    this.logger.error('Failed to update project note', error);
+                    this.notificationService.showRequestFailed(
+                      'save',
+                      'common.objectTypes.note',
+                      'Failed to update project note',
+                      error,
+                    );
                   },
                 });
             },
@@ -526,6 +548,14 @@ export class EditProjectDialogComponent implements OnInit {
             // Saves are already handled by saveEvent; just refresh the list
             this.loadNotes();
           });
+        },
+        error: (error: unknown) => {
+          this.notificationService.showRequestFailed(
+            'load',
+            'common.objectTypes.note',
+            'Failed to load project note',
+            error,
+          );
         },
       });
   }
@@ -547,7 +577,12 @@ export class EditProjectDialogComponent implements OnInit {
           .subscribe({
             next: () => this.loadNotes(),
             error: (error: unknown) => {
-              this.logger.error('Failed to delete project note', error);
+              this.notificationService.showRequestFailed(
+                'delete',
+                'common.objectTypes.note',
+                'Failed to delete project note',
+                error,
+              );
             },
           });
       }

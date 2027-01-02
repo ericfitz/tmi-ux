@@ -338,7 +338,8 @@ export class ThreatModelService implements OnDestroy {
    * @param endpoint API path (e.g. `threat_models/{id}/notes`)
    * @param itemsKey The key in the response that holds the array of items
    * @param pageSize Number of items to request per page
-   * @param maxPages Safety bound to prevent infinite loops from broken pagination metadata
+   * @param maxPages Safety bound to prevent infinite loops from broken pagination metadata; more
+   *   pages are an error, because a part must not pass for the whole list
    */
   private fetchAllPages<T>(
     endpoint: string,
@@ -358,15 +359,14 @@ export class ThreatModelService implements OnDestroy {
           if (items.length === 0) {
             return EMPTY;
           }
-          if (pageCount >= maxPages) {
-            this.logger.warn(`fetchAllPages: hit max page limit (${maxPages}) for ${endpoint}`);
-            return EMPTY;
-          }
-          pageCount++;
           const nextOffset = (response.offset ?? 0) + items.length;
           if (response.total != null && nextOffset >= response.total) {
             return EMPTY;
           }
+          if (pageCount >= maxPages) {
+            return throwError(() => new Error(`More than ${maxPages} pages in ${endpoint}`));
+          }
+          pageCount++;
           return this.apiService.get<PaginationMetadata & Record<string, unknown>>(endpoint, {
             limit: pageSize.toString(),
             offset: nextOffset.toString(),
@@ -420,7 +420,8 @@ export class ThreatModelService implements OnDestroy {
    * cannot go through the generic fetchAllPages helper.
    * @param threatModelId ID of the threat model
    * @param pageSize Number of items to request per page
-   * @param maxPages Safety bound to prevent infinite loops from broken pagination metadata
+   * @param maxPages Safety bound to prevent infinite loops from broken pagination metadata; more
+   *   pages are an error, because a part must not pass for the whole list
    */
   private fetchAllThreats(
     threatModelId: string,
@@ -433,17 +434,16 @@ export class ThreatModelService implements OnDestroy {
         if (response.threats.length === 0) {
           return EMPTY;
         }
-        if (pageCount >= maxPages) {
-          this.logger.warn(
-            `fetchAllThreats: hit max page limit (${maxPages}) for threat model ${threatModelId}`,
-          );
-          return EMPTY;
-        }
-        pageCount++;
         const nextOffset = (response.offset ?? 0) + response.threats.length;
         if (response.total != null && nextOffset >= response.total) {
           return EMPTY;
         }
+        if (pageCount >= maxPages) {
+          return throwError(
+            () => new Error(`More than ${maxPages} pages of threats in ${threatModelId}`),
+          );
+        }
+        pageCount++;
         return this.getThreatsForThreatModel(threatModelId, {
           limit: pageSize,
           offset: nextOffset,
@@ -1861,20 +1861,6 @@ export class ThreatModelService implements OnDestroy {
         throw error;
       }),
     );
-  }
-
-  /**
-   * Get metadata for an asset
-   */
-  getAssetMetadata(threatModelId: string, assetId: string): Observable<Metadata[]> {
-    return this.apiService
-      .get<Metadata[]>(`threat_models/${threatModelId}/assets/${assetId}/metadata`)
-      .pipe(
-        catchError(error => {
-          this.logger.error(`Error fetching metadata for asset ID: ${assetId}`, error);
-          return of([]);
-        }),
-      );
   }
 
   /**

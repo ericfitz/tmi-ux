@@ -276,7 +276,8 @@ describe('JwtInterceptor', () => {
             expect(true).toBe(false); // Should not succeed
           },
           error: error => {
-            expect(error.message).toContain('Token refresh failed');
+            expect(error).toBeInstanceOf(HttpErrorResponse);
+            expect(error.status).toBe(401);
             expect(loggerService.warn).toHaveBeenCalledWith(
               'Received 401 Unauthorized - attempting cookie-based token refresh',
             );
@@ -294,6 +295,26 @@ describe('JwtInterceptor', () => {
           },
         });
       });
+    });
+
+    it.each([
+      [404, false],
+      [500, false],
+      [401, true],
+    ])('answers a %s of the retry after a refresh, signing out: %s (#1168)', (status, signsOut) => {
+      vi.mocked(authService.forceRefreshToken).mockReturnValueOnce(of(mockAuthSession));
+      const url = `${environment.apiUrl}/test`;
+      const fail = (code: number) => throwError(() => new HttpErrorResponse({ status: code, url }));
+      const handler = partialMock<HttpHandler>({
+        handle: vi.fn().mockReturnValueOnce(fail(401)).mockReturnValueOnce(fail(status)),
+      });
+      const onError = vi.fn();
+
+      interceptor.intercept(new HttpRequest('GET', url), handler).subscribe({ error: onError });
+
+      expect(onError.mock.calls[0][0].status).toBe(status);
+      expect(handler.handle).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(authService.logout).mock.calls).toHaveLength(signsOut ? 1 : 0);
     });
 
     it('should trigger logout on 401 if request is already a retry (prevents infinite loop)', async () => {

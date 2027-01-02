@@ -6,7 +6,7 @@
  */
 
 import { Injectable } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { LoggerService } from './logger.service';
@@ -156,12 +156,12 @@ export class TeamService {
    * @param teamId Team ID
    * @param noteId Note ID
    */
-  getNoteById(teamId: string, noteId: string): Observable<TeamNote | undefined> {
+  getNoteById(teamId: string, noteId: string): Observable<TeamNote> {
     return this.apiService.get<TeamNote>(`teams/${teamId}/notes/${noteId}`).pipe(
       tap(() => this.logger.debug('Team note loaded', { teamId, noteId })),
       catchError(error => {
         this.logger.error('Failed to load team note', error);
-        return of(undefined);
+        throw error;
       }),
     );
   }

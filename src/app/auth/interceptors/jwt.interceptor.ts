@@ -198,32 +198,13 @@ export class JwtInterceptor implements HttpInterceptor {
       this.authService.handleAuthError(authError);
       this.authService.logout();
 
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 401,
-            statusText: 'Unauthorized',
-            url: request.url ?? undefined,
-            error: { message: 'Authentication failed after token refresh' },
-          }),
-      );
+      return this._signedOut(request, authError);
     }
 
     this.logger.warn('Received 401 Unauthorized - attempting cookie-based token refresh');
 
     return this.authService.forceRefreshToken().pipe(
-      switchMap(() => {
-        this.logger.info('Token refresh successful - retrying original request');
-
-        // Retry the original request with IS_AUTH_RETRY set to prevent loops.
-        // No need to clone headers — the browser sends the refreshed cookie automatically.
-        const retryContext = new HttpContext().set(IS_AUTH_RETRY, true);
-        const retryRequest = request.clone({
-          context: retryContext,
-        });
-
-        return next.handle(retryRequest);
-      }),
+      // Before the retry, so that an error of the retry itself does not sign the user out
       catchError((refreshError: unknown) => {
         this.logger.error('Token refresh failed - triggering logout', refreshError);
 
@@ -235,8 +216,33 @@ export class JwtInterceptor implements HttpInterceptor {
         this.authService.handleAuthError(authError);
         this.authService.logout();
 
-        return throwError(() => refreshError);
+        return this._signedOut(request, authError);
       }),
+      switchMap(() => {
+        this.logger.info('Token refresh successful - retrying original request');
+
+        // Retry the original request with IS_AUTH_RETRY set to prevent loops.
+        // No need to clone headers — the browser sends the refreshed cookie automatically.
+        const retryContext = new HttpContext().set(IS_AUTH_RETRY, true);
+        const retryRequest = request.clone({
+          context: retryContext,
+        });
+
+        return this.intercept(retryRequest, next);
+      }),
+    );
+  }
+
+  /** What callers get after a sign-out: a 401, which tells them that the user already knows. */
+  private _signedOut(request: HttpRequest<unknown>, { message }: AuthError): Observable<never> {
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 401,
+          statusText: 'Unauthorized',
+          url: request.url ?? undefined,
+          error: { message },
+        }),
     );
   }
 

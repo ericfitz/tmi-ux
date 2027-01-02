@@ -632,8 +632,26 @@
       </div>
     }
 
+    <!-- The list did not load: whether it is empty is not known -->
+    @if (!isLoadingThreatModels && loadFailed && threatModels.length === 0) {
+      <div class="no-threat-models" data-testid="dashboard-load-failed">
+        <mat-icon class="empty-icon">error_outline</mat-icon>
+        <p>
+          {{
+            'common.requestFailed.load'
+              | transloco: { item: 'common.objectTypes.threatModels' | transloco }
+          }}
+        </p>
+        <button mat-flat-button color="primary" (click)="loadData()">
+          <span [transloco]="'common.retry'">Retry</span>
+        </button>
+      </div>
+    }
+
     <!-- Empty state: no threat models at all (no filters active) -->
-    @if (!isLoadingThreatModels && threatModels.length === 0 && !hasAnyFilterOrSearch) {
+    @if (
+      !isLoadingThreatModels && !loadFailed && threatModels.length === 0 && !hasAnyFilterOrSearch
+    ) {
       <div class="no-threat-models">
         <mat-icon class="empty-icon">sentiment_dissatisfied</mat-icon>
         <p [transloco]="'threatModels.noItemsMessage'">You don't have any threat models yet.</p>
@@ -646,7 +664,8 @@
     <!-- Empty state: no matching threat models (filters or search active) -->
     @if (
       !isLoadingThreatModels &&
-      (threatModels.length === 0 || filteredThreatModels.length === 0) &&
+      ((threatModels.length === 0 && !loadFailed) ||
+        (threatModels.length > 0 && filteredThreatModels.length === 0)) &&
       hasAnyFilterOrSearch
     ) {
       <div class="no-threat-models">

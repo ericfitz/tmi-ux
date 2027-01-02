@@ -475,6 +475,16 @@ describe('ThreatPageComponent', () => {
       expect(component.cellOptions.map(c => c.id)).toContain('c1');
     });
 
+    it('tells the user when the cells do not load (#1168)', () => {
+      load({ diagram_id: 'd1' });
+
+      expect(snackBar.open).toHaveBeenCalledWith(
+        'common.requestFailed.load',
+        'common.close',
+        expect.anything(),
+      );
+    });
+
     it('clears the cell when the user picks another diagram', () => {
       load({ diagram_id: 'gone', cell_id: 'c1' });
 
